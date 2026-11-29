@@ -11,6 +11,10 @@
 | 🔤 [영어](english/) | https://gkes1211-hash.github.io/kang/english/ | [여행 영어 첫걸음](english/travel/) |
 | 🎵 [음악](music/) | https://gkes1211-hash.github.io/kang/music/ | [노래 연습장](music/sing/) · [반짝 건반](music/tiles/) |
 
+## 따로 쓰는 앱 (메뉴에 없음)
+
+- ✅ [할 일](todo/): https://gkes1211-hash.github.io/kang/todo/ (폰에 설치해서 쓰는 개인 투두 앱. 기록은 그 폰에만 저장)
+
 ## 주소 구조
 
 ```
