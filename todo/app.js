@@ -38,14 +38,60 @@
 
   // ── 입력 카드 ──
   const text = $('text'), date = $('date'), time = $('time');
-  const syncChips = () => {
-    const t = today();
-    document.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(date.value === addDays(t, +c.dataset.day))));
-  };
   date.value = today();
-  syncChips();
-  document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { date.value = addDays(today(), +c.dataset.day); syncChips(); }));
-  date.addEventListener('change', syncChips);
+
+  // ── 날짜 고르기: 달력 ──
+  const cal = $('cal');
+  let calTarget = null, calY = 0, calM = 0;
+  const fullDate = (s) => { const d = parse(s); return `${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})`; };
+  function paintDates() {
+    const t = today();
+    document.querySelectorAll('[data-date-for]').forEach((b) => {
+      const v = $(b.dataset.dateFor).value;
+      const near = v === t ? '오늘' : v === addDays(t, 1) ? '내일' : '';
+      const icon = b.classList.contains('dbtn') ? '📅 ' : '';
+      b.innerHTML = v ? `${icon}${fullDate(v)}${near ? `<span class="soon">${near}</span>` : ''}` : `${icon}날짜 없음`;
+      b.classList.toggle('blank', !v);
+    });
+  }
+  function renderCal() {
+    const t = today(), sel = calTarget.value;
+    const busy = new Set(items.filter((x) => !x.done && x.date).map((x) => x.date));
+    $('calTitle').textContent = `${calY}년 ${calM + 1}월`;
+    const first = new Date(calY, calM, 1).getDay();
+    const days = new Date(calY, calM + 1, 0).getDate();
+    let h = WD.map((w, i) => `<div class="wd ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('');
+    h += '<div></div>'.repeat(first);
+    for (let d = 1; d <= days; d++) {
+      const k = `${calY}-${pad(calM + 1)}-${pad(d)}`;
+      const wd = (first + d - 1) % 7;
+      const cls = ['day', wd === 0 ? 'sun' : wd === 6 ? 'sat' : '', k < t ? 'past' : '', k === t ? 'today' : '', k === sel ? 'sel' : '', busy.has(k) ? 'has' : ''].join(' ');
+      h += `<button type="button" class="${cls}" data-d="${k}" aria-label="${calM + 1}월 ${d}일${busy.has(k) ? ', 할 일 있음' : ''}">${d}</button>`;
+    }
+    $('calGrid').innerHTML = h;
+  }
+  const openCal = (inputId) => {
+    calTarget = $(inputId);
+    const base = parse(calTarget.value || today());
+    calY = base.getFullYear(); calM = base.getMonth();
+    renderCal();
+    if (cal.showModal) cal.showModal(); else cal.setAttribute('open', '');
+  };
+  const closeCal = () => { if (cal.close) cal.close(); else cal.removeAttribute('open'); };
+  const pickDate = (v) => {
+    calTarget.value = v; paintDates(); closeCal();
+    if (calTarget === date) text.focus();
+  };
+  const moveMonth = (n) => { const d = new Date(calY, calM + n, 1); calY = d.getFullYear(); calM = d.getMonth(); renderCal(); };
+  $('calPrev').addEventListener('click', () => moveMonth(-1));
+  $('calNext').addEventListener('click', () => moveMonth(1));
+  $('calGrid').addEventListener('click', (e) => { const b = e.target.closest('[data-d]'); if (b) pickDate(b.dataset.d); });
+  $('calToday').addEventListener('click', () => pickDate(today()));
+  $('calNone').addEventListener('click', () => pickDate(''));
+  cal.addEventListener('click', (e) => { if (e.target === cal) closeCal(); });
+  document.querySelectorAll('[data-date-for]').forEach((b) => b.addEventListener('click', () => openCal(b.dataset.dateFor)));
+  paintDates();
+
   $('timeX').addEventListener('click', () => { time.value = ''; paintTimes(); });
 
   // ── 시간 고르기: 오전/오후 · 시 · 분 휠 ──
@@ -142,7 +188,7 @@
   const openEdit = (id) => {
     const it = find(id); if (!it) return;
     editing = id;
-    $('eText').value = it.title; $('eDate').value = it.date; $('eTime').value = it.time; paintTimes();
+    $('eText').value = it.title; $('eDate').value = it.date; $('eTime').value = it.time; paintTimes(); paintDates();
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
   };
   const closeEdit = () => { editing = null; if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); };
@@ -257,7 +303,8 @@
   // 앱을 다시 열거나 날짜가 바뀌면 새로 그린다 (어제의 '오늘' 이 '밀린 일' 로).
   let lastDay = today();
   const refresh = () => {
-    if (today() !== lastDay) { lastDay = today(); date.value = lastDay; syncChips(); }
+    if (today() !== lastDay) { if (date.value === lastDay) date.value = today(); lastDay = today(); }
+    paintDates();
     render();
   };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
