@@ -46,7 +46,52 @@
   syncChips();
   document.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => { date.value = addDays(today(), +c.dataset.day); syncChips(); }));
   date.addEventListener('change', syncChips);
-  $('timeX').addEventListener('click', () => { time.value = ''; });
+  $('timeX').addEventListener('click', () => { time.value = ''; paintTimes(); });
+
+  // ── 시간 고르기: 오전/오후 · 시 · 분 휠 ──
+  const ITEM = 44;
+  const tp = $('tp');
+  const wAp = $('wAp'), wH = $('wH'), wM = $('wM');
+  const fill = (el, labels) => { el.innerHTML = `<div class="pad"></div>${labels.map((l, i) => `<div class="opt" data-i="${i}">${l}</div>`).join('')}<div class="pad"></div>`; };
+  fill(wAp, ['오전', '오후']);
+  fill(wH, Array.from({ length: 12 }, (_, i) => String(i + 1)));
+  fill(wM, Array.from({ length: 60 }, (_, i) => pad(i)));
+  const idx = (el) => Math.max(0, Math.min(el.querySelectorAll('.opt').length - 1, Math.round(el.scrollTop / ITEM)));
+  const mark = (el) => { const k = idx(el); el.querySelectorAll('.opt').forEach((o, i) => o.classList.toggle('on', i === k)); };
+  const go = (el, i, smooth) => { el.scrollTo({ top: i * ITEM, behavior: smooth ? 'smooth' : 'auto' }); mark(el); };
+  [wAp, wH, wM].forEach((el) => {
+    let raf = 0;
+    el.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => mark(el)); });
+    el.addEventListener('click', (e) => { const o = e.target.closest('.opt'); if (o) go(el, +o.dataset.i, true); });
+  });
+  let tpTarget = null;
+  const openTime = (inputId) => {
+    tpTarget = $(inputId);
+    let v = tpTarget.value;
+    if (!v) { const d = new Date(Date.now() + 30 * 60000); v = `${pad(d.getHours())}:${pad(Math.floor(d.getMinutes() / 10) * 10)}`; }
+    const [h, m] = v.split(':').map(Number);
+    if (tp.showModal) tp.showModal(); else tp.setAttribute('open', '');
+    go(wAp, h < 12 ? 0 : 1); go(wH, (h % 12 || 12) - 1); go(wM, m);
+  };
+  const closeTime = () => { if (tp.close) tp.close(); else tp.removeAttribute('open'); };
+  $('tpOk').addEventListener('click', () => {
+    const h = (idx(wAp) ? 12 : 0) + ((idx(wH) + 1) % 12);
+    tpTarget.value = `${pad(h)}:${pad(idx(wM))}`;
+    paintTimes(); closeTime();
+  });
+  $('tpNone').addEventListener('click', () => { tpTarget.value = ''; paintTimes(); closeTime(); });
+  tp.addEventListener('click', (e) => { if (e.target === tp) closeTime(); });
+  document.querySelectorAll('[data-for]').forEach((b) => b.addEventListener('click', () => openTime(b.dataset.for)));
+  function paintTimes() {
+    document.querySelectorAll('[data-for]').forEach((b) => {
+      const v = $(b.dataset.for).value;
+      const blank = b.classList.contains('tbtn') ? '🕒 시간 (선택)' : '시간 없음';
+      b.textContent = v ? timeLabel(v) : blank;
+      b.classList.toggle('blank', !v);
+    });
+    $('timeX').hidden = !time.value;
+  }
+  paintTimes();
 
   $('add').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -56,6 +101,7 @@
     save();
     text.value = '';
     time.value = '';
+    paintTimes();
     render();
     text.focus();
   });
@@ -96,7 +142,7 @@
   const openEdit = (id) => {
     const it = find(id); if (!it) return;
     editing = id;
-    $('eText').value = it.title; $('eDate').value = it.date; $('eTime').value = it.time;
+    $('eText').value = it.title; $('eDate').value = it.date; $('eTime').value = it.time; paintTimes();
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
   };
   const closeEdit = () => { editing = null; if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); };

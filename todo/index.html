@@ -61,6 +61,24 @@ header .date{color:var(--ink-2);font-size:14px;margin-top:2px}
 .field{display:flex;align-items:center;gap:2px;border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:2px 4px 2px 8px;font-size:14px}
 .field input{border:0;background:transparent;padding:4px 0;min-width:0;font-size:14px;outline:none}
 .field .x{border:0;background:none;color:var(--ink-3);padding:2px 6px;font-size:14px}
+.tbtn{border:0;background:none;padding:6px 4px;font-size:14px;color:var(--ink);text-align:left;min-width:96px}
+.tbtn.blank{color:var(--ink-3)}
+.tsel{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:10px;font-size:16px}
+.tsel.blank{color:var(--ink-3)}
+
+/* 시간 고르기 (휠) */
+#tp{margin:auto auto 0;width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
+#tp h3{text-align:center}
+.wheels{position:relative;display:flex;justify-content:center;gap:4px;height:220px;margin:4px 0 8px}
+.wheels::before{content:"";position:absolute;left:0;right:0;top:88px;height:44px;border-radius:12px;background:var(--surface-2);pointer-events:none}
+.wheel{position:relative;height:220px;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);overscroll-behavior:contain}
+.wheel::-webkit-scrollbar{display:none}
+.wheel .pad{height:88px}
+.wheel .opt{height:44px;line-height:44px;text-align:center;scroll-snap-align:center;font-size:24px;font-weight:600;color:var(--ink-3);font-variant-numeric:tabular-nums;transition:color .15s;cursor:pointer;user-select:none}
+.wheel .opt.on{color:var(--ink);font-weight:800;font-size:28px}
+.w-ap{width:80px}.w-ap .opt{font-size:19px}.w-ap .opt.on{font-size:21px}
+.w-h,.w-m{width:76px}
+.colon{position:relative;line-height:220px;font-size:26px;font-weight:800}
 .add{margin-left:auto;border:0;background:var(--accent);color:#fff;border-radius:10px;padding:8px 16px;font-weight:700}
 :root[data-theme="dark"] .add{color:#12141b}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .add{color:#12141b}}
@@ -129,7 +147,7 @@ dialog .del{display:block;margin:12px auto 0;border:0;background:none;color:var(
       <button type="button" class="chip" data-day="0">오늘</button>
       <button type="button" class="chip" data-day="1">내일</button>
       <span class="field"><input type="date" id="date" aria-label="날짜"></span>
-      <span class="field"><input type="time" id="time" aria-label="시간 (선택)"><button type="button" class="x" id="timeX" aria-label="시간 지우기">✕</button></span>
+      <span class="field"><input type="hidden" id="time"><button type="button" class="tbtn" data-for="time">🕒 시간 (선택)</button><button type="button" class="x" id="timeX" aria-label="시간 지우기" hidden>✕</button></span>
       <button type="submit" class="add">추가</button>
     </div>
   </form>
@@ -144,7 +162,7 @@ dialog .del{display:block;margin:12px auto 0;border:0;background:none;color:var(
     <input id="eText" maxlength="200">
     <div class="two">
       <div><label for="eDate">날짜</label><input type="date" id="eDate"></div>
-      <div><label for="eTime">시간</label><input type="time" id="eTime"></div>
+      <div><label for="eTimeBtn">시간</label><input type="hidden" id="eTime"><button type="button" class="tsel" id="eTimeBtn" data-for="eTime">시간 없음</button></div>
     </div>
     <div class="acts">
       <button value="cancel" type="button" id="eCancel">취소</button>
@@ -152,6 +170,20 @@ dialog .del{display:block;margin:12px auto 0;border:0;background:none;color:var(
     </div>
     <button type="button" class="del" id="eDel">이 할 일 지우기</button>
   </form>
+</dialog>
+
+<dialog id="tp" aria-label="시간 고르기">
+  <h3>시간 고르기</h3>
+  <div class="wheels">
+    <div class="wheel w-ap" id="wAp" aria-label="오전 오후"></div>
+    <div class="wheel w-h" id="wH" aria-label="시"></div>
+    <div class="colon">:</div>
+    <div class="wheel w-m" id="wM" aria-label="분"></div>
+  </div>
+  <div class="acts">
+    <button type="button" id="tpNone">시간 없음</button>
+    <button type="button" class="save" id="tpOk">확인</button>
+  </div>
 </dialog>
 
 <div id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastUndo" type="button">되돌리기</button></div>
