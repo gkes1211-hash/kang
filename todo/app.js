@@ -29,7 +29,7 @@
 
   // ── 저장 ──
   let items = [];
-  let ui = { showDone: false };
+  let ui = {};
   try { items = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { items = []; }
   try { ui = { ...ui, ...JSON.parse(localStorage.getItem(UI_KEY)) }; } catch (e) { /* 기본값 */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) { toast('저장하지 못했어요 (저장 공간 확인)'); } };
@@ -246,59 +246,32 @@
     : '';
 
   function render() {
-    const t = today(), tm = addDays(t, 1);
+    const t = today();
     const d = new Date();
     $('today').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일`;
-
-    // 오늘이 아닌 날짜를 골랐으면 그날 할 일만 보여 준다.
     const sel = date.value;
-    if (sel !== t) { renderDay(sel); return; }
+    const isToday = sel === t;
 
-    const open = items.filter((x) => !x.done).sort(byWhen);
-    const late = open.filter((x) => x.date && x.date < t);
-    const now = open.filter((x) => x.date === t);
-    const next = open.filter((x) => x.date === tm);
-    const later = open.filter((x) => x.date > tm);
-    const someday = open.filter((x) => !x.date);
-    const done = items.filter((x) => x.done).sort((a, b) => b.doneAt - a.doneAt);
-
-    // 오늘 진행률: 오늘 날짜인 일 중 끝낸 것
-    const todayAll = items.filter((x) => x.date === t);
-    const todayDone = todayAll.filter((x) => x.done).length;
-    const left = todayAll.length - todayDone;
-    let sum = todayAll.length === 0 ? '오늘 정한 할 일이 없어요' : left === 0 ? `오늘 할 일 ${todayAll.length}개 모두 끝! 🎉` : `오늘 ${todayAll.length}개 중 ${todayDone}개 했어요 · ${left}개 남음`;
-    if (late.length) sum += ` <span class="late">· 밀린 일 ${late.length}개</span>`;
-    $('summary').innerHTML = sum;
-    $('bar').style.width = todayAll.length ? `${(todayDone / todayAll.length) * 100}%` : '0';
-
-    let html = '';
-    html += group('밀린 일', late, 'late', { showDate: true });
-    html += group('오늘', now);
-    html += group('내일', next);
-    html += group('다가오는 일', later, '', { showDate: true });
-    html += group('날짜 없음', someday);
-    if (!open.length) html += `<div class="empty">${items.length ? '남은 할 일이 없어요. 수고했어요!' : '위 칸에 첫 할 일을 적어 보세요.'}</div>`;
-    if (done.length) {
-      html += `<section><button class="fold" data-act="fold" aria-expanded="${ui.showDone}"><span>완료한 일 <span class="n">${done.length}</span><span class="arrow">▸</span></span></button>`;
-      if (ui.showDone) html += `<ul>${done.map((x) => row(x, { showDate: true })).join('')}</ul><button class="clear" data-act="clear">완료한 일 모두 지우기</button>`;
-      html += '</section>';
-    }
-    $('list').innerHTML = html;
-  }
-
-  function renderDay(sel) {
+    // 그날 할 일만 보여 준다. 오늘 화면에서만 지난 날짜에 못 한 일(밀린 일)을 위에 함께 보여 준다.
     const all = items.filter((x) => (x.date || '') === sel);
     const open = all.filter((x) => !x.done).sort(byWhen);
     const done = all.filter((x) => x.done).sort(byWhen);
-    const name = sel ? fullDate(sel) : '날짜 없는 일';
-    const near = sel === addDays(today(), 1) ? ' · 내일' : sel && sel < today() ? ' · 지난 날' : '';
-    $('summary').innerHTML = all.length === 0 ? `${name}${near} · 할 일이 없어요`
+    const late = isToday ? items.filter((x) => !x.done && x.date && x.date < t).sort(byWhen) : [];
+
+    const name = isToday ? '오늘' : sel ? fullDate(sel) : '날짜 없는 일';
+    const near = !isToday && sel === addDays(t, 1) ? ' · 내일' : !isToday && sel && sel < t ? ' · 지난 날' : '';
+    let sum = all.length === 0 ? `${name}${near} · 할 일이 없어요`
       : open.length === 0 ? `${name}${near} · ${all.length}개 모두 끝! 🎉`
       : `${name}${near} · ${all.length}개 중 ${done.length}개 했어요`;
+    if (late.length) sum += ` <span class="late">· 밀린 일 ${late.length}개</span>`;
+    $('summary').innerHTML = sum;
     $('bar').style.width = all.length ? `${(done.length / all.length) * 100}%` : '0';
-    let html = `<div class="dayview"><span>📅 ${name} 할 일</span><button type="button" data-act="back">오늘로 돌아가기</button></div>`;
-    if (!all.length) html += `<div class="empty">이 날은 아직 할 일이 없어요.<br>위 칸에 적고 추가를 눌러 보세요.</div>`;
-    else html += `<section><ul>${open.concat(done).map((x) => row(x)).join('')}</ul></section>`;
+
+    let html = '';
+    if (!isToday) html += `<div class="dayview"><span>📅 ${name} 할 일</span><button type="button" data-act="back">오늘로 돌아가기</button></div>`;
+    html += group('밀린 일', late, 'late', { showDate: true });
+    if (all.length) html += `<section>${late.length ? `<h2>${name}<span class="n">${all.length}</span></h2>` : ''}<ul>${open.concat(done).map((x) => row(x)).join('')}</ul></section>`;
+    else html += `<div class="empty">${isToday ? '오늘 할 일이 없어요.' : '이 날은 아직 할 일이 없어요.'}<br>위 칸에 적고 추가를 눌러 보세요.</div>`;
     $('list').innerHTML = html;
   }
 
@@ -310,15 +283,6 @@
       case 'edit': openEdit(id); break;
       case 'later': postpone(id); break;
       case 'back': date.value = today(); paintDates(); render(); break;
-      case 'fold': ui.showDone = !ui.showDone; saveUi(); render(); break;
-      case 'clear': {
-        if (!confirm('완료한 일을 모두 지울까요?')) break;
-        const kept = items.slice();
-        items = items.filter((x) => !x.done);
-        save(); render();
-        toast('완료한 일을 지웠어요', () => { items = kept; save(); render(); });
-        break;
-      }
     }
   });
 
