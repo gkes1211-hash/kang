@@ -224,6 +224,7 @@
   // ── 화면 그리기 ──
   const byWhen = (a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.time || '99').localeCompare(b.time || '99') || a.created - b.created;
   const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const TRASH = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4.5h4V6M6 6l.8 10h6.4L14 6M8.7 9v4.5M11.3 9v4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   const row = (it, opts = {}) => {
@@ -239,6 +240,7 @@
       <button class="check" data-act="toggle" aria-label="${it.done ? '안 한 걸로 되돌리기' : '했어요'}" aria-pressed="${it.done}">${CHECK}</button>
       <button class="body" data-act="edit"><span class="title">${esc(it.title)}</span>${meta.length ? `<span class="meta">${meta.join('')}</span>` : ''}</button>
       ${it.done ? '' : '<button class="later" data-act="later" aria-label="하루 미루기">내일로</button>'}
+      <button class="del-btn" data-act="del" aria-label="지우기">${TRASH}</button>
     </li>`;
   };
   const group = (title, list, cls = '', opts = {}) => list.length
@@ -282,6 +284,7 @@
       case 'toggle': toggle(id); break;
       case 'edit': openEdit(id); break;
       case 'later': postpone(id); break;
+      case 'del': remove(id); break;
       case 'back': date.value = today(); paintDates(); render(); break;
     }
   });
