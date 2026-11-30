@@ -49,7 +49,8 @@
   let fun = null;
   try { fun = JSON.parse(localStorage.getItem(FUN_KEY)); } catch (e) { fun = null; }
   if (!fun) fun = { on: items.length === 0 };
-  fun = { stickers: {}, bstick: {}, passes: {}, rewards: [], books: [], planSkip: {}, ...fun };
+  fun = { stickers: {}, bstick: {}, passes: {}, rewards: [], books: [], planSkip: {}, bank: [], ...fun };
+  if (!fun.since) fun.since = ymd(new Date()); // 이 기능을 쓰기 시작한 날 (그 전 날은 미션에서 뺌)
   const saveFun = () => { try { localStorage.setItem(FUN_KEY, JSON.stringify(fun)); } catch (e) { /* 괜찮음 */ } };
   saveFun();
 
@@ -309,6 +310,7 @@
     if (!all.length) html += `<div class="empty">${isToday ? '오늘 할 일이 없어요.' : '이 날은 아직 할 일이 없어요.'}<br>위 칸에 적고 추가를 눌러 보세요.</div>`;
     $('list').innerHTML = html;
 
+    $('bankChips').innerHTML = chipsHtml(sel);
     renderMission(sel);
     renderNotices(isToday);
     renderPass(sel);
@@ -377,6 +379,7 @@
   function dayState(d) {
     if (fun.passes[d]) return 'pass';
     if (fun.stickers[d]) return 'ok';
+    if (d < fun.since) return 'off';
     const t = today();
     if (d < t) return 'no';
     return d === t ? 'now' : 'todo';
@@ -384,7 +387,7 @@
   function weekResult(mon) {
     const st = [0, 1, 2, 3, 4].map((i) => dayState(addDays(mon, i)));
     if (st.includes('no')) return { res: 'fail', st };
-    if (st.every((x) => x === 'ok' || x === 'pass')) return { res: st.includes('ok') ? 'win' : 'none', st };
+    if (st.every((x) => x === 'ok' || x === 'pass' || x === 'off')) return { res: st.includes('ok') ? 'win' : 'none', st };
     return { res: 'go', st, left: st.filter((x) => x === 'now' || x === 'todo').length };
   }
   const weekReward = () => fun.rewards.find((r) => r.kind === 'week');
@@ -401,16 +404,18 @@
     else if (w.res === 'fail') right = `<span class="lose">${thisWeek ? '다음 주에 다시 도전 💪' : '아쉽게 실패'}</span>`;
     else if (w.res === 'none') right = '<span class="lose">모두 패스한 주</span>';
     else right = `<span>${r ? `🎁 ${esc(r.gift)}까지 ` : ''}${w.left}일 남았어요!</span>`;
-    const L = { ok: '✅', pass: '⏸', no: '❌', now: '⬜', todo: '⬜' };
+    const L = { ok: '✅', pass: '⏸', off: '－', no: '❌', now: '⬜', todo: '⬜' };
     const chips = [`<span>⭐ 스티커 ${starCount()}장</span>`, `<span>📚 책 스티커 ${bookCount()}장</span>`];
     if (isWeekend(base)) chips.push('<span class="gold">📖 주말엔 책 읽고 책 스티커 받기!</span>');
     $('mission').innerHTML = `<div class="mission"><div class="top">🔥 ${thisWeek ? '이번 주' : `${m.getMonth() + 1}월 ${m.getDate()}일 주`} 미션 ${right}</div>
       <div class="days">${w.st.map((s, i) => `<div class="${s}">${WD[i + 1]}<b>${L[s]}</b></div>`).join('')}</div>
-      <div class="chips">${chips.join('')}</div></div>`;
+      <div class="chips">${chips.join('')}</div>
+      <div class="mrow"><button type="button" class="planbtn" data-act="plan">🗓 ${dow(t) === 0 ? '다음 주' : '이번 주'} 계획</button></div></div>`;
   }
+  $('mission').addEventListener('click', (e) => { if (e.target.closest('[data-act=plan]')) openPlan(); });
 
   // 오늘 화면 위쪽 알림: 받을 보상, 일요일엔 다음 주 계획
-  const planMonday = () => addDays(monday(today()), 7);
+  const planMonday = () => (dow(today()) === 0 ? addDays(today(), 1) : monday(today()));
   function renderNotices(isToday) {
     let h = '';
     if (fun.on && isToday) {
@@ -551,7 +556,7 @@
   function rewardInfo(r) {
     if (r.kind === 'week') {
       const m = monday(today()), w = weekResult(m), ready = readyWeek(r);
-      const okN = w.st.filter((s) => s === 'ok').length, need = w.st.filter((s) => s !== 'pass').length;
+      const okN = w.st.filter((s) => s === 'ok').length, need = w.st.filter((s) => s !== 'pass' && s !== 'off').length;
       const st = ready ? '받을 수 있어요!' : (r.got || {})[m] ? '이번 주 받음 ✓' : w.res === 'fail' ? '다음 주에 다시!' : `이번 주 ${okN} / ${need}`;
       return { cond: '주간 미션 성공 · 매주', st, pct: need ? okN / need : 0, ready: !!ready, got: false };
     }
@@ -650,10 +655,14 @@
 
   // 🗓 다음 주 계획 (월~금)
   let planMon = null, planDay = 0;
-  function openPlan() { planMon = planMonday(); planDay = 0; renderPlan(); openDlg($('planSheet')); }
+  function openPlan() {
+    planMon = planMonday();
+    planDay = planMon === monday(today()) ? Math.min(4, (dow(today()) + 6) % 7) : 0;
+    renderPlan(); openDlg($('planSheet'));
+  }
   function renderPlan() {
     const m = parse(planMon), f = parse(addDays(planMon, 4));
-    $('planHead').textContent = `🗓 다음 주 계획 (${m.getMonth() + 1}/${m.getDate()} ~ ${f.getMonth() + 1}/${f.getDate()})`;
+    $('planHead').textContent = `🗓 ${planMon === monday(today()) ? '이번 주' : '다음 주'} 계획 (${m.getMonth() + 1}/${m.getDate()} ~ ${f.getMonth() + 1}/${f.getDate()})`;
     $('planTabs').innerHTML = [0, 1, 2, 3, 4].map((i) => {
       const n = items.filter((x) => x.date === addDays(planMon, i)).length;
       return `<button type="button" data-pi="${i}" class="${i === planDay ? 'on' : ''}${n ? ' has' : ''}">${WD[i + 1]}<small>${n ? `${n}개` : '-'}</small></button>`;
@@ -662,7 +671,8 @@
     $('planList').innerHTML = its.length
       ? its.map((x) => `<li data-id="${x.id}"><span class="body"><span class="title">${x.book ? '📖 ' : ''}${esc(x.title)}</span></span><button type="button" class="del-btn" data-act="pdel" aria-label="지우기">${TRASH}</button></li>`).join('')
       : `<li class="none">${fullDate(d)} 할 일을 적어 보세요</li>`;
-    $('planText').placeholder = `${WD[planDay + 1]}요일 할 일 적기`;
+    $('planText').placeholder = `${WD[planDay + 1]}요일 할 일 직접 적기`;
+    $('planChips').innerHTML = chipsHtml(d);
   }
   $('planTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-pi]'); if (b) { planDay = Number(b.dataset.pi); renderPlan(); } });
   const planAdd = (title, book) => {
@@ -686,6 +696,61 @@
     const n = [0, 1, 2, 3, 4].filter((i) => items.some((x) => x.date === addDays(planMon, i))).length;
     toast(n === 5 ? '다음 주 계획 끝! 이번 주도 화이팅 💪' : `${n}일 계획을 적었어요. 나머지는 그날 적어도 돼요`);
   });
+
+  // 📝 할 일 목록 (자주 하는 일 모음). 버튼을 누르면 그날 할 일에 넣고, 다시 누르면 뺀다.
+  function chipsHtml(d) {
+    if (!fun.bank.length) return '';
+    return '<span class="lbl">📝 목록에서 골라 넣기</span>' + fun.bank.map((b) => {
+      const on = items.some((x) => (x.date || '') === d && x.title === b.title);
+      return `<button type="button" class="bchip${on ? ' on' : ''}" data-bank="${b.id}" aria-pressed="${on}">${on ? '✓ ' : ''}${isBookText(b.title) ? '📖 ' : ''}${esc(b.title)}</button>`;
+    }).join('');
+  }
+  function toggleBank(d, id) {
+    const b = fun.bank.find((x) => x.id === id); if (!b) return;
+    const ex = items.find((x) => (x.date || '') === d && x.title === b.title);
+    if (ex) {
+      if (ex.done) { toast('이미 끝낸 일이라 뺄 수 없어요'); return; }
+      items = items.filter((x) => x !== ex);
+    } else {
+      items.push({ id: uid(), title: b.title, date: d, time: '', done: false, doneAt: 0, pushed: 0, created: Date.now(), book: fun.on && isBookText(b.title) });
+    }
+    save(); render();
+    if ($('planSheet').open) renderPlan();
+  }
+  $('bankChips').addEventListener('click', (e) => { const b = e.target.closest('[data-bank]'); if (b) toggleBank(date.value, b.dataset.bank); });
+  $('planChips').addEventListener('click', (e) => { const b = e.target.closest('[data-bank]'); if (b) toggleBank(addDays(planMon, planDay), b.dataset.bank); });
+
+  function renderBank() {
+    $('bankList').innerHTML = fun.bank.length
+      ? fun.bank.map((b) => `<li data-id="${b.id}"><button type="button" class="bname" data-act="bren">${isBookText(b.title) ? '📖 ' : ''}${esc(b.title)}</button><button type="button" class="del-btn" data-act="bdel" aria-label="${esc(b.title)} 빼기">${TRASH}</button></li>`).join('')
+      : '<li class="none">아직 적은 일이 없어요.<br>아래에 수학 문제집 풀기, 영어 숙제 하기처럼 적어 보세요.</li>';
+  }
+  const bankAdd = () => {
+    const v = $('bankText').value.trim();
+    if (!v) { $('bankText').focus(); return; }
+    if (fun.bank.some((b) => b.title === v)) { toast('이미 목록에 있어요'); return; }
+    fun.bank.push({ id: uid(), title: v });
+    saveFun(); renderBank(); render();
+    $('bankText').value = ''; $('bankText').focus();
+  };
+  $('bankAdd').addEventListener('click', bankAdd);
+  $('bankText').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); bankAdd(); } });
+  $('bankList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const it = fun.bank.find((x) => x.id === b.closest('li').dataset.id); if (!it) return;
+    if (b.dataset.act === 'bdel') {
+      if (!confirm(`"${it.title}"을(를) 목록에서 뺄까요?\n이미 넣어 둔 할 일은 그대로 있어요.`)) return;
+      fun.bank = fun.bank.filter((x) => x !== it);
+    } else {
+      const v = (prompt('이름 고치기', it.title) || '').trim();
+      if (!v || v === it.title) return;
+      it.title = v;
+    }
+    saveFun(); renderBank(); render();
+  });
+  $('bankOpen').addEventListener('click', () => { closeDlg($('settings')); renderBank(); openDlg($('bankSheet')); });
+  $('bankDone').addEventListener('click', () => closeDlg($('bankSheet')));
+  $('bankSheet').addEventListener('click', (e) => { if (e.target === $('bankSheet')) closeDlg($('bankSheet')); });
 
   // ⚙️ 설정
   $('gear').addEventListener('click', () => { $('funOn').checked = fun.on; openDlg($('settings')); });
