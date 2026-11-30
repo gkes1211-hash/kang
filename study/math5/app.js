@@ -778,10 +778,64 @@
       if (result.firstOk != null) count(p, result.firstOk, -1); // 채점에서 빼기
     }
 
+    // 틀린 문제는 바로 비슷한 문제를 내지 않고 모아 두었다가, 다 푼 뒤에 한꺼번에 다시 풀어요.
+    // (틀리자마자 풀면 쉽게 맞히지만, 시간이 조금 지난 뒤에 풀어야 정말 아는지 알 수 있어요)
+    //   10문제 모드: 10문제를 다 푼 뒤 / 무한 모드: 20문제마다 쉬기 전 / 그만 풀기: 다시 풀지 고르기
+    const pending = []; // [{ p, cause }] 같은 유형은 하나만 (나중에 틀린 문제로)
+    let afterChallenge = nextNormal; // 비슷한 문제 도전이 끝나면 갈 곳
+    let afterLabel = '문제 풀기로 돌아가기';
+    function addPending(p, cause) {
+      const i = pending.findIndex((x) => x.p.tid === p.tid);
+      if (i >= 0) pending.splice(i, 1);
+      pending.push({ p, cause });
+    }
+    // 모아 둔 틀린 문제를 차례로 비슷한 문제 도전 → 다 끝나면 then()
+    function reviewPending(then) {
+      if (!pending.length) { afterChallenge = nextNormal; afterLabel = '문제 풀기로 돌아가기'; then(); return; }
+      const go = () => runPending(then);
+      onKey = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); go(); } };
+      app.innerHTML = `${header(statsHtml())}
+        <main class="center"><section class="panel">
+          <div class="big-emoji">🔁</div>
+          <h2>아까 틀린 문제, 다시 도전!</h2>
+          <p>틀린 문제 <b>${pending.length}개</b>와 비슷한 문제를 다시 풀어요. 시간이 조금 지난 지금도 풀 수 있으면 정말 아는 거예요!</p>
+          <ul class="pend">${pending.map((x) => `<li>${esc(typeName(x.p.tid))}</li>`).join('')}</ul>
+          <p class="small muted">유형마다 비슷한 문제 ${CHALLENGE_N}개, <b>${PASS}개 이상</b> 맞히면 "이 유형 통과" 도장을 받아요.</p>
+          <div class="btns"><button id="go" class="btn primary">다시 도전 시작 <kbd>Enter</kbd></button></div>
+        </section></main>`;
+      bindCommon();
+      $('#go').addEventListener('click', go);
+    }
+    function runPending(then) {
+      const x = pending.shift();
+      afterChallenge = () => (pending.length ? runPending(then) : reviewPending(then));
+      afterLabel = pending.length ? `다음 틀린 유형 도전 (${pending.length}개 남음)` : '계속하기';
+      challengeIntro(x.p, x.cause, true);
+    }
+    // "그만 풀기": 다시 풀 틀린 문제가 남았으면 지금 풀지, 다음에 풀지 고르기
+    function stop() {
+      if (!pending.length) { result(); return; }
+      const now = () => reviewPending(() => result());
+      const later = () => { pending.splice(0).forEach((x) => addRetry(x.p)); result(); };
+      onKey = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); now(); } };
+      app.innerHTML = `${header(statsHtml())}
+        <main class="center"><section class="panel">
+          <div class="big-emoji">✋</div>
+          <h2>그만 풀기 전에!</h2>
+          <p>아까 틀린 문제 <b>${pending.length}개</b>를 아직 다시 풀지 않았어요.</p>
+          <ul class="pend">${pending.map((x) => `<li>${esc(typeName(x.p.tid))}</li>`).join('')}</ul>
+          <div class="btns"><button id="go" class="btn primary">지금 다시 풀기 <kbd>Enter</kbd></button><button id="later" class="btn">다음에 할게요</button></div>
+          <p class="small muted">"다음에 할게요"를 누르면 <b>다음에 다시 도전</b> 목록에 넣어 둬요.</p>
+        </section></main>`;
+      bindCommon();
+      $('#go').addEventListener('click', now);
+      $('#later').addEventListener('click', later);
+    }
+
     // ---- 무한 모드 한 문제
     function nextNormal() {
-      if (set10 && run.normal >= 10) { result(true); return; }
-      if (!set10 && run.solved >= run.lastBreak + 20) { run.lastBreak = run.solved; rest(); return; }
+      if (set10 && run.normal >= 10) { reviewPending(() => result(true)); return; }
+      if (!set10 && run.normal >= run.lastBreak + 20) { run.lastBreak = run.normal; reviewPending(rest); return; }
       const p = sess.next();
       solve(p, {
         fix: true,
@@ -806,24 +860,28 @@
           }
         },
         onDone(r) {
-          if (r.firstOk) nextNormal();
-          else challengeIntro(p, r.actual);
+          if (!r.firstOk) {
+            addPending(p, r.actual);
+            toast(set10 ? '이 문제와 비슷한 문제는 10문제를 다 푼 뒤에 다시 풀어요.' : '이 문제와 비슷한 문제는 조금 뒤에 다시 풀어요.');
+          }
+          nextNormal();
         },
         onWeird(r) { weirdSave(p, r); nextNormal(); },
-        onStop: result,
-          onBack: back,
+        onStop: stop,
+        onBack: back,
       });
     }
 
     // ---- 비슷한 문제 도전 안내
-    function challengeIntro(orig, cause) {
+    function challengeIntro(orig, cause, later) {
       onKey = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); challenge(orig, cause, 1); } };
       app.innerHTML = `${header(statsHtml())}
         <main class="center"><section class="panel">
           <div class="big-emoji">🎯</div>
           <h2>비슷한 문제 도전!</h2>
-          <p>방금 고친 문제와 비슷한 문제 ${CHALLENGE_N}개를 풀어요.<br><b>${PASS}개 이상</b> 맞히면 <b>"이 유형 통과" 도장</b>을 받아요.</p>
+          <p>${later ? '아까 틀린' : '이'} 문제와 비슷한 문제 ${CHALLENGE_N}개를 풀어요.<br><b>${PASS}개 이상</b> 맞히면 <b>"이 유형 통과" 도장</b>을 받아요.</p>
           <p class="muted">${esc(typeName(orig.tid))}</p>
+          ${later ? `<details class="orig"><summary>아까 틀린 문제 보기</summary><p>${txt(orig.text)}</p></details>` : ''}
           <div class="btns"><button id="go" class="btn primary">도전 시작 <kbd>Enter</kbd></button></div>
         </section></main>`;
       bindCommon();
@@ -862,7 +920,7 @@
             set[idx] = sess.another(orig); // 같은 틀의 새 문제로 바꿔서 계속
             step();
           },
-          onStop: result,
+          onStop: stop,
           onBack: back,
         });
       }
@@ -876,8 +934,8 @@
           body = `<div class="stamp" aria-label="이 유형 통과 도장"><span>이 유형</span><b>통과</b><span>🏅</span></div>
             <h2>${score}개 맞혔어요! 이 유형 통과!</h2>
             <p class="muted">${esc(typeName(orig.tid))}</p>`;
-          btn = '무한 모드로 돌아가기';
-          go = nextNormal;
+          btn = afterLabel;
+          go = afterChallenge;
         } else if (round === 1) {
           body = `<div class="big-emoji">💪</div><h2>${score}개 맞혔어요. 괜찮아요!</h2>
             <p>틀린 ${wrongs.length}문제를 하나씩 같이 고쳐 보고,<br>비슷한 문제에 <b>한 번 더</b> 도전해요.</p>`;
@@ -888,8 +946,8 @@
           body = `<div class="big-emoji">🌱</div><h2>${score}개 맞혔어요.</h2>
             <p>이 유형은 조금 더 연습이 필요해요.<br><b>"다음에 다시 도전"</b> 목록에 넣어 둘게요. 다음에 꼭 다시 해 봐요!</p>
             <p class="muted">${esc(typeName(orig.tid))}</p>`;
-          btn = '무한 모드로 돌아가기';
-          go = nextNormal;
+          btn = afterLabel;
+          go = afterChallenge;
         }
         onKey = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); go(); } };
         app.innerHTML = `${header(statsHtml())}
@@ -900,7 +958,7 @@
           </section></main>`;
         bindCommon();
         $('#go').addEventListener('click', go);
-        $('#stop').addEventListener('click', result);
+        $('#stop').addEventListener('click', stop);
       }
     }
 
@@ -931,7 +989,7 @@
           onFirst() {},
           onDone() { i++; stepFix(); },
           onWeird(res) { weirdSave(r.q, res); i++; stepFix(); },
-          onStop: result,
+          onStop: stop,
           onBack: back,
         });
       };
@@ -967,7 +1025,7 @@
         </section></main>`;
       bindCommon();
       $('#go').addEventListener('click', nextNormal);
-      $('#stop').addEventListener('click', result);
+      $('#stop').addEventListener('click', stop);
     }
 
     // 소단원 고르기 화면으로 돌아가기

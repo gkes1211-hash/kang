@@ -716,3 +716,6 @@ button.mini:hover { border-color: var(--accent); }
 .menu-link { display: table; margin: 0 0 12px; padding: 6px 14px; border-radius: 999px; background: var(--surface); border: 2px solid var(--line); color: var(--ink); font-weight: 800; font-size: 15px; text-decoration: none; }
 .menu-link:hover, .menu-link:focus-visible { border-color: var(--accent); outline: none; }
 a.navb { color: inherit; text-decoration: none; display: inline-block; }
+.pend { text-align: left; display: inline-block; margin: 6px auto 10px; line-height: 1.8; }
+details.orig { text-align: left; background: var(--surface-2); border-radius: 12px; padding: 8px 14px; margin: 8px 0; }
+details.orig summary { cursor: pointer; font-weight: 700; }
