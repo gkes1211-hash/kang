@@ -168,7 +168,7 @@ body.fun .wrap{padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
 .days div b{display:block;font-size:17px;line-height:1.3}
 .days .now{box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent-ink)}
 .days .ok{background:var(--ok-soft);color:var(--ok)}
-.days .pass{color:var(--ink-3)}
+.days .pass,.days .off{color:var(--ink-3)}
 .days .no{background:var(--danger-soft);color:var(--danger)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--ink-2)}
 .chips span{background:var(--surface-2);border-radius:99px;padding:3px 10px}
@@ -266,6 +266,18 @@ li.done.book .title b{text-decoration:line-through;opacity:.7}
 .swrow{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px;font-weight:700}
 .swrow small{display:block;font-weight:500;font-size:12.5px;color:var(--ink-2);margin-top:2px}
 .swrow input{width:46px;height:26px;margin:0;accent-color:var(--accent);flex:none}
+.bankchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.bankchips:empty{display:none}
+.bankchips .lbl{width:100%;font-size:12.5px;font-weight:700;color:var(--ink-2)}
+.bchip{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:6px 11px;font-size:13.5px;font-weight:600;color:var(--ink)}
+.bchip.on{background:var(--accent-soft);border-color:transparent;color:var(--accent-ink)}
+.mrow{display:flex;justify-content:flex-end;margin-top:8px}
+.planbtn{border:0;background:var(--accent-soft);color:var(--accent-ink);border-radius:10px;padding:7px 12px;font-size:13px;font-weight:800}
+button.swrow{width:100%;background:none;text-align:left;font-size:15px;color:var(--ink)}
+.blist{list-style:none;margin:8px 0 0;padding:0;border:1px solid var(--line);border-radius:12px;max-height:46vh;overflow:auto}
+.blist li{padding:8px 8px 8px 12px;font-size:15px}
+.blist .bname{flex:1;min-width:0;border:0;background:none;text-align:left;padding:4px 0;word-break:break-word}
+.blist .none{color:var(--ink-3);justify-content:center;padding:16px 10px;font-size:14px;text-align:center}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
 </head>
@@ -291,6 +303,7 @@ li.done.book .title b{text-decoration:line-through;opacity:.7}
       <button type="button" class="bookbtn" id="bookAdd" hidden>📖 책 읽기</button>
       <button type="submit" class="add">추가</button>
     </div>
+    <div class="bankchips" id="bankChips"></div>
   </form>
   <div id="passArea"></div>
 
@@ -408,7 +421,7 @@ li.done.book .title b{text-decoration:line-through;opacity:.7}
 <dialog id="planSheet" class="sheet" aria-label="다음 주 계획">
   <h3 id="planHead">🗓 다음 주 계획</h3>
   <div class="ptabs" id="planTabs"></div>
-  <div class="tall"><ul class="plist" id="planList"></ul></div>
+  <div class="tall"><ul class="plist" id="planList"></ul><div class="bankchips" id="planChips"></div></div>
   <div class="prow">
     <input id="planText" maxlength="200" placeholder="이날 할 일 적기" enterkeyhint="done">
     <button type="button" class="bookbtn" id="planBook" aria-label="책 읽기 추가">📖</button>
@@ -420,7 +433,19 @@ li.done.book .title b{text-decoration:line-through;opacity:.7}
 <dialog id="settings" aria-label="설정">
   <h3>⚙️ 설정</h3>
   <label class="swrow" for="funOn"><span>⭐ 스티커·보상 기능<small>스티커, 주간 미션, 책 읽기, 보상판, 다음 주 계획이 켜져요. 부모님 폰은 꺼 두면 돼요.</small></span><input type="checkbox" id="funOn"></label>
+  <button type="button" class="swrow" id="bankOpen"><span>📝 할 일 목록 관리<small>수학 문제집, 영어 숙제처럼 자주 하는 일을 적어 두면, 계획을 세울 때 눌러서 넣을 수 있어요.</small></span><span aria-hidden="true">›</span></button>
   <div class="acts"><button type="button" class="save" id="setOk">닫기</button></div>
+</dialog>
+
+<dialog id="bankSheet" class="sheet" aria-label="할 일 목록">
+  <h3>📝 할 일 목록</h3>
+  <p style="text-align:center;margin:-6px 0 4px;color:var(--ink-2);font-size:13.5px">자주 하는 일을 적어 두세요. 이름을 누르면 고칠 수 있어요.<br>"책 읽기"가 들어간 일은 📖 책 읽기로 쳐요.</p>
+  <ul class="blist" id="bankList"></ul>
+  <div class="prow">
+    <input id="bankText" maxlength="60" placeholder="예: 수학 문제집 풀기" enterkeyhint="done">
+    <button type="button" class="add" id="bankAdd">추가</button>
+  </div>
+  <div class="acts"><button type="button" class="save" id="bankDone">다 적었어요</button></div>
 </dialog>
 
 <div id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastUndo" type="button">되돌리기</button></div>
