@@ -80,6 +80,7 @@
   const closeCal = () => { if (cal.close) cal.close(); else cal.removeAttribute('open'); };
   const pickDate = (v) => {
     calTarget.value = v; paintDates(); closeCal();
+    if (calTarget === date) { render(); window.scrollTo({ top: 0 }); }
     if (calTarget === date) text.focus();
   };
   const moveMonth = (n) => { const d = new Date(calY, calM + n, 1); calY = d.getFullYear(); calM = d.getMonth(); renderCal(); };
@@ -249,6 +250,10 @@
     const d = new Date();
     $('today').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일`;
 
+    // 오늘이 아닌 날짜를 골랐으면 그날 할 일만 보여 준다.
+    const sel = date.value;
+    if (sel !== t) { renderDay(sel); return; }
+
     const open = items.filter((x) => !x.done).sort(byWhen);
     const late = open.filter((x) => x.date && x.date < t);
     const now = open.filter((x) => x.date === t);
@@ -281,6 +286,22 @@
     $('list').innerHTML = html;
   }
 
+  function renderDay(sel) {
+    const all = items.filter((x) => (x.date || '') === sel);
+    const open = all.filter((x) => !x.done).sort(byWhen);
+    const done = all.filter((x) => x.done).sort(byWhen);
+    const name = sel ? fullDate(sel) : '날짜 없는 일';
+    const near = sel === addDays(today(), 1) ? ' · 내일' : sel && sel < today() ? ' · 지난 날' : '';
+    $('summary').innerHTML = all.length === 0 ? `${name}${near} · 할 일이 없어요`
+      : open.length === 0 ? `${name}${near} · ${all.length}개 모두 끝! 🎉`
+      : `${name}${near} · ${all.length}개 중 ${done.length}개 했어요`;
+    $('bar').style.width = all.length ? `${(done.length / all.length) * 100}%` : '0';
+    let html = `<div class="dayview"><span>📅 ${name} 할 일</span><button type="button" data-act="back">오늘로 돌아가기</button></div>`;
+    if (!all.length) html += `<div class="empty">이 날은 아직 할 일이 없어요.<br>위 칸에 적고 추가를 눌러 보세요.</div>`;
+    else html += `<section><ul>${open.concat(done).map((x) => row(x)).join('')}</ul></section>`;
+    $('list').innerHTML = html;
+  }
+
   $('list').addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const id = b.closest('li')?.dataset.id;
@@ -288,6 +309,7 @@
       case 'toggle': toggle(id); break;
       case 'edit': openEdit(id); break;
       case 'later': postpone(id); break;
+      case 'back': date.value = today(); paintDates(); render(); break;
       case 'fold': ui.showDone = !ui.showDone; saveUi(); render(); break;
       case 'clear': {
         if (!confirm('완료한 일을 모두 지울까요?')) break;
