@@ -1,5 +1,5 @@
 // 앱 파일을 폰에 담아 두어 인터넷이 없어도 열리게 한다. 할 일 기록은 폰(localStorage)에만 있다.
-const CACHE = 'todo-v6';
+const CACHE = 'todo-v7';
 const FILES = ['./', './index.html', './app.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 const fresh = (req) => fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' });
