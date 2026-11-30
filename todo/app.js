@@ -167,15 +167,6 @@
     save(); render();
     if (it.done) toast('잘했어요! 하나 끝 ✓', () => { it.done = false; it.doneAt = 0; save(); render(); });
   };
-  const postpone = (id) => {
-    const it = find(id); if (!it) return;
-    const before = { date: it.date, pushed: it.pushed };
-    const t = today();
-    const base = !it.date || it.date < t ? t : it.date;
-    setDate(it, addDays(base, 1));
-    save(); render();
-    toast(`${dayLabel(it.date)}로 미뤘어요`, () => { Object.assign(it, before); save(); render(); });
-  };
   const remove = (id) => {
     const i = items.findIndex((x) => x.id === id); if (i < 0) return;
     const [gone] = items.splice(i, 1);
@@ -239,7 +230,6 @@
     return `<li class="${it.done ? 'done' : ''}" data-id="${it.id}">
       <button class="check" data-act="toggle" aria-label="${it.done ? '안 한 걸로 되돌리기' : '했어요'}" aria-pressed="${it.done}">${CHECK}</button>
       <button class="body" data-act="edit"><span class="title">${esc(it.title)}</span>${meta.length ? `<span class="meta">${meta.join('')}</span>` : ''}</button>
-      ${it.done ? '' : '<button class="later" data-act="later" aria-label="하루 미루기">내일로</button>'}
       <button class="del-btn" data-act="del" aria-label="지우기">${TRASH}</button>
     </li>`;
   };
@@ -283,7 +273,6 @@
     switch (b.dataset.act) {
       case 'toggle': toggle(id); break;
       case 'edit': openEdit(id); break;
-      case 'later': postpone(id); break;
       case 'del': remove(id); break;
       case 'back': date.value = today(); paintDates(); render(); break;
     }
