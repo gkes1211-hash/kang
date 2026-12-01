@@ -453,3 +453,29 @@ button.pill { pointer-events: auto; }
 @media (max-width: 760px) { .av-panels { max-height: none; overflow: visible; } }
 @media (max-width: 520px) { .av-panels { grid-template-columns: 1fr; } }
 .chips button .pet-ico { height: 34px; width: auto; vertical-align: middle; margin-right: 4px; }
+/* ---------- 태블릿 ---------- */
+/* 전체 마을 보기에서는 걷는 방법 안내를 숨긴다 (섬 카드와 겹치지 않게) */
+.isle-cards:not([hidden]) ~ .help { display: none; }
+/* 세로 태블릿(가로 1000px 아래): 꾸미기를 한 줄로 쌓아 부품 그림을 크게 */
+@media (max-width: 1000px) {
+  .av-wrap { grid-template-columns: 1fr; }
+  .av-left { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr); gap: 10px; align-items: start; }
+  .av-left .av-stage { grid-row: span 4; height: 330px; }
+  .av-panels { max-height: none; overflow: visible; }
+  .partpick button { border-radius: 12px; }
+}
+@media (max-width: 560px) { .av-left { grid-template-columns: 1fr; } .av-left .av-stage { grid-row: auto; height: 300px; } }
+/* 가로 태블릿처럼 화면 높이가 낮을 때: 꾸미기 제목·미리보기를 줄이고, 섬 카드를 작게 */
+@media (max-height: 820px) and (min-width: 1001px) {
+  .card.avatar h1 { font-size: 34px; margin-bottom: 8px; }
+  .av-stage { height: 270px; }
+  .av-panels { max-height: calc(100dvh - 190px); }
+  .av-btns { margin-top: 12px; }
+}
+@media (max-height: 820px) and (min-width: 761px) {
+  .isle-cards { padding-top: 62px; gap: 6px; }
+  .isle-card { padding: 5px 8px 7px; gap: 4px; border-width: 3px; }
+  .isle-blds { gap: 5px; }
+  .isle-bld { padding: 3px 9px; font-size: 15px; border-width: 2px; }
+  .isle-title { font-size: 18px; padding: 2px 12px; }
+}
