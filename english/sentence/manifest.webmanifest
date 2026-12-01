@@ -1,0 +1,19 @@
+{
+  "name": "영어 문장 블록",
+  "short_name": "문장 블록",
+  "description": "한국어와 다른 영어 문장 순서를 색깔 블록으로 바꿔 보며 영어 문장 만드는 연습",
+  "lang": "ko",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef2fd",
+  "theme_color": "#4a5fe0",
+  "categories": ["education"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
