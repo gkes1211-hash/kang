@@ -305,6 +305,14 @@ function prompt(it) {
   if (!it || world.paused) { b.hidden = true; return; }
   b.hidden = false; b.textContent = it.label; b.onclick = () => interact(it);
 }
+// 친구 소식: 문제를 푸는 중이든 꾸미는 중이든 어느 화면에서나 맨 위에 차곡차곡 보인다 (덮어쓰지 않는다)
+function cheer(html, ms = 4200) {
+  const box = $('cheers'); const el = document.createElement('div'); el.className = 'cheer'; el.innerHTML = html;
+  box.append(el); while (box.children.length > 3) box.firstChild.remove();
+  requestAnimationFrame(() => el.classList.add('on'));
+  setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 400); }, ms);
+  beep(988, 0.08, 'triangle', 0.08); beep(1319, 0.12, 'triangle', 0.08, 0.08);
+}
 function toast(text, ms = 2800) {
   const t = $('toast'); t.textContent = text; t.classList.add('on');
   clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), ms);
@@ -753,7 +761,7 @@ function onNet(m) {
       world.landBalloon(); world.goTo('plaza'); banner('🏠 선생님이 모두 분수 광장으로 불렀어요!'); speak('모두 분수 광장으로 모여요!');
       break;
     case 'cheer':
-      if (m.id !== myId) { toast(m.kind === 'escape' ? `🎈 ${m.name} 대원이 열기구를 탔어요!` : `🗝️ ${m.name} 대원이 ${SUBJECT[m.subj]?.name || ''}에서 열쇠를 찾았어요!`); world.celebrateRemote(m.id); }
+      if (m.id !== myId) { cheer(m.kind === 'escape' ? `🎈 ${esc(m.name)} 대원이 열기구를 탔어요!` : `🗝️ ${esc(m.name)} 대원이 ${esc(SUBJECT[m.subj]?.name || '')}에서 열쇠를 찾았어요!`); world.celebrateRemote(m.id); }
       break;
     case 'rank':
       modal(`<div class="m-emoji">🏆</div><h2>지금 순위</h2><ol class="m-rank">${(m.list || []).map((p) => `<li><b>${esc(p.n)}</b> 📒${p.st} 🗝️${p.k}${p.e ? ' 🎈' : ''}</li>`).join('')}</ol>`);
