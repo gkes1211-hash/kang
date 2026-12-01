@@ -479,3 +479,8 @@ button.pill { pointer-events: auto; }
   .isle-bld { padding: 3px 9px; font-size: 15px; border-width: 2px; }
   .isle-title { font-size: 18px; padding: 2px 12px; }
 }
+/* 점프 버튼: 오른쪽 아래, 화면 크기 버튼 왼쪽 */
+.jump { position: absolute; z-index: 6; right: calc(84px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom)); width: 86px; height: 86px; border-radius: 50%; border: 5px solid var(--brown); background: var(--gold); box-shadow: 0 6px 0 var(--brown); font-size: 30px; line-height: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+.jump small { font-size: 15px; margin-top: 2px; }
+.jump:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--brown); }
+#screen-game.inside .jump { display: none; }

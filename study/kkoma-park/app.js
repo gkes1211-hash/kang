@@ -7,7 +7,7 @@ import { Host, Client, EMOTES, cleanName } from './net.js';
 import { randomLook, cleanLook, CATS, loadChars, charsReady, drawChar, charBox, drawThumb, drawPet, SKINS, FACES, HAIRS, TOPS, BOTTOMS, SHOES, ACCS, PART_KINDS, partPrice, partOpen, partName, shopOrder, SHOP, migrateOwned } from './chars.js';
 loadChars().catch(() => {});
 import { makeStore } from '../../pe/common/sound.js';
-import { unlockAudio, sfx, speak, speakNow, hush, sound, setSound, bgm } from './audio.js';
+import { unlockAudio, sfx, beep, speak, speakNow, hush, sound, setSound, bgm } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const store = makeStore('kkoma');
@@ -232,6 +232,12 @@ function ensureWorld() {
     if (v === 'all') toast('🗺️ 가고 싶은 건물 이름을 누르면 바로 가요! 섬 이름을 누르면 그 섬을 크게 볼 수 있어요.', 4200);
     else if (on) toast('🏠 가고 싶은 건물을 누르면 그 건물 앞으로 바로 가요. 🗺️ 전체를 누르면 다른 섬도 볼 수 있어요.', 4200);
   };
+  // 놀이기구·점프 소리
+  world.onRideBeat = (k) => {
+    if (k === 'jump') beep(520, 0.12, 'sine', 0.12), beep(780, 0.1, 'sine', 0.1, 0.06);
+    else if (k === 'tramp') beep(330, 0.1, 'sine', 0.12), beep(660, 0.14, 'sine', 0.1, 0.05);
+    else if (k === 'slide') [880, 784, 698, 622, 554, 494].forEach((f, i) => beep(f, 0.09, 'triangle', 0.1, i * 0.07));
+  };
   world.onQuick = (subj) => { const s2 = SUBJECT[subj]; toast(s2 ? `✨ ${s2.emoji} ${s2.name} 앞에 왔어요! 문으로 들어가 봐요.` : '✨ 열기구 언덕에 왔어요!', 3000); sfx.pop?.(); };
   if (!world.minimap) {
     const mm = $('minimap'); world.minimap = mm;
@@ -272,6 +278,7 @@ function showIsleCards(on) {
   host.hidden = false;
 }
 function areaChanged(a) { $('where').textContent = `${areaName(a)} · ${me.grade}학년`; $('minimap').hidden = a !== 'plaza'; $('overview').hidden = a !== 'plaza'; sendState(true); }
+$('jump').addEventListener('pointerdown', (e) => { e.preventDefault(); unlockAudio(); if (!world) return; if (world.riding) world.stopRide(true); else world.jump(); });
 function prompt(it) {
   const b = $('act');
   if (!it || world.paused) { b.hidden = true; return; }
@@ -306,7 +313,7 @@ function startGame(how) {
   show('screen-game');
   world.resize();
   $('net').hidden = how !== 'online';
-  if (TOUCH) $('help').textContent = '👆 가고 싶은 곳을 누르거나 왼쪽 아래 동그라미로 움직여요. 문이나 상자를 누르면 걸어가서 열어요.';
+  if (TOUCH) $('help').textContent = '👆 가고 싶은 곳을 누르거나 왼쪽 아래 동그라미로 움직여요. ⤴️ 버튼으로 점프! 문이나 상자를 누르면 걸어가서 열어요.';
   $('help').classList.remove('gone');
   setTimeout(() => $('help').classList.add('gone'), 9000);
   world.addGuide(GUIDE_LOOK, '🧭 토리 대장');
@@ -407,6 +414,12 @@ function resetZoneView(subj) {
   world.setKeyVisible(area, false);
 }
 
+// ⛲ 분수 동전: 소원 쪽지 하나
+const WISHES = ['오늘은 문제를 술술 풀 거예요! ✨', '친구에게 좋은 일이 생길 거예요! 🤝', '열쇠를 쏙쏙 찾을 거예요! 🗝️', '오늘 웃을 일이 가득할 거예요! 😄', '용기 있게 도전하면 다 잘 될 거예요! 💪', '꿈이 무럭무럭 자랄 거예요! 🌱', '오늘의 행운 색은 노랑이에요! 💛', '맛있는 간식이 기다리고 있을지도! 🍪'];
+function tossCoin() {
+  world.tossCoin(); beep(1320, 0.08, 'triangle', 0.1); beep(1760, 0.1, 'triangle', 0.1, 0.08);
+  setTimeout(() => { beep(300, 0.15, 'sine', 0.12); toast(`🪙 퐁당! ${WISHES[Math.floor(Math.random() * WISHES.length)]}`, 3200); }, 850);
+}
 function interact(it) {
   if (!world || world.paused || world.frozen || world.flying) return;
   unlockAudio();
@@ -418,6 +431,9 @@ function interact(it) {
     case 'roofdoor': return enterBalloon();
     case 'gate': return openGate();
     case 'guide': return runGuide(false);
+    case 'ride': sfx.pop?.(); return world.ride(it.data);
+    case 'unride': return world.stopRide();
+    case 'coin': return tossCoin();
     default: return null;
   }
 }
@@ -687,7 +703,7 @@ let lastSent = '';
 function sendState(force = false) {
   if (mode !== 'online' || !client || !world) return;
   const s = world.getState();
-  const k = `${s.x},${s.z},${s.r},${s.a}`;
+  const k = `${s.x},${s.z},${s.r},${s.a},${s.y},${s.p}`;
   if (!force && k === lastSent) return;
   lastSent = k;
   client.send({ t: 'st', ...s });
@@ -705,7 +721,7 @@ function onNet(m) {
       for (const id of [...world.remotes.keys()]) if (!ids.has(id)) world.removeRemote(id);
       break;
     }
-    case 'snap': for (const [id, x, z, r, a] of m.p || []) if (id !== myId) world.moveRemote(id, x, z, r, a); break;
+    case 'snap': for (const [id, x, z, r, a, y, p] of m.p || []) if (id !== myId) world.moveRemote(id, x, z, r, a, y, p); break;
     case 'bye': world.removeRemote(m.id); break;
     case 'emo': if (m.id === myId) world.emote(m.e); else world.emoteRemote(m.id, m.e); break;
     case 'notice': banner(`📢 선생님: ${m.text}`, 9000); speak(m.text); sfx.go(); break;
@@ -832,7 +848,7 @@ function syncTeacherWorld() {
     if (!s.online) continue;
     seen.add(s.pid);
     world.upsertRemote(s.pid, s.name, s.look, s.keys);
-    world.moveRemote(s.pid, s.x, s.z, s.r, s.a);
+    world.moveRemote(s.pid, s.x, s.z, s.r, s.a, s.y, s.p);
   }
   for (const id of [...world.remotes.keys()]) if (!seen.has(id)) world.removeRemote(id);
 }
