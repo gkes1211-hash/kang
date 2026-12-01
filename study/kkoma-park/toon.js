@@ -7,6 +7,8 @@ export const OUTLINE = '#3b2414';
 const Qs = new URLSearchParams(location.search);
 let saved = null; try { saved = localStorage.getItem('kkoma.gfx'); } catch { /* 저장 못 함 */ }
 export const LIGHT = Qs.has('high') ? false : Qs.has('low') || saved === 'low' || matchMedia('(pointer: coarse)').matches;
+// 3D 화면이 꺼진 적이 있거나 ?low 면 아주 가볍게 (선명도 1배)
+export const LOWEST = !Qs.has('high') && (Qs.has('low') || saved === 'low');
 const seg = (n, min) => (LIGHT ? Math.max(min, Math.round(n * 0.5)) : n);
 
 const grad = new THREE.DataTexture(new Uint8Array([95, 175, 255]), 3, 1, THREE.RedFormat);

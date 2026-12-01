@@ -3,7 +3,7 @@
 // - 건물 문으로 들어가면 그 건물 안 놀이방(동물 친구·보물 상자 3개·열쇠)으로 순간이동
 // - 열기구 탈출장: 상자 4개에서 비밀번호 숫자를 찾아 열기구를 타고 날아간다
 // 모든 장소를 한 장면 안에 멀리 떨어뜨려 두어서, 같은 구역에 있는 친구만 화면에 보인다.
-import { THREE, toon, part, at, sph, cap, cyl, box, OUTLINE, LIGHT } from './toon.js';
+import { THREE, toon, part, at, sph, cap, cyl, box, OUTLINE, LIGHT, LOWEST } from './toon.js';
 import { drawChar, loadChars, charsReady, cleanLook, jobEmoji, drawPet, CW, CH } from './chars.js';
 import { buildBuilding, texMat, windowAt, doorAt, emblem } from './buildings.js';
 import { SUBJECTS, SUBJECT, STAMPS_TO_FLY } from './content.js';
@@ -222,7 +222,7 @@ export function textCanvas(lines, { size = 64, fg = BROWN, bg = CREAM, border = 
   if (bg) {
     if (shadow) { ctx.fillStyle = border || BROWN; ctx.beginPath(); ctx.roundRect(4, 11, w - 8, bh, radius); ctx.fill(); }
     ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(4, 3, w - 8, bh, radius); ctx.fill();
-    if (border) { ctx.lineWidth = 6; ctx.strokeStyle = border; ctx.stroke(); }
+    if (border) { ctx.lineWidth = Math.max(6, size * 0.1); ctx.strokeStyle = border; ctx.stroke(); }
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const y0 = 3 + (bh - lh * lines.length) / 2;
@@ -300,14 +300,14 @@ function mergeBaked(meshes) {
 
 // ---------- 이름표 ----------
 function label(name, me) {
-  return makeSprite([name], 0.42, { size: 46, bg: me ? '#5b4bff' : CREAM, fg: me ? '#fff' : BROWN, pad: 12, radius: 18 });
+  return makeSprite([name], 0.55, { size: 72, bg: me ? '#5b4bff' : '#ffffff', fg: me ? '#fff' : '#2a1a0e', pad: 16, radius: 26, border: me ? '#2a1d8f' : BROWN });
 }
 function setBadge(av, keys) {
   const u = av.userData;
   if (u.badge) { av.remove(u.badge); u.badge.material.map?.dispose(); u.badge = null; }
   if (!keys) return;
   u.badge = makeSprite([`🗝️${keys}`], 0.34, { size: 40, bg: '#ffd36b', pad: 8, radius: 14 });
-  u.badge.position.y = CHAR_H + 0.72;
+  u.badge.position.y = CHAR_H + 0.9;
   av.add(u.badge);
 }
 export function emoteOn(av, emoji) {
@@ -336,7 +336,7 @@ function buildPaper(look) {
 function setPaperView(g, view) {
   const u = g.userData; if (u.view === view && u.tex[view]) return;
   if (!charsReady()) return;
-  if (!u.tex[view]) { const c = drawChar(u.look, view); if (!c) return; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; u.tex[view] = t; }
+  if (!u.tex[view]) { const c = drawChar(u.look, view); if (!c) return; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; u.tex[view] = t; }
   u.view = view; u.sprite.material.map = u.tex[view]; u.sprite.material.needsUpdate = true;
 }
 // 걷기: 통통 튀고, 카메라에서 본 방향으로 그림을 바꾼다
@@ -364,7 +364,7 @@ function buildPet(id) {
   g.add(shadow);
   const fill = () => {
     const c = drawPet(id); if (!c) return;
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, alphaTest: 0.4 }));
     sp.center.set(0.5, 0.02); sp.scale.set(PET_H * c.width / c.height, PET_H, 1);
     g.add(sp);
@@ -379,7 +379,7 @@ function makeCharacter(look, name, me) {
   root.add(body);
   const je = jobEmoji(body.userData.look.job);
   const lb = label(je ? `${je} ${name}` : name, me);
-  lb.position.y = CHAR_H + 0.3;
+  lb.position.y = CHAR_H + 0.36;
   root.add(lb);
   root.userData = { body, label: lb, petIds: body.userData.look.pets || [], pets: [], bubble: null, bubbleT: 0 };
   return root;
@@ -395,7 +395,7 @@ export class World {
     this.onPrompt = onPrompt;
     this.onArea = onArea;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !LIGHT, powerPreference: LIGHT ? 'low-power' : 'default' });
-    r.setPixelRatio(LIGHT ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+    r.setPixelRatio(LOWEST ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.shadowMap.enabled = !LIGHT;
     // 3D 화면이 꺼지면(기기 그래픽 메모리 부족 등) 가벼운 그림으로 바꿔 다시 불러온다 (열쇠·도장은 저장돼 있다)
@@ -1766,9 +1766,9 @@ export class World {
     if (avg < 0.045 || q.level >= 3) return;
     q.level += 1; q.wait = 1.5;
     const pr = Math.min(window.devicePixelRatio || 1, 1.5);
-    if (q.level === 1) this.renderer.setPixelRatio(Math.min(pr, 1));
+    if (q.level === 1) this.renderer.setPixelRatio(Math.min(pr, 1.25));
     if (q.level === 2) { this.renderer.shadowMap.enabled = false; this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
-    if (q.level === 3) this.renderer.setPixelRatio(0.75);
+    if (q.level === 3) this.renderer.setPixelRatio(1);
     this.resize();
   }
 
