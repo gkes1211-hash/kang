@@ -622,3 +622,48 @@ Object.assign(BUILDERS, {
     return { w: w + 2, d: d + 3, door: [0, d / 2 + 1.6], front: d / 2 + 3, obs: [[-5.2, d / 2 + 1.0, -2.7, d / 2 + 3.0], [2.7, d / 2 + 1.0, 5.2, d / 2 + 3.0]] };
   },
 });
+
+Object.assign(BUILDERS, {
+  // 🏟️ 꼬마 체육관: 둥근 지붕(반원 아치)의 실내 체육관 + 큰 유리문 + 몸놀이 게임 4가지 표시 + 농구대·콘
+  gym(g) {
+    const w = 9.5; const d = 7; const h = 3.2;
+    walls(g, { w, d, h, wall: '#fff6e0', frame: '#3c8dde' });
+    // 반원 아치 지붕 (앞에서 보면 무지개처럼 둥글다)
+    const R = w / 2 + 0.25;
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(R, R, d + 0.8, 28, 1, true, -Math.PI / 2, Math.PI), texMat('stripe', '#3c8dde', 6, 1));
+    roof.material = roof.material.clone(); roof.material.side = THREE.DoubleSide;
+    roof.rotation.x = -Math.PI / 2; roof.scale.set(1, 1, 0.62); roof.position.set(0, 0.6 + h, 0); g.add(roof);
+    const ol = at(part(new THREE.CylinderGeometry(R + 0.05, R + 0.05, d + 0.85, 28, 1, true, -Math.PI / 2, Math.PI), OUTLINE, { line: false }), 0, 0.6 + h, 0); ol.rotation.x = -Math.PI / 2; ol.scale.set(1, 1, 0.62); ol.children[0].material = new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide }); g.add(ol);
+    // 앞·뒤 반원 벽
+    const half = new THREE.Shape(); half.absarc(0, 0, R - 0.05, 0, Math.PI, false); half.lineTo(R - 0.05, 0);
+    for (const sz of [-1, 1]) { const hw = at(part(new THREE.ExtrudeGeometry(half, { depth: 0.2, bevelEnabled: false, curveSegments: 24 }), '#fff6e0', { t: 0.03 }), 0, 0.6 + h, sz * (d / 2) - 0.1); hw.scale.y = 0.62; g.add(hw); }
+    // 앞 반원 창: 부채꼴 유리
+    const fan = new THREE.Shape(); fan.absarc(0, 0, 2.3, 0, Math.PI, false); fan.lineTo(2.3, 0);
+    const fg = at(new THREE.Mesh(new THREE.ExtrudeGeometry(fan, { depth: 0.1, bevelEnabled: false, curveSegments: 20 }), toon('#8fd3ff')), 0, 0.6 + h + 0.05, d / 2 + 0.12); fg.scale.y = 0.62; g.add(fg);
+    for (const sx of [-1.15, 0, 1.15]) g.add(at(new THREE.Mesh(box(0.1, 1.4, 0.14), toon('#ffffff')), sx, 0.6 + h + 0.7 - Math.abs(sx) * 0.25, d / 2 + 0.2));
+    g.add(at(new THREE.Mesh(box(4.4, 0.1, 0.14), toon('#ffffff')), 0, 0.6 + h + 0.55, d / 2 + 0.2));
+    // 큰 유리 미닫이문 + 차양
+    P(g, box(3.4, 2.6, 0.2), '#ffffff', 0, 1.9, d / 2 + 0.02, { t: 0.02 });
+    for (const sx of [-0.8, 0.8]) { g.add(at(new THREE.Mesh(box(1.5, 2.3, 0.22), toon('#9fdcff')), sx, 1.85, d / 2 + 0.05)); g.add(at(new THREE.Mesh(box(0.08, 0.6, 0.26), toon('#ffd23f')), sx * 0.15, 1.8, d / 2 + 0.1)); }
+    const aw = M(g, box(4.4, 0.18, 1.3), texMat('stripe', '#ff6b8b', 2, 1), 0, 3.45, d / 2 + 0.6, { t: 0.02 }); aw.rotation.x = 0.3;
+    M(g, box(4.6, 0.25, 1.0), texMat('stone', '#c9c2b4', 1.5, 0.4), 0, 0.12, d / 2 + 0.55, { t: 0.02 });
+    // 몸놀이 게임 4가지 동그란 표시: 무궁화·풍선·벽 통과·제기
+    [['🌸', '#ff8fb1'], ['🎈', '#ff6b6b'], ['🧱', '#ffb347'], ['🪶', '#7ed957']].forEach(([e, c], i) => {
+      const x = [-3.7, -2.55, 2.55, 3.7][i];
+      const disk = P(g, cyl(0.5, 0.5, 0.14, 20), c, x, 2.9, d / 2 + 0.1, { t: 0.02 }); disk.rotation.x = Math.PI / 2;
+      emblem(g, x, 2.9, d / 2 + 0.19, e, 0.72);
+    });
+    windowAt(g, -3.1, 1.75, d / 2, { w: 1.3, h: 1.1, shutter: null, flowers: false }); windowAt(g, 3.1, 1.75, d / 2, { w: 1.3, h: 1.1, shutter: null, flowers: false });
+    // 지붕 위 금메달 간판
+    const md = P(g, cyl(0.75, 0.75, 0.2, 24), '#ffd23f', 0, 0.6 + h + R * 0.62 + 0.55, d / 2 - 1.2, { t: 0.03 }); md.rotation.x = Math.PI / 2;
+    for (const s2 of [-1, 1]) { const rb = P(g, box(0.3, 1.0, 0.1), s2 < 0 ? '#e8574d' : '#3c8dde', s2 * 0.3, 0.6 + h + R * 0.62 + 1.3, d / 2 - 1.25, { t: 0.01 }); rb.rotation.z = s2 * 0.35; }
+    emblem(g, 0, 0.6 + h + R * 0.62 + 0.55, d / 2 - 1.08, '🏅', 1.1);
+    // 옆 농구대·콘
+    P(g, cyl(0.1, 0.1, 3.2, 8), '#5b5b6b', w / 2 + 1.4, 1.6, 1.2, { t: 0.015 });
+    P(g, box(1.2, 0.85, 0.1), '#ffffff', w / 2 + 1.4, 3.2, 0.95, { t: 0.015 });
+    const ring = at(part(new THREE.TorusGeometry(0.28, 0.04, 6, 16), '#ff6b2c', { t: 0.01 }), w / 2 + 1.4, 2.85, 1.3); ring.rotation.x = Math.PI / 2; g.add(ring);
+    P(g, sph(0.24, 12, 10), '#ff8a3c', w / 2 + 0.9, 0.25, 2.4);
+    for (const [cx2, cz2] of [[-w / 2 - 0.9, 2.6], [-w / 2 - 0.9, 0.8], [-w / 2 - 0.9, -1.0]]) P(g, new THREE.ConeGeometry(0.25, 0.6, 10), '#ff9f43', cx2, 0.3, cz2, { t: 0.015 });
+    return { w: w + 3, d, door: [0, d / 2 + 1.4] };
+  },
+});
