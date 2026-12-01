@@ -381,7 +381,7 @@ function makeCharacter(look, name, me) {
   const lb = label(je ? `${je} ${name}` : name, me);
   lb.position.y = CHAR_H + 0.3;
   root.add(lb);
-  root.userData = { body, label: lb, petId: body.userData.look.pet, bubble: null, bubbleT: 0 };
+  root.userData = { body, label: lb, petIds: body.userData.look.pets || [], pets: [], bubble: null, bubbleT: 0 };
   return root;
 }
 // 그림은 바라보는 방향과 상관없이 늘 똑바로 (Sprite 는 부모의 돌기를 따르지 않는다)
@@ -1346,7 +1346,7 @@ export class World {
 
   // ---------- 내 캐릭터 ----------
   setPlayer(name, look, keys = 0) {
-    if (this.player) { this.scene.remove(this.player); if (this.player.userData.pet) this.scene.remove(this.player.userData.pet); }
+    if (this.player) { this.scene.remove(this.player); this.eachPet(this.player, (p) => this.scene.remove(p)); }
     this.player = makeCharacter(look, name, true);
     this.player.position.copy(this.pos);
     this.player.rotation.y = this.rot;
@@ -1357,13 +1357,15 @@ export class World {
   setPlayerKeys(keys) { if (this.player) setBadge(this.player, keys); }
   emote(emoji) { if (this.player) emoteOn(this.player, emoji); }
   attachPet(av) {
-    const pet = buildPet(av.userData.petId);
-    if (!pet) return;
-    pet.position.copy(av.position).add(new THREE.Vector3(0.8, 0, 0.8));
-    pet.traverse((o) => { if (o.isMesh && !o.userData.outline) o.castShadow = true; });
-    this.add(pet);
-    av.userData.pet = pet;
+    av.userData.pets = (av.userData.petIds || []).map((id, i) => {
+      const pet = buildPet(id); if (!pet) return null;
+      pet.position.copy(av.position).add(new THREE.Vector3(0.8 - i * 0.8, 0, 0.8));
+      pet.userData.slot = i;
+      this.add(pet); return pet;
+    }).filter(Boolean);
   }
+  // 같이 다니는 친구들을 한꺼번에 (지우기·옮기기·보이기)
+  eachPet(av, f) { for (const p of av?.userData.pets || []) f(p); }
 
   goTo(area, spawn) {
     const a = AREAS[area];
@@ -1379,7 +1381,7 @@ export class World {
     this.target = null; this.pending = null;
     if (this.player) {
       this.player.position.copy(this.pos); this.player.rotation.y = this.rot;
-      const pet = this.player.userData.pet; if (pet) pet.position.copy(this.pos).add(new THREE.Vector3(-0.9, 0, 0.6));
+      this.eachPet(this.player, (pet) => pet.position.copy(this.pos).add(new THREE.Vector3(-0.9 + pet.userData.slot * 0.9, 0, 0.6)));
     }
     this.snapCamera = true;
     this.onArea(area);
@@ -1425,11 +1427,11 @@ export class World {
     r.ty = Number.isFinite(y) ? Math.max(0, Math.min(6, y)) : 0; r.pose = typeof pose === 'string' ? pose : '';
     const jump = !r.seen || r.area !== area || Math.hypot(r.tx - x, r.tz - z) > 6;
     r.tx = x; r.tz = z; r.tr = rot; r.area = area; r.seen = true;
-    if (jump) { r.av.position.set(x, 0, z); r.av.rotation.y = rot; if (r.av.userData.pet) r.av.userData.pet.position.set(x - 0.8, 0, z + 0.6); }
+    if (jump) { r.av.position.set(x, 0, z); r.av.rotation.y = rot; this.eachPet(r.av, (pet) => pet.position.set(x - 0.8 + pet.userData.slot * 0.8, 0, z + 0.6)); }
   }
   removeRemote(id) {
     const r = this.remotes.get(id);
-    if (r) { this.scene.remove(r.av); if (r.av.userData.pet) this.scene.remove(r.av.userData.pet); this.remotes.delete(id); }
+    if (r) { this.scene.remove(r.av); this.eachPet(r.av, (p) => this.scene.remove(p)); this.remotes.delete(id); }
   }
   emoteRemote(id, emoji) { const r = this.remotes.get(id); if (r) emoteOn(r.av, emoji); }
   celebrateRemote(id) { const r = this.remotes.get(id); if (r && r.area === (this.spectating || this.area)) this.celebrate(r.av.position.x, r.av.position.z); }
@@ -1441,7 +1443,7 @@ export class World {
     const D = this.viewDist('all');
     if (fog) [fog.near, fog.far] = area === 'plaza' ? [D + 60, D + 240] : this.fogBase;
     this.camera.far = area === 'plaza' ? D + 190 : 400; this.camera.updateProjectionMatrix();
-    if (this.player) { this.player.visible = !area; if (this.player.userData.pet) this.player.userData.pet.visible = !area; }
+    if (this.player) { this.player.visible = !area; this.eachPet(this.player, (p) => { p.visible = !area; }); }
     this.snapCamera = true;
   }
 
@@ -1466,7 +1468,7 @@ export class World {
     this.flying = { t: 0, done, y0: hb.position.y };
     this.player.position.set(hb.position.x, 1.0 * 1.1, hb.position.z);
     this.player.rotation.y = 0;
-    if (this.player.userData.pet) this.player.userData.pet.position.set(hb.position.x + 0.4, 1.1, hb.position.z + 0.3);
+    this.eachPet(this.player, (pet) => pet.position.set(hb.position.x + 0.4 - pet.userData.slot * 0.5, 1.1, hb.position.z + 0.3));
     this.celebrate(hb.position.x, hb.position.z + 1, true, 1);
   }
   landBalloon() {
@@ -1666,10 +1668,11 @@ export class World {
   }
 
   // 같이 다니는 친구: 캐릭터 뒤를 졸졸
-  followPet(av, dt, moving) {
-    const pet = av.userData.pet;
-    if (!pet) return;
-    const behind = new THREE.Vector3(-0.6, 0, -1.0).applyAxisAngle(new THREE.Vector3(0, 1, 0), av.rotation.y).add(av.position);
+  followPet(av, dt, moving) { this.eachPet(av, (pet) => this.followOne(av, pet, dt, moving)); }
+  followOne(av, pet, dt, moving) {
+    // 첫째는 왼쪽 뒤, 둘째는 오른쪽 뒤, 셋째는 바로 뒤에서 졸졸
+    const SPOT = [[-1.15, -0.6], [1.15, -0.65], [0, -1.6]][pet.userData.slot] || [0, -2.4];
+    const behind = new THREE.Vector3(SPOT[0], 0, SPOT[1]).applyAxisAngle(new THREE.Vector3(0, 1, 0), av.rotation.y).add(av.position);
     const d = pet.position.distanceTo(behind);
     if (d > 0.15) {
       pet.position.lerp(behind, Math.min(1, dt * 4));
@@ -1780,7 +1783,7 @@ export class World {
       this.bigBalloon.position.y = up;
       this.player.position.y = 1.1 + up;
       animatePaper(this.player.userData.body, this.player, false, dt, T, this.camYaw || 0);
-      const pet = this.player.userData.pet; if (pet) pet.position.y = 1.1 + up;
+      this.eachPet(this.player, (pet) => { pet.position.y = 1.1 + up; });
       if (f.t > 1 && Math.random() < dt * 6) this.celebrate(this.bigBalloon.position.x + (Math.random() - 0.5) * 6, this.bigBalloon.position.z + 2, false, up + 3);
       if (f.t > 6 && f.done) { const d = f.done; f.done = null; d(); }
     }
