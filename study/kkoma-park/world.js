@@ -1573,10 +1573,23 @@ export class World {
       if (pinch && touches.size === 2) { const [a, b] = [...touches.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (d > 10) this.setZoom(pinch.z * (pinch.d / d)); }
     });
     const lift = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
-    this.canvas.addEventListener('pointercancel', lift);
-    this.canvas.addEventListener('pointerdown', (e) => { if (touches.size === 1) down = { x: e.clientX, y: e.clientY }; });
+    this.canvas.addEventListener('pointercancel', (e) => { lift(e); this.steer = null; clearTimeout(this.steerT); down = null; });
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (touches.size !== 1) { this.steer = null; clearTimeout(this.steerT); return; }
+      down = { x: e.clientX, y: e.clientY };
+      // 화면을 꾹 누르고 있으면(0.2초) 손가락 쪽으로 걷는다. 짧게 톡 누르면 그곳으로 걸어가거나 연다
+      clearTimeout(this.steerT);
+      this.steerT = setTimeout(() => { if (down && touches.size === 1 && this.view === 'normal') this.steer = { x: down.x, y: down.y }; }, 200);
+    });
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (!down || touches.size !== 1) return;
+      if (this.steer) { this.steer.x = e.clientX; this.steer.y = e.clientY; return; }
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14 && this.view === 'normal') { clearTimeout(this.steerT); this.steer = { x: e.clientX, y: e.clientY }; }
+    });
     this.canvas.addEventListener('pointerup', (e) => {
       const wasPinch = touches.size >= 2 || pinch;
+      clearTimeout(this.steerT);
+      if (this.steer) { this.steer = null; lift(e); down = null; return; }
       lift(e);
       if (wasPinch) { down = null; return; }
       if (!down || this.spectating || this.frozen || this.paused || this.flying) return;
@@ -1785,6 +1798,13 @@ export class World {
       if (K.has('arrowright') || K.has('d')) ix += 1;
       if (K.has('arrowup') || K.has('w')) iz -= 1;
       if (K.has('arrowdown') || K.has('s')) iz += 1;
+      if (this.steer && !this.spectating) {
+        const rect = this.canvas.getBoundingClientRect();
+        this.steerRay ||= new THREE.Raycaster(); this.steerPlane ||= new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+        this.steerRay.setFromCamera(new THREE.Vector2(((this.steer.x - rect.left) / rect.width) * 2 - 1, -((this.steer.y - rect.top) / rect.height) * 2 + 1), this.camera);
+        const hit = this.steerRay.ray.intersectPlane(this.steerPlane, new THREE.Vector3());
+        if (hit) { const dx = hit.x - this.pos.x; const dz = hit.z - this.pos.z; const d = Math.hypot(dx, dz); if (d > 0.5) { ix += dx / d; iz += dz / d; this.target = null; this.pending = null; } }
+      }
       if ((ix || iz) && this.view !== 'normal') this.setView('normal');
       if (this.frozen || this.paused) { ix = 0; iz = 0; this.target = null; }
       if (!ix && !iz && this.target) {
