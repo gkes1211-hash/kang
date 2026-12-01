@@ -30,13 +30,15 @@ export const SLOTS = {
 // 빈 땅 (나중에 건물이 들어올 자리). soon 이 있으면 "곧 열려요" 공사장
 export const LOTS = [
   { island: 'study', x: 55, z: -63, road: -52 },
-  { island: 'play', x: -64, z: 14, road: 25 },
   { island: 'play', x: -108, z: -14, road: -2 },
   { island: 'life', x: 110, z: -14, road: -2 },
   { island: 'coding', x: 11, z: 61, road: 73, soon: ['🔀', '조건 미로 탑'] },
   { island: 'coding', x: 33, z: 58, road: 73, soon: ['🧠', 'AI 학교'] },
   { island: 'coding', x: 55, z: 61, road: 73, soon: ['🎮', '나만의 게임 공방'] },
 ];
+
+// 놀이터: 놀이 섬 빈 땅 하나에 그네·시소·미끄럼틀·회전 놀이·트램펄린 (가운데 x, z, 앞길 z)
+export const PLAYGROUND = { island: 'play', x: -64, z: 14, road: 25 };
 
 // 섬마다 큰길 (부드러운 선으로 그린다): [점들, 너비]
 export const ROADS = [

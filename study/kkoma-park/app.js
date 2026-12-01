@@ -4,10 +4,10 @@ import { SUBJECTS, SUBJECT, STAMPS_TO_FLY, puzzlesFor, finalPuzzles, JOBS, JOB, 
 import { ISLANDS } from './islands.js';
 import { openPuzzle } from './puzzles.js';
 import { Host, Client, EMOTES, cleanName } from './net.js';
-import { randomLook, cleanLook, CATS, loadChars, charsReady, drawChar, charBox, drawThumb, drawPet, SKINS, FACES, HAIRS, TOPS, BOTTOMS, SHOES, ACCS, PART_KINDS, partPrice, partOpen, partName, shopOrder, SHOP, migrateOwned } from './chars.js';
+import { randomLook, cleanLook, CATS, MAX_PETS, loadChars, charsReady, drawChar, charBox, drawThumb, drawPet, SKINS, FACES, HAIRS, TOPS, BOTTOMS, SHOES, ACCS, PART_KINDS, partPrice, partOpen, partName, shopOrder, SHOP, migrateOwned } from './chars.js';
 loadChars().catch(() => {});
 import { makeStore } from '../../pe/common/sound.js';
-import { unlockAudio, sfx, speak, speakNow, hush, sound, setSound, bgm } from './audio.js';
+import { unlockAudio, sfx, beep, speak, speakNow, hush, sound, setSound, bgm } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const store = makeStore('kkoma');
@@ -90,8 +90,8 @@ function setupPreview() {
     const [bx, by, bw, bh] = charBox(me.look, view) || [0, 0, c.width, c.height];
     const sc = Math.min(canvas.width * 0.8 / bw, canvas.height * 0.8 / bh);
     const dw = bw * sc; const dh = bh * sc; const bob = Math.sin(t * 2.4) * 3 * dpr;
-    const hasPet = me.look.pet && me.look.pet !== 'none';
-    const cx = canvas.width / 2 - (hasPet ? dw * 0.08 : 0); const foot = canvas.height * 0.9;
+    const pets = (me.look.pets || []).filter((id) => id !== 'none'); const hasPet = pets.length > 0;
+    const cx = canvas.width / 2 - (pets.length === 1 ? dw * 0.08 : 0); const foot = canvas.height * 0.9;
     // 받침대
     const pr = Math.min(canvas.width * 0.42, dw * 0.75);
     g.fillStyle = '#b7a6e8'; g.beginPath(); g.ellipse(canvas.width / 2, foot + 8 * dpr, pr, pr * 0.24, 0, 0, 7); g.fill();
@@ -99,8 +99,14 @@ function setupPreview() {
     g.strokeStyle = '#ffffff'; g.lineWidth = 3 * dpr; g.beginPath(); g.ellipse(canvas.width / 2, foot, pr * 0.78, pr * 0.17, 0, 0, 7); g.stroke();
     g.fillStyle = 'rgba(80,60,140,0.22)'; g.beginPath(); g.ellipse(cx, foot, dw * 0.3, dh * 0.03, 0, 0, 7); g.fill();
     g.drawImage(c, bx, by, bw, bh, cx - dw / 2, foot - dh + bob * 0.4, dw, dh);
-    const pc = hasPet && drawPet(me.look.pet);
-    if (pc) { g.imageSmoothingEnabled = true; const ph = dh * 0.36; const pw = ph * pc.width / pc.height; g.drawImage(pc, canvas.width / 2 + dw * 0.42 - pw / 2, foot - ph + 4 * dpr - Math.abs(Math.sin(t * 3)) * 8 * dpr, pw, ph); }
+    // 같이 다니는 친구들: 오른쪽, 왼쪽, 오른쪽 앞 차례로
+    g.imageSmoothingEnabled = true;
+    pets.forEach((id, i) => {
+      const pc = drawPet(id); if (!pc) return;
+      const ph = dh * (i === 2 ? 0.3 : 0.34); const pw = ph * pc.width / pc.height;
+      const px = canvas.width / 2 + [0.42, -0.5, 0.2][i] * dw; const py = foot + (i === 2 ? 0.05 * dh : 0);
+      g.drawImage(pc, px - pw / 2, py - ph + 4 * dpr - Math.abs(Math.sin(t * 3 + i * 1.3)) * 8 * dpr, pw, ph);
+    });
   };
   requestAnimationFrame(loop);
 }
@@ -147,7 +153,7 @@ function renderDresser() {
     panel.append(grid); body.append(panel);
   }
   // 같이 다니는 친구 · 직업 배지
-  for (const [title, key, list] of [['🐾 같이 다니는 친구', 'pet', CATS.pet], ['🏢 직업 배지 (직업 체험관에서 체험하면 열려요)', 'job', CATS.job]]) {
+  for (const [title, key, list] of [[`🐾 같이 다니는 친구 (${MAX_PETS}마리까지 함께 다녀요)`, 'pet', CATS.pet], ['🏢 직업 배지 (직업 체험관에서 체험하면 열려요)', 'job', CATS.job]]) {
     const panel = document.createElement('section'); panel.className = 'av-panel wide';
     panel.innerHTML = `<h3>${esc(title)}</h3>`;
     const row = document.createElement('div'); row.className = 'chips';
@@ -159,10 +165,11 @@ function renderDresser() {
       const locked = jobNeed ? !prog.jobs?.[jobNeed.id] : !partOpen('pet', id, prog.owned);
       if (jobNeed || need > 0) b.classList.add('special');
       if (locked) { b.classList.add('locked'); b.dataset.need = jobNeed ? '🔒🏢' : `🗝️${need}`; b.title = jobNeed ? `직업 체험관에서 ${jobNeed.name} 체험을 하면 열려요` : `열쇠 ${need}개로 살 수 있어요`; }
-      b.setAttribute('aria-pressed', String(me.look[key] === id));
+      b.setAttribute('aria-pressed', String(key === 'pet' ? (id === 'none' ? !(me.look.pets || []).length : (me.look.pets || []).includes(id)) : me.look[key] === id));
       b.addEventListener('click', () => {
         if (locked && !jobNeed) { askBuy('pet', id, need); return; }
         if (locked) { sfx.fail(); flashKeys(`🔒 생활 섬 🏢 직업 체험관에서 ${jobNeed.emoji} ${jobNeed.name} 미션을 해내면 "${label}"이(가) 열려요!`); return; }
+        if (key === 'pet') { togglePet(id); return; }
         me.look[key] = id; sfx.pop(); renderDresser();
       });
       row.append(b);
@@ -184,12 +191,23 @@ function askBuy(kind, id, price) {
       [['🗝️ 살래요!', () => {
         if (wallet() < price || prog.owned.includes(`${kind}:${id}`)) return;
         prog.spent = (prog.spent | 0) + price; prog.owned.push(`${kind}:${id}`); saveProg();
-        if (kind === 'pet') me.look.pet = id; else if (kind === 'acc') me.look[ACCS[id][1]] = id; else me.look[kind] = id;
+        if (kind === 'pet') addPet(id); else if (kind === 'acc') me.look[ACCS[id][1]] = id; else me.look[kind] = id;
         sfx.win(); speak(`${name}을 샀어요!`); if (world) refreshHud(); renderDresser();
       }, 'ok'], ['다음에', null, 'ghost']]);
   }
   const cv = document.getElementById('buy-pic'); const th = kind === 'pet' ? drawPet(id) : drawThumb(kind, id, me.look);
   if (cv && th) { cv.width = th.width; cv.height = th.height; cv.getContext('2d').drawImage(th, 0, 0); }
+}
+// 같이 다니는 친구: 누르면 데려가고, 다시 누르면 집에 두고 와요 (MAX_PETS 마리까지)
+function setPets(list) { me.look.pets = list.slice(0, MAX_PETS); me.look.pet = me.look.pets[0] || 'none'; }
+function addPet(id) { const l = (me.look.pets || []).filter((x) => x !== id); if (l.length >= MAX_PETS) l.shift(); setPets([...l, id]); }
+function togglePet(id) {
+  const l = me.look.pets || [];
+  if (id === 'none') setPets([]);
+  else if (l.includes(id)) setPets(l.filter((x) => x !== id));
+  else if (l.length >= MAX_PETS) { sfx.fail(); flashKeys(`🐾 친구는 ${MAX_PETS}마리까지 데려갈 수 있어요. 데려가는 친구를 한 번 더 누르면 집에 두고 와요.`); return; }
+  else setPets([...l, id]);
+  sfx.pop(); renderDresser();
 }
 function flashKeys(text) { const k = $('av-keys'); const old = k.innerHTML; k.innerHTML = text; k.style.background = '#ffe0d9'; setTimeout(() => { k.style.background = ''; renderDresser(); void old; }, 2200); }
 $('av-random').addEventListener('click', () => { me.look = randomLook(prog.owned); sfx.good(3); renderDresser(); refreshPreview(); });
@@ -232,6 +250,15 @@ function ensureWorld() {
     if (v === 'all') toast('🗺️ 가고 싶은 건물 이름을 누르면 바로 가요! 섬 이름을 누르면 그 섬을 크게 볼 수 있어요.', 4200);
     else if (on) toast('🏠 가고 싶은 건물을 누르면 그 건물 앞으로 바로 가요. 🗺️ 전체를 누르면 다른 섬도 볼 수 있어요.', 4200);
   };
+  // 놀이기구·점프 소리
+  world.onRideBeat = (k) => {
+    if (k === 'jump') beep(520, 0.12, 'sine', 0.12), beep(780, 0.1, 'sine', 0.1, 0.06);
+    else if (k === 'tramp') beep(330, 0.1, 'sine', 0.12), beep(660, 0.14, 'sine', 0.1, 0.05);
+    else if (k === 'top') [523, 659, 784].forEach((f, i) => beep(f, 0.12, 'triangle', 0.12, i * 0.09));
+    else if (k === 'dig') beep(180 + Math.random() * 60, 0.08, 'triangle', 0.1);
+    else if (k === 'splash') { beep(1400 + Math.random() * 500, 0.05, 'sine', 0.05); beep(900 + Math.random() * 300, 0.06, 'sine', 0.05, 0.05); }
+    else if (k === 'slide') [880, 784, 698, 622, 554, 494].forEach((f, i) => beep(f, 0.09, 'triangle', 0.1, i * 0.07));
+  };
   world.onQuick = (subj) => { const s2 = SUBJECT[subj]; toast(s2 ? `✨ ${s2.emoji} ${s2.name} 앞에 왔어요! 문으로 들어가 봐요.` : '✨ 열기구 언덕에 왔어요!', 3000); sfx.pop?.(); };
   if (!world.minimap) {
     const mm = $('minimap'); world.minimap = mm;
@@ -272,10 +299,19 @@ function showIsleCards(on) {
   host.hidden = false;
 }
 function areaChanged(a) { $('where').textContent = `${areaName(a)} · ${me.grade}학년`; $('minimap').hidden = a !== 'plaza'; $('overview').hidden = a !== 'plaza'; sendState(true); }
+$('jump').addEventListener('pointerdown', (e) => { e.preventDefault(); unlockAudio(); if (!world) return; if (world.riding) world.stopRide(true); else world.jump(); });
 function prompt(it) {
   const b = $('act');
   if (!it || world.paused) { b.hidden = true; return; }
   b.hidden = false; b.textContent = it.label; b.onclick = () => interact(it);
+}
+// 친구 소식: 문제를 푸는 중이든 꾸미는 중이든 어느 화면에서나 맨 위에 차곡차곡 보인다 (덮어쓰지 않는다)
+function cheer(html, ms = 4200) {
+  const box = $('cheers'); const el = document.createElement('div'); el.className = 'cheer'; el.innerHTML = html;
+  box.append(el); while (box.children.length > 3) box.firstChild.remove();
+  requestAnimationFrame(() => el.classList.add('on'));
+  setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 400); }, ms);
+  beep(988, 0.08, 'triangle', 0.08); beep(1319, 0.12, 'triangle', 0.08, 0.08);
 }
 function toast(text, ms = 2800) {
   const t = $('toast'); t.textContent = text; t.classList.add('on');
@@ -306,7 +342,7 @@ function startGame(how) {
   show('screen-game');
   world.resize();
   $('net').hidden = how !== 'online';
-  if (TOUCH) $('help').textContent = '👆 가고 싶은 곳을 누르거나 왼쪽 아래 동그라미로 움직여요. 문이나 상자를 누르면 걸어가서 열어요.';
+  if (TOUCH) $('help').textContent = '👆 가고 싶은 곳을 누르거나 왼쪽 아래 동그라미로 움직여요. ⤴️ 버튼으로 점프! 문이나 상자를 누르면 걸어가서 열어요.';
   $('help').classList.remove('gone');
   setTimeout(() => $('help').classList.add('gone'), 9000);
   world.addGuide(GUIDE_LOOK, '🧭 토리 대장');
@@ -407,6 +443,12 @@ function resetZoneView(subj) {
   world.setKeyVisible(area, false);
 }
 
+// ⛲ 분수 동전: 소원 쪽지 하나
+const WISHES = ['오늘은 문제를 술술 풀 거예요! ✨', '친구에게 좋은 일이 생길 거예요! 🤝', '열쇠를 쏙쏙 찾을 거예요! 🗝️', '오늘 웃을 일이 가득할 거예요! 😄', '용기 있게 도전하면 다 잘 될 거예요! 💪', '꿈이 무럭무럭 자랄 거예요! 🌱', '오늘의 행운 색은 노랑이에요! 💛', '맛있는 간식이 기다리고 있을지도! 🍪'];
+function tossCoin() {
+  world.tossCoin(); beep(1320, 0.08, 'triangle', 0.1); beep(1760, 0.1, 'triangle', 0.1, 0.08);
+  setTimeout(() => { beep(300, 0.15, 'sine', 0.12); toast(`🪙 퐁당! ${WISHES[Math.floor(Math.random() * WISHES.length)]}`, 3200); }, 850);
+}
 function interact(it) {
   if (!world || world.paused || world.frozen || world.flying) return;
   unlockAudio();
@@ -418,6 +460,9 @@ function interact(it) {
     case 'roofdoor': return enterBalloon();
     case 'gate': return openGate();
     case 'guide': return runGuide(false);
+    case 'ride': sfx.pop?.(); return world.ride(it.data);
+    case 'unride': return world.stopRide();
+    case 'coin': return tossCoin();
     default: return null;
   }
 }
@@ -687,7 +732,7 @@ let lastSent = '';
 function sendState(force = false) {
   if (mode !== 'online' || !client || !world) return;
   const s = world.getState();
-  const k = `${s.x},${s.z},${s.r},${s.a}`;
+  const k = `${s.x},${s.z},${s.r},${s.a},${s.y},${s.p}`;
   if (!force && k === lastSent) return;
   lastSent = k;
   client.send({ t: 'st', ...s });
@@ -705,7 +750,7 @@ function onNet(m) {
       for (const id of [...world.remotes.keys()]) if (!ids.has(id)) world.removeRemote(id);
       break;
     }
-    case 'snap': for (const [id, x, z, r, a] of m.p || []) if (id !== myId) world.moveRemote(id, x, z, r, a); break;
+    case 'snap': for (const [id, x, z, r, a, y, p] of m.p || []) if (id !== myId) world.moveRemote(id, x, z, r, a, y, p); break;
     case 'bye': world.removeRemote(m.id); break;
     case 'emo': if (m.id === myId) world.emote(m.e); else world.emoteRemote(m.id, m.e); break;
     case 'notice': banner(`📢 선생님: ${m.text}`, 9000); speak(m.text); sfx.go(); break;
@@ -716,7 +761,7 @@ function onNet(m) {
       world.landBalloon(); world.goTo('plaza'); banner('🏠 선생님이 모두 분수 광장으로 불렀어요!'); speak('모두 분수 광장으로 모여요!');
       break;
     case 'cheer':
-      if (m.id !== myId) { toast(m.kind === 'escape' ? `🎈 ${m.name} 대원이 열기구를 탔어요!` : `🗝️ ${m.name} 대원이 ${SUBJECT[m.subj]?.name || ''}에서 열쇠를 찾았어요!`); world.celebrateRemote(m.id); }
+      if (m.id !== myId) { cheer(m.kind === 'escape' ? `🎈 ${esc(m.name)} 대원이 열기구를 탔어요!` : `🗝️ ${esc(m.name)} 대원이 ${esc(SUBJECT[m.subj]?.name || '')}에서 열쇠를 찾았어요!`); world.celebrateRemote(m.id); }
       break;
     case 'rank':
       modal(`<div class="m-emoji">🏆</div><h2>지금 순위</h2><ol class="m-rank">${(m.list || []).map((p) => `<li><b>${esc(p.n)}</b> 📒${p.st} 🗝️${p.k}${p.e ? ' 🎈' : ''}</li>`).join('')}</ol>`);
@@ -792,7 +837,7 @@ let viewArea = 'plaza';
 let wakeLock = null;
 function startTeacher(code) {
   ensureWorld();
-  if (world.player) { world.scene.remove(world.player); if (world.player.userData.pet) world.scene.remove(world.player.userData.pet); world.player = null; }
+  if (world.player) { world.scene.remove(world.player); world.eachPet(world.player, (p) => world.scene.remove(p)); world.player = null; }
   $('t-world-slot').append($('world'));
   world.spectate(viewArea);
   $('t-code').textContent = code;
@@ -832,7 +877,7 @@ function syncTeacherWorld() {
     if (!s.online) continue;
     seen.add(s.pid);
     world.upsertRemote(s.pid, s.name, s.look, s.keys);
-    world.moveRemote(s.pid, s.x, s.z, s.r, s.a);
+    world.moveRemote(s.pid, s.x, s.z, s.r, s.a, s.y, s.p);
   }
   for (const id of [...world.remotes.keys()]) if (!seen.has(id)) world.removeRemote(id);
 }

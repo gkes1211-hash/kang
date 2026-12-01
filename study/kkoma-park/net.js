@@ -125,6 +125,7 @@ export class Host {
     s.last = Date.now();
     if (m.t === 'st') {
       s.x = num(m.x); s.z = num(m.z); s.r = num(m.r); s.a = typeof m.a === 'string' ? m.a.slice(0, 20) : 'plaza';
+      s.y = Math.max(0, Math.min(6, num(m.y))); s.p = typeof m.p === 'string' && /^[a-z]{2}\d?$/.test(m.p) ? m.p : '';
     } else if (m.t === 'ev') {
       if (m.kind === 'solve') s.right += 1;
       if (m.kind === 'wrong') s.wrong += 1;
@@ -147,7 +148,7 @@ export class Host {
   }
   sendRoster() { this.sendAll({ t: 'ros', list: this.rosterList() }); }
   broadcastSnap() {
-    const p = [...this.students.values()].filter((s) => s.online).map((s) => [s.pid, s.x, s.z, s.r, s.a]);
+    const p = [...this.students.values()].filter((s) => s.online).map((s) => [s.pid, s.x, s.z, s.r, s.a, s.y || 0, s.p || '']);
     if (p.length) this.sendAll({ t: 'snap', p });
   }
   sendAll(m) { for (const s of this.students.values()) if (s.online && s.conn?.open) { try { s.conn.send(m); } catch { /* 다음 번에 */ } } }

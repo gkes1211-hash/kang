@@ -41,6 +41,7 @@ export const JOB_BADGES = [
 ];
 export const jobEmoji = (id) => { const j = JOB_BADGES.find((x) => x[0] === id); return j && id !== 'none' ? j[1].split(' ')[0] : ''; };
 export const CATS = { pet: PETS, job: JOB_BADGES };
+export const MAX_PETS = 3;
 
 // ---------- 열쇠로 사는 부품 ----------
 // 값이 없는 것은 처음부터 고를 수 있고, 값이 있는 것은 모은 열쇠로 산다 (산 것은 prog.owned 에 'top:11' 처럼 적는다)
@@ -85,6 +86,7 @@ export function randomLook(owned = [], rnd = Math.random) {
     pet: rnd() < 0.5 ? 'none' : pick(pets), job: 'none',
   };
   if (rnd() < 0.5) { const a = pick(openIdx('acc', owned)); L[ACCS[a][1]] = a; }
+  L.pets = L.pet && L.pet !== 'none' ? [L.pet] : [];
   return L;
 }
 // 받은 look 을 믿을 수 있는 값으로만. 예전(완성 캐릭터) 모습이면 새로 만든다 (같이 다니는 친구·배지는 남긴다)
@@ -92,7 +94,9 @@ export function randomLook(owned = [], rnd = Math.random) {
 export function cleanLook(l = {}, owned = null, jobs = null) {
   l = l || {};
   const job = JOB_BADGES.some((x) => x[0] === l.job && (x[0] === 'none' || jobs === null || jobs.includes(x[0]))) ? l.job : 'none';
-  const pet = PETS.some((x) => x[0] === l.pet && partOpen('pet', x[0], owned)) ? l.pet : 'none';
+  // 같이 다니는 친구는 MAX_PETS 마리까지 (예전 모습은 pet 하나)
+  const pets = [...new Set(Array.isArray(l.pets) ? l.pets : [l.pet])].filter((id) => id !== 'none' && PETS.some((x) => x[0] === id) && partOpen('pet', id, owned)).slice(0, MAX_PETS);
+  const pet = pets[0] || 'none';
   // 예전 모습이면 그 번호로 늘 같은 새 모습을 만든다 (그릴 때마다 바뀌지 않게)
   let seed = (Number(l.char) || 0) * 9301 + 49297;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -101,7 +105,7 @@ export function cleanLook(l = {}, owned = null, jobs = null) {
   const part = (kind, v) => { const i = int(v, PART_KINDS[kind].length, 0); return i >= 0 && partOpen(kind, i, owned) ? i : 0; };
   const L = {
     v: 4, skin: Math.max(0, int(base.skin, SKINS.length, 0)), face: part('face', base.face), hair: part('hair', base.hair),
-    top: part('top', base.top), bot: part('bot', base.bot), shoe: part('shoe', base.shoe), pet, job,
+    top: part('top', base.top), bot: part('bot', base.bot), shoe: part('shoe', base.shoe), pet, pets, job,
   };
   for (const s of SLOTS) { const a = int(base[s], ACCS.length, -1); L[s] = a >= 0 && ACCS[a][1] === s && partOpen('acc', a, owned) ? a : -1; }
   return L;
