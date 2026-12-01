@@ -460,7 +460,7 @@ export class World {
     this.onZoom = () => {};
 
     this.buildVillage();
-    SUBJECTS.forEach((s) => this.buildZone(s));
+    SUBJECTS.forEach((s) => { if (!s.noZone) this.buildZone(s); });
     this.buildBalloonField();
     this.finishNature();
     this.scene.traverse((o) => { if (o.isMesh && !o.userData.outline) { o.receiveShadow = true; if (!o.userData.flat) o.castShadow = true; } });
@@ -1801,6 +1801,8 @@ export class World {
     if (!document.hidden) this.adapt(raw);
     const dt = Math.min(0.05, raw);
     this.time += dt;
+    // 다른 놀이(퀴즈 레이싱 등)가 화면을 빌려 쓰는 중
+    if (this.external) { this.external.frame(dt); return; }
     const T = this.time;
     if (this.player && !this.spectating && !this.flying) {
       let ix = this.input.x; let iz = this.input.z;

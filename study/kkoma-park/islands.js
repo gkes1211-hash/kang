@@ -23,13 +23,13 @@ export const BRIDGES = [
 // 건물 자리: [x, z, 문 앞 큰길의 z] — 모든 건물은 문이 남쪽(+z, 화면 쪽)을 본다
 export const SLOTS = {
   kor: [-55, -68, -52], eng: [-33, -63, -52], math: [-11, -70, -52], soc: [11, -63, -52], sci: [33, -68, -52],
+  race: [55, -63, -52],
   music: [-86, -14, -2], art: [-64, -14, -2], pe: [-86, 13, 25], gym: [-108, -14, -2],
   fire: [64, -14, -2], market: [87, -14, -2], post: [64, 14, 25], job: [87, 14, 25],
   code: [-55, 58, 73], turtle: [-33, 61, 73], bug: [-11, 58, 73],
 };
 // 빈 땅 (나중에 건물이 들어올 자리). soon 이 있으면 "곧 열려요" 공사장
 export const LOTS = [
-  { island: 'study', x: 55, z: -63, road: -52 },
   { island: 'life', x: 110, z: -14, road: -2 },
   { island: 'coding', x: 11, z: 61, road: 73, soon: ['🔀', '조건 미로 탑'] },
   { island: 'coding', x: 33, z: 58, road: 73, soon: ['🧠', 'AI 학교'] },
