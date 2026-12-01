@@ -3,6 +3,11 @@ import * as THREE from './vendor/three.module.min.js';
 
 export { THREE };
 export const OUTLINE = '#3b2414';
+// 가벼운 그림: 태블릿·휴대폰(손가락으로 누르는 기기)이거나, 전에 3D 화면이 꺼진 적이 있으면 도형을 덜 촘촘하게·그림자 없이 그린다
+const Qs = new URLSearchParams(location.search);
+let saved = null; try { saved = localStorage.getItem('kkoma.gfx'); } catch { /* 저장 못 함 */ }
+export const LIGHT = Qs.has('high') ? false : Qs.has('low') || saved === 'low' || matchMedia('(pointer: coarse)').matches;
+const seg = (n, min) => (LIGHT ? Math.max(min, Math.round(n * 0.5)) : n);
 
 const grad = new THREE.DataTexture(new Uint8Array([95, 175, 255]), 3, 1, THREE.RedFormat);
 grad.minFilter = THREE.NearestFilter;
@@ -36,7 +41,7 @@ export function part(geo, color, { line = true, t = 0.028, mat = null } = {}) {
   return g;
 }
 export const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
-export const sph = (r, ws = 24, hs = 16) => new THREE.SphereGeometry(r, ws, hs);
-export const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 6, 16);
-export const cyl = (r1, r2, h, s = 18) => new THREE.CylinderGeometry(r1, r2, h, s);
+export const sph = (r, ws = 24, hs = 16) => new THREE.SphereGeometry(r, seg(ws, 8), seg(hs, 6));
+export const cap = (r, l) => new THREE.CapsuleGeometry(r, l, LIGHT ? 3 : 6, LIGHT ? 8 : 16);
+export const cyl = (r1, r2, h, s = 18) => new THREE.CylinderGeometry(r1, r2, h, seg(s, 6));
 export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);

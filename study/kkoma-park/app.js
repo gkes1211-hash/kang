@@ -218,7 +218,9 @@ const zones = {}; // subj -> {puzzles, solved[], wrong, hints, taken}
 let final = null; // 열기구: {puzzles, solved[], digits[], code, done}
 
 function ensureWorld() {
-  if (!world) world = new World($('world'), { onInteract: interact, onPrompt: prompt, onArea: areaChanged });
+  if (!world) world = new World($('world'), { onInteract: interact, onPrompt: prompt, onArea: areaChanged, onGfxLost: () => modal(`
+    <div class="m-emoji">🖥️</div><h2>3D 화면을 그릴 힘이 모자라요</h2>
+    <p>이 기기의 그래픽 메모리가 부족해서 마을이 보이지 않아요.<br>① 다른 탭(특히 꼬마 탐험대가 두 개 열려 있으면 하나)과 다른 앱을 닫고<br>② 아래 버튼을 눌러 주세요. 모은 열쇠와 도장은 그대로 있어요.</p>`, [['🔄 다시 불러오기', () => { try { sessionStorage.removeItem('kkoma.lost'); } catch { /* 무시 */ } location.reload(); }, 'ok']]) });
   world.onZoom = (z) => store.set('zoom', z.toFixed(2));
   world.onOverview = (on, v) => {
     const b = $('overview'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
