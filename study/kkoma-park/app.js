@@ -342,7 +342,7 @@ function startGame(how) {
   show('screen-game');
   world.resize();
   $('net').hidden = how !== 'online';
-  if (TOUCH) $('help').textContent = '👆 가고 싶은 곳을 누르거나 왼쪽 아래 동그라미로 움직여요. ⤴️ 버튼으로 점프! 문이나 상자를 누르면 걸어가서 열어요.';
+  if (TOUCH) $('help').textContent = '👆 화면을 꾹 누르고 있으면 그쪽으로 걸어가요. 톡 누르면 그곳으로 가거나 문·상자를 열어요. ⤴️ 버튼으로 점프!';
   $('help').classList.remove('gone');
   setTimeout(() => $('help').classList.add('gone'), 9000);
   world.addGuide(GUIDE_LOOK, '🧭 토리 대장');
