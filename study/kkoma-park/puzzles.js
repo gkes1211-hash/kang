@@ -60,6 +60,7 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
   const api = {
     grade,
     body,
+    card,
     say,
     win(extra = '') {
       if (done) return;
@@ -115,6 +116,37 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
 
 // ------------------------------------------------------------
 const RENDER = {
+  // 🏟️ 체육관: 체육시간 몸놀이 게임을 화면 안에 열고, 목표만큼 해내면 상자가 열린다 (카메라가 꼭 필요하다)
+  pegame(pz, api) {
+    const G = PE_GAMES[pz.game];
+    api.card.classList.add('pz-wide');
+    const top = el('div', 'pz-move-top', `<span class="pz-count">${G.emoji} <b>0</b> / ${pz.goal} ${esc(G.unit)}</span>`);
+    const tip = el('div', 'pz-tip', esc(G.how));
+    const stage = el('div', 'pz-game');
+    const go = el('button', 'pz-big tap', `▶ ${esc(G.name)} 시작!`); go.type = 'button';
+    stage.append(go);
+    api.body.append(top, tip, stage);
+    const countEl = top.querySelector('b');
+    let frame = null; let best = 0;
+    const onMsg = (e) => {
+      if (!frame || e.source !== frame.contentWindow || e.data?.kkoma !== 'progress') return;
+      const n = Math.max(0, Number(e.data.n) || 0);
+      if (n > best) { best = n; countEl.textContent = Math.min(best, pz.goal); sfx.good(best); }
+      if (best >= pz.goal) { api.win(`${G.emoji} ${G.name} ${pz.goal}${G.unit} 해냈어요!`); stop(); }
+    };
+    window.addEventListener('message', onMsg);
+    function stop() { window.removeEventListener('message', onMsg); if (frame) { frame.src = 'about:blank'; frame.remove(); frame = null; } }
+    api.setCleanup(stop);
+    go.addEventListener('click', () => {
+      go.remove();
+      frame = document.createElement('iframe');
+      frame.className = 'pz-frame'; frame.title = G.name;
+      frame.setAttribute('allow', 'camera; microphone; autoplay; fullscreen');
+      frame.src = `../../pe/${pz.game}/?kkoma=${pz.goal}`;
+      stage.append(frame);
+      tip.textContent = `${G.how} 게임 화면에서 시작 단추를 누르고, 카메라를 허락해 주세요.`;
+    });
+  },
   // 고르기
   choice(pz, api) {
     const opts = shuffle(pz.opts.map((t, i) => ({ t, ok: i === pz.a })));
@@ -446,7 +478,15 @@ function tiles(api, answer, { letters = false, join = '' } = {}) {
 }
 
 // ------------------------------------------------------------
-// 몸 움직이기 (체육): 카메라로 스쿼트·팔 벌려 뛰기를 센다. 카메라가 없으면 스스로 세기.
+// 체육관 몸놀이 게임 (체육시간 앱): 이름·세는 단위·하는 법
+export const PE_GAMES = {
+  balloon: { name: '풍선 터트리기', emoji: '🎈', unit: '개', how: '손을 흔들어 풍선을 터트려요. 폭탄은 피해요!' },
+  byeok: { name: '벽 통과하기', emoji: '🧱', unit: '개', how: '다가오는 벽의 구멍 모양대로 몸을 맞춰 통과해요.' },
+  jegi: { name: '제기차기', emoji: '🪶', unit: '번', how: '화면 속 제기를 발이나 무릎으로 차올려요.' },
+  mugunghwa: { name: '무궁화 꽃이 피었습니다', emoji: '🌸', unit: '번 도착', how: '술래가 돌아보면 얼음! 몰래 움직여 끝까지 가요.' },
+};
+
+// 몸 움직이기 (체육): 카메라로 스쿼트·팔 벌려 뛰기를 센다. (카메라 없이 넘어가는 길은 두지 않는다)
 // ------------------------------------------------------------
 const EX_INFO = {
   squat: { name: '스쿼트', emoji: '🏋️', how: '카메라에서 2~3걸음 뒤로 가서 온몸이 보이게 서요. 의자에 앉듯 깊이 앉았다 일어나요.' },
@@ -464,8 +504,7 @@ function movePuzzle(pz, api) {
   const tip = el('div', 'pz-tip', esc(info.how));
   const btnRow = el('div', 'pz-actions');
   const camBtn = el('button', 'ok', '📷 카메라로 하기'); camBtn.type = 'button';
-  const selfBtn = el('button', 'ghost', '✋ 카메라 없이 하기'); selfBtn.type = 'button';
-  btnRow.append(camBtn, selfBtn);
+  btnRow.append(camBtn);
   api.body.append(top, tip, stage, btnRow);
   stage.hidden = true;
   const countEl = top.querySelector('b');
@@ -480,15 +519,6 @@ function movePuzzle(pz, api) {
   function stop() { running = false; cancelAnimationFrame(raf); import('../../pe/common/camera.js').then((m) => m.stopCamera(video, stream)).catch(() => {}); }
   api.setCleanup(stop);
 
-  selfBtn.addEventListener('click', () => {
-    stop(); running = true; stage.hidden = true; btnRow.innerHTML = '';
-    tip.textContent = `${info.emoji} ${info.name}을(를) 한 번 할 때마다 아래 단추를 눌러요. 정직하게!`;
-    const b = el('button', 'pz-big tap', `${info.emoji} 한 번 했어요!`); b.type = 'button';
-    let last = 0;
-    b.addEventListener('click', () => { const t = performance.now(); if (t - last < 700) return; last = t; add(); });
-    btnRow.append(b);
-  });
-
   camBtn.addEventListener('click', async () => {
     camBtn.disabled = true; camBtn.textContent = '⏳ 카메라 켜는 중…';
     try {
@@ -498,7 +528,6 @@ function movePuzzle(pz, api) {
       camBtn.textContent = '⏳ 몸 인식 준비 중… (처음엔 몇 초)';
       const sensor = await cam.getSensor(video, 1);
       btnRow.innerHTML = '';
-      btnRow.append(selfBtn);
       tip.textContent = info.how;
       const counter = new RepCounter(pz.ex, cam);
       let lastT = performance.now();
@@ -527,7 +556,7 @@ function movePuzzle(pz, api) {
     } catch (err) {
       camBtn.disabled = false; camBtn.textContent = '📷 카메라로 하기';
       stage.hidden = true;
-      api.say(`📷 ${err.message || '카메라를 켤 수 없어요.'}\n"카메라 없이 하기"로 해도 돼요.`, 'bad');
+      api.say(`📷 ${err.message || '카메라를 켤 수 없어요.'}\n카메라 사용을 허락했는지 확인하고 다시 눌러 봐요.`, 'bad');
     }
   });
 }

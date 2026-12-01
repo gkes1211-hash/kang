@@ -33,6 +33,7 @@ export const SUBJECTS = [
   { id: 'fire', name: '삐뽀 소방서', short: '안전', emoji: '🚒', color: '#e8322d', host: '🐶', hostName: '강아지 소방관', hello: '삐뽀삐뽀! 출동 준비! 안전 퀴즈 3개를 풀면 꼬마 소방관이 될 수 있어!', island: 'life' },
   { id: 'market', name: '알뜰 꼬마 시장', short: '경제', emoji: '🛒', color: '#f2a516', host: '🐿️', hostName: '다람쥐 사장님', hello: '어서 오세요! 돈을 똑똑하게 쓰는 꼬마 손님을 찾고 있어요. 도전해 볼래요?', island: 'life' },
   { id: 'post', name: '마음 우체국', short: '마음', emoji: '💌', color: '#ff6b8b', host: '🐰', hostName: '토끼 우체부', hello: '마음 편지가 뒤죽박죽 섞였어! 친구 마음을 알아맞히고 편지를 배달해 줄래?', island: 'life' },
+  { id: 'gym', name: '꼬마 체육관', short: '몸놀이', emoji: '🏟️', color: '#3c8dde', host: '🐰', hostName: '깡총 토끼 코치', hello: '깡총! 카메라 앞에서 몸으로 하는 게임 3개! 목표를 해내면 상자가 열려!', island: 'play' },
   { id: 'job', name: '두근두근 직업 체험관', short: '직업', emoji: '🏢', color: '#6a5ae0', host: '🐨', hostName: '코알라 진로 선생님', hello: '어서 와! 직업 카드 벽에서 해 보고 싶은 직업을 골라 봐. 미션 3개를 해내면 그 직업 배지를 줄게!', island: 'life' },
 ];
 export const SUBJECT = Object.fromEntries(SUBJECTS.map((s) => [s.id, s]));
@@ -121,6 +122,13 @@ export function puzzlesFor(subj, grade, stage = 0) {
     case 'code': {
       const lv = [nth(LEVELS[g], stage * 2), nth(LEVELS[g], stage * 2 + 1)].map((l) => ({ type: 'code', ...l, q: '블록을 놓아 로봇을 열쇠까지 데려가요.' }));
       return [lv[0], nth(CODE_Q[g], stage), lv[1]];
+    }
+    case 'gym': {
+      // 학년별 목표: 1·2학년 / 3·4학년 / 5·6학년
+      const band = g <= 2 ? 0 : g <= 4 ? 1 : 2;
+      const GOAL = { balloon: [8, 12, 16], byeok: [2, 3, 4], jegi: [3, 5, 8], mugunghwa: [1, 1, 1] };
+      const what = { balloon: '풍선 {n}개 터트리기', byeok: '벽 {n}개 통과하기', jegi: '제기 {n}번 차기', mugunghwa: '무궁화 꽃이 피었습니다 끝까지 도착하기' };
+      return shuffle(Object.keys(GOAL)).slice(0, 3).map((game) => { const goal = GOAL[game][band]; return { type: 'pegame', game, goal, q: `${what[game].replace('{n}', goal)}!`, hint: '온몸이 카메라에 보이게 2~3걸음 뒤로 서요.' }; });
     }
     case 'turtle': return [0, 1, 2].map((k) => ({ type: 'turtle', ...nth(TURTLE[g], stage * 3 + k) }));
     case 'bug': return [0, 1, 2].map((k) => nth(BUGS[g], stage * 3 + k));

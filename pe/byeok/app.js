@@ -7,6 +7,15 @@ import {
   measure, bodyFrame, figure, figureToLandmarks, traceSilhouette, judge, legsVisible,
   DEFAULT_PROPS, SEG_NAME,
 } from './body.js';
+// 꼬마 탐험대 공원 🏟️ 체육관 안에서 열렸을 때(?kkoma=목표): 해낸 수를 바깥 화면에 알린다
+const KKOMA = (() => {
+  const goal = Number(new URLSearchParams(location.search).get('kkoma')) || 0;
+  if (!goal || window.parent === window) return null;
+  document.querySelectorAll('.back-home').forEach((e) => e.remove());
+  return { goal };
+})();
+const kkoma = (n) => { if (KKOMA) window.parent.postMessage({ kkoma: 'progress', n, goal: KKOMA.goal }, location.origin); };
+
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -518,6 +527,7 @@ function resolveWall() {
   if (ok) {
     game.combo += 1;
     game.passed += 1;
+    kkoma(game.passed);
     let gain = 100 + 20 * Math.min(game.combo - 1, 5);
     if (perfect) { gain += 50; game.perfect += 1; }
     if (game.players === 2) gain += 50; // 둘이 같이 맞추면 보너스

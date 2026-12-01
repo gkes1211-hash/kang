@@ -1,3 +1,11 @@
+// 꼬마 탐험대 공원 🏟️ 체육관 안에서 열렸을 때(?kkoma=목표): 해낸 수를 바깥 화면에 알린다
+const KKOMA = (() => {
+  const goal = Number(new URLSearchParams(location.search).get('kkoma')) || 0;
+  if (!goal || window.parent === window) return null;
+  document.querySelectorAll('.back-home').forEach((e) => e.remove());
+  return { goal };
+})();
+const kkoma = (n) => { if (KKOMA) window.parent.postMessage({ kkoma: 'progress', n, goal: KKOMA.goal }, location.origin); };
 // 풍선 터트리기: 카메라로 손을 찾고, 손이 풍선에 닿으면 터진다. 폭탄에 닿으면 점수가 깎인다.
 // 혼자 할 때는 화면 가운데 구역에서만, 둘이서 할 때는 화면을 반으로 나눠 왼쪽 1P · 오른쪽 2P 가 대결한다.
 // 손 인식은 구글 MediaPipe 손 인식 모델을 이 기기 안에서 돌린다 (영상은 어디로도 보내지 않는다).
@@ -462,6 +470,7 @@ function pop(o) {
   pl.lastPopAt = game.elapsed;
   pl.bestCombo = Math.max(pl.bestCombo, pl.combo);
   pl.popped++;
+  kkoma(pl.popped);
   const bonus = pl.combo >= COMBO_BONUS_FROM ? 1 : 0;
   addScore(o.p, o.points + bonus, o.x, o.y - o.r, o.type === 'gold' ? '#ffb800' : '#ffffff');
   playPop(o.type === 'gold' ? 1.8 : 0.85 + o.tier * 0.15); // 작은 풍선은 높은 소리
