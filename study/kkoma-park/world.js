@@ -739,7 +739,7 @@ export class World {
     const roads = ROADS.map(([pts, w]) => [smoothPath(pts), w]);
     for (const [id, [bx, bz, rz]] of Object.entries(SLOTS)) { const d = this.doorOffset[id]; if (d) roads.push([[[bx + d[0], bz + d[1] - 1.2], [bx + d[0], rz]], 2.4]); }
     for (const lot of LOTS) roads.push([[[lot.x, lot.z + 4], [lot.x, lot.road]], 2.4]);
-    roads.push([[[PLAYGROUND.x, PLAYGROUND.z + 5], [PLAYGROUND.x, PLAYGROUND.road]], 2.4]);
+    roads.push([[[PLAYGROUND.x, PLAYGROUND.z + 8.5], [PLAYGROUND.x, PLAYGROUND.road]], 2.4]);
     g.lineCap = 'round'; g.lineJoin = 'round';
     for (const [col, dw, mul] of [['#c99a5c', 0.9, 1], ['#e3b778', 0, 1], ['#ebc58b', 0, 0.5]]) {
       for (const [pts, w] of roads) { g.strokeStyle = col; g.lineWidth = (w * mul + dw) * k; g.beginPath(); pts.forEach(([x, z], i) => { const [px, pz] = P2(x, z); if (i) g.lineTo(px, pz); else g.moveTo(px, pz); }); g.stroke(); }
@@ -1056,7 +1056,7 @@ export class World {
       if (Math.hypot(x - BALLOON_HILL.x, z - BALLOON_HILL.z) < 8.5) return false;
       for (const [id, b] of Object.entries(blds)) { const [bx, bz] = SLOTS[id]; const w2 = b.userData.w / 2 + 1.8; if (Math.abs(x - bx) < w2 && z - bz > -b.userData.d / 2 - 2 && z - bz < Math.max(b.userData.door[1] + 2.5, b.userData.front + 1.5)) return false; }
       for (const lot of LOTS) if (Math.abs(x - lot.x) < 7 && Math.abs(z - lot.z) < 6.5) return false;
-      if (Math.abs(x - PLAYGROUND.x) < 9.5 && Math.abs(z - PLAYGROUND.z) < 8.5) return false;
+      if (x > PLAYGROUND.x - 12 && x < PLAYGROUND.x + 11.5 && z > PLAYGROUND.z - 12 && z < PLAYGROUND.z + 10.5) return false;
       for (const [rx, rz] of this.roadPts) if (Math.hypot(x - rx, z - rz) < pad) return false;
       return true;
     };
@@ -1081,12 +1081,12 @@ export class World {
     const keepG = (x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); g.userData.keep = true; this.add(g); return g; };
     const ride = (id, eq, idx, x, z, label, mesh, extra = {}) => this.addInteract({ id, kind: 'ride', area, x, z, r: 1.25, label, data: { eq, idx, ...extra }, mesh });
     // 모래 바닥과 낮은 울타리
-    const sand = new THREE.Mesh(new THREE.CircleGeometry(1, 40), toon('#f2dca6')); sand.rotation.x = -Math.PI / 2; sand.scale.set(8.6, 7.4, 1); sand.position.set(cx, 0.02, cz - 0.5); sand.userData.flat = true; this.add(sand);
-    const sign = makeSprite(['🛝 신나는 놀이터'], SIGN_H, { size: 56, bg: '#ffe08a' }); sign.position.set(cx + 2.2, 1.0 + SIGN_H / 2, cz + 7.2); this.add(sign);
+    const sand = new THREE.Mesh(new THREE.CircleGeometry(1, 40), toon('#f2dca6')); sand.rotation.x = -Math.PI / 2; sand.scale.set(11.2, 9.6, 1); sand.position.set(cx, 0.02, cz - 1.3); sand.userData.flat = true; this.add(sand);
+    const sign = makeSprite(['🛝 신나는 놀이터'], SIGN_H, { size: 56, bg: '#ffe08a' }); sign.position.set(cx + 2.4, 1.0 + SIGN_H / 2, cz + 9.2); this.add(sign);
     sign.userData.near = sign.position.clone(); sign.userData.far = new THREE.Vector3(cx, 6, cz); this.lotSigns.push(sign); sign.userData.h0 = SIGN_H;
 
     // 그네 두 자리
-    { const X = cx - 5; const Z = cz - 3.5; const TOP = 3.0; const L = 2.2;
+    { const X = cx - 6; const Z = cz - 7.5; const TOP = 3.0; const L = 2.2;
       for (const s of [-1, 1]) for (const dz of [-0.55, 0.55]) { const leg = this.P(box(0.16, 3.15, 0.16), '#3c8dde', X + s * 1.75, 1.5, Z + dz, { t: 0.02 }); leg.rotation.x = dz > 0 ? -0.18 : 0.18; }
       const bar = this.P(cyl(0.1, 0.1, 3.8, 10), '#ff6b8b', X, TOP, Z, { t: 0.02 }); bar.rotation.z = Math.PI / 2;
       for (const s of [-1, 1]) this.addObstacle(area, { x: X + s * 1.75, z: Z, r: 0.55 });
@@ -1100,7 +1100,7 @@ export class World {
       });
     }
     // 시소
-    { const X = cx; const Z = cz - 4;
+    { const X = cx; const Z = cz - 8;
       this.P(box(0.5, 0.55, 0.6), '#8d5a34', X, 0.27, Z, { t: 0.02 });
       const bd = keepG(X, 0.62, Z);
       bd.add(at(part(box(4.2, 0.14, 0.45), '#e8574d', { t: 0.02 }), 0, 0, 0));
@@ -1113,7 +1113,7 @@ export class World {
       });
     }
     // 미끄럼틀
-    { const X = cx + 5; const Z = cz - 3; const H = 2.2;
+    { const X = cx + 6; const Z = cz - 7; const H = 2.2;
       for (const sx of [-0.65, 0.65]) for (const zz of [-2.9, -1.5]) this.P(box(0.14, H, 0.14), '#ff9f43', X + sx, H / 2, Z + zz, { t: 0.02 });
       this.P(box(1.5, 0.16, 1.6), '#ff9f43', X, H, Z - 2.2, { t: 0.02 });
       for (const sx of [-0.65, 0.65]) this.P(box(0.08, 0.6, 1.6), '#ffd23f', X + sx, H + 0.35, Z - 2.2, { t: 0.01 });
@@ -1127,7 +1127,7 @@ export class World {
       ride('ride:sl0', 'slide', 0, X - 1.7, Z + 0.2, '🛝 미끄럼틀 타기', ch);
     }
     // 뱅글뱅글 회전 놀이
-    { const X = cx - 3.6; const Z = cz + 3;
+    { const X = cx - 5.5; const Z = cz + 5;
       const mg = keepG(X, 0, Z);
       mg.add(at(part(cyl(1.7, 1.7, 0.28, 20), '#48b4e8', { t: 0.03 }), 0, 0.18, 0));
       for (let i = 0; i < 4; i++) { const w = at(part(box(1.6, 0.04, 0.5), ['#ff6b8b', '#ffd23f', '#1dd1a1', '#c56cf0'][i], { line: false }), 0, 0.34, 0); w.rotation.y = i * Math.PI / 4; mg.add(w); }
@@ -1140,7 +1140,7 @@ export class World {
       ride('ride:mg0', 'merry', 0, X, Z + 2.6, '🎡 뱅글뱅글 돌기', mg);
     }
     // 트램펄린
-    { const X = cx + 3.6; const Z = cz + 3;
+    { const X = cx + 5.5; const Z = cz + 5;
       const rim = this.P(new THREE.TorusGeometry(1.45, 0.13, 8, 28), '#ff6b8b', X, 0.62, Z, { t: 0.02 }); rim.rotation.x = Math.PI / 2;
       for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; this.P(cyl(0.07, 0.07, 0.62, 6), '#5b5b6b', X + Math.cos(a) * 1.3, 0.31, Z + Math.sin(a) * 1.3, { t: 0.01 }); }
       const pad = keepG(X, 0.6, Z); const m = new THREE.Mesh(new THREE.CircleGeometry(1.33, 28), toon('#3b4a6b')); m.rotation.x = -Math.PI / 2; pad.add(m);
@@ -1149,12 +1149,70 @@ export class World {
       this.equip.push({ pose: 'tp0', update: (rd) => { pad.position.y = rd ? 0.6 - 0.28 * Math.max(0, 1 - (rd.y - 0.6) / 0.5) : 0.6; } });
       ride('ride:tp0', 'tramp', 0, X, Z + 2.5, '🤸 트램펄린 뛰기', pad);
     }
+    // 정글짐: 알록달록 쇠막대 상자를 꼭대기까지 오른다
+    { const X = cx - 5.5; const Z = cz - 1; const S = 2.4; const n = 3; const st = S / n;
+      const cols = ['#ff6b8b', '#ffd23f', '#1dd1a1', '#48b4e8'];
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) this.P(cyl(0.055, 0.055, S, 6), cols[(i + j) % 4], X - S / 2 + i * st, S / 2, Z - S / 2 + j * st, { t: 0.01 });
+      for (let k = 1; k <= n; k++) for (let i = 0; i <= n; i++) {
+        const a = this.P(cyl(0.05, 0.05, S, 6), cols[(k + i) % 4], X - S / 2 + i * st, k * st, Z, { t: 0.01 }); a.rotation.x = Math.PI / 2;
+        const b = this.P(cyl(0.05, 0.05, S, 6), cols[(k + i + 1) % 4], X, k * st, Z - S / 2 + i * st, { t: 0.01 }); b.rotation.z = Math.PI / 2;
+      }
+      const top = this.P(box(S * 0.55, 0.08, S * 0.45), '#ff9f43', X, S + 0.04, Z - S * 0.2, { t: 0.015 });
+      this.addObstacle(area, { box: [X - S / 2 - 0.2, Z - S / 2 - 0.2, X + S / 2 + 0.2, Z + S / 2 + 0.2] });
+      this.rideSpots.jg0 = { X, Z, S };
+      ride('ride:jg0', 'jungle', 0, X, Z + 2.2, '🧗 정글짐 오르기', top);
+    }
+    // 모래 놀이: 나무 틀 모래밭. 들어가 놀면 모래성이 조금씩 올라간다 (한동안 남아 있다)
+    { const X = cx + 6.5; const Z = cz - 0.5; const S = 3.2;
+      for (const [dx, dz, w, d] of [[0, -S / 2, S + 0.3, 0.25], [0, S / 2, S + 0.3, 0.25], [-S / 2, 0, 0.25, S], [S / 2, 0, 0.25, S]]) this.P(box(w, 0.35, d), '#c98a52', X + dx, 0.17, Z + dz, { t: 0.02 });
+      const sd = new THREE.Mesh(box(S - 0.1, 0.12, S - 0.1), toon('#f7d98b')); sd.position.set(X, 0.08, Z); this.add(sd);
+      for (const [dx, dz, c] of [[-0.9, -0.9, '#ff6b8b'], [1.0, 0.8, '#48b4e8']]) { this.P(cyl(0.22, 0.16, 0.32, 10), c, X + dx, 0.3, Z + dz, { t: 0.015 }); }
+      const sh = this.P(box(0.12, 0.05, 0.7), '#ffd23f', X - 1.0, 0.18, Z + 0.7, { t: 0.01 }); sh.rotation.y = 0.6;
+      const castle = keepG(X + 0.55, 0.12, Z - 0.45); castle.scale.setScalar(1.45);
+      const pieces = [at(part(cyl(0.55, 0.65, 0.38, 12), '#e8c46e', { t: 0.02 }), 0, 0.19, 0), at(part(cyl(0.34, 0.42, 0.34, 12), '#e8c46e', { t: 0.02 }), 0, 0.55, 0),
+        at(part(new THREE.ConeGeometry(0.3, 0.45, 12), '#e8c46e', { t: 0.02 }), 0, 0.94, 0), at(part(box(0.22, 0.14, 0.02), '#ff6b8b', { t: 0.008 }), 0.11, 1.28, 0)];
+      for (const sx of [-1, 1]) pieces.push(at(part(cyl(0.12, 0.14, 0.5, 8), '#e8c46e', { t: 0.015 }), sx * 0.6, 0.25, 0.1));
+      pieces.forEach((pc) => { pc.scale.setScalar(0.001); castle.add(pc); });
+      this.addObstacle(area, { box: [X - S / 2, Z - S / 2, X + S / 2, Z + S / 2] });
+      let prog = 0; let idle = 0;
+      const order = [0, 4, 5, 1, 2, 3];
+      this.rideSpots.sb0 = { X, Z };
+      this.equip.push({ pose: 'sb0', update: (rd, dt) => {
+        if (rd) { prog = Math.min(order.length, prog + dt * 0.45); idle = 0; } else if (prog > 0 && (idle += dt) > 25) prog = Math.max(0, prog - dt * 0.6);
+        order.forEach((k, i) => { const v = Math.max(0.001, Math.min(1, prog - i)); pieces[k].scale.setScalar(v); });
+      } });
+      ride('ride:sb0', 'sand', 0, X - 0.2, Z + 2.2, '🏰 모래성 쌓기', sd);
+    }
+    // 물놀이: 바닥 분수. 들어가면 물줄기가 높이 솟는다 (그냥 지나가도 작게 퐁퐁)
+    { const X = cx + 0.4; const Z = cz - 0.3; const R = 1.9;
+      const pad = new THREE.Mesh(new THREE.CircleGeometry(R, 32), toon('#8fd8ff')); pad.rotation.x = -Math.PI / 2; pad.position.set(X, 0.04, Z); pad.userData.flat = true; this.add(pad);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(R, R + 0.25, 32), toon('#48b4e8')); ring.rotation.x = -Math.PI / 2; ring.position.set(X, 0.05, Z); ring.userData.flat = true; this.add(ring);
+      const noz = [[0, 0]]; for (let i = 0; i < 6; i++) noz.push([Math.cos(i * Math.PI / 3) * 1.2, Math.sin(i * Math.PI / 3) * 1.2]);
+      noz.forEach(([dx, dz]) => { const n2 = new THREE.Mesh(cyl(0.1, 0.12, 0.06, 10), toon('#ffffff')); n2.position.set(X + dx, 0.07, Z + dz); this.add(n2); });
+      const N = 220; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+      const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#2b9be6', size: 0.24, transparent: true, opacity: 0.9 })); pts.frustumCulled = false; pts.userData.keep = true; this.add(pts);
+      const seeds = Array.from({ length: N }, (_, i) => ({ n: i % noz.length, t: Math.random(), a: Math.random() * Math.PI * 2, s: 0.05 + Math.random() * 0.12 }));
+      let power = 0; let clock = 0;
+      this.rideSpots.wp0 = { X, Z };
+      this.equip.push({ pose: 'wp0', update: (rd, dt) => {
+        clock += dt; power += ((rd ? 1 : 0.25) - power) * Math.min(1, dt * 2);
+        const arr = geo.attributes.position.array;
+        seeds.forEach((q, i) => {
+          q.t += dt * 1.1; if (q.t > 1) { q.t -= 1; q.a = Math.random() * Math.PI * 2; }
+          const [dx, dz] = noz[q.n]; const pulse = 0.6 + 0.4 * Math.sin(clock * 2.4 + q.n * 1.3);
+          const H = (q.n ? 2.2 : 3.4) * power * pulse; const r = q.s * q.t * 6 * (0.4 + power);
+          arr[i * 3] = X + dx + Math.cos(q.a) * r; arr[i * 3 + 2] = Z + dz + Math.sin(q.a) * r; arr[i * 3 + 1] = 0.1 + H * 4 * q.t * (1 - q.t);
+        });
+        geo.attributes.position.needsUpdate = true;
+      } });
+      ride('ride:wp0', 'water', 0, X, Z + 2.6, '💦 물놀이 하기', pad);
+    }
   }
 
   // ---------- 타기·앉기·점프 ----------
   ride(d) {
     if (this.riding || this.area !== 'plaza') return;
-    const code = { swing: 'sw', seesaw: 'ss', slide: 'sl', merry: 'mg', tramp: 'tp', bench: 'bn' }[d.eq];
+    const code = { swing: 'sw', seesaw: 'ss', slide: 'sl', merry: 'mg', tramp: 'tp', bench: 'bn', jungle: 'jg', sand: 'sb', water: 'wp' }[d.eq];
     const exit = { x: this.pos.x, z: this.pos.z };
     this.riding = { ...d, pose: `${code}${d.idx ?? ''}`, t: 0, exit, from: { x: this.pos.x, z: this.pos.z }, a0: null };
     this.vy = null; this.target = null; this.pending = null;
@@ -1185,6 +1243,16 @@ export class World {
       const P = 0.85; const u = (t % P) / P; const hi = t < P ? 1.1 : 2.3;
       this.pos.set(S.X, 0, S.Z + 0.08); this.h = 0.6 + hi * 4 * u * (1 - u); this.rot = 0;
       if (u < r.lastU) this.onRideBeat?.('tramp'); r.lastU = u;
+    } else if (r.eq === 'jungle') {
+      const u = Math.min(1, t / 1.4); const e = u * u * (3 - 2 * u);
+      this.pos.set(S.X + Math.sin(t * 5) * 0.15 * (1 - u), 0, S.Z + 1.5 * (1 - e) + 0.95 * e); this.h = S.S * e + 0.08 + (u >= 1 ? Math.sin(t * 2) * 0.04 : 0); this.rot = 0;
+      if (u >= 1 && !r.top) { r.top = true; this.onRideBeat?.('top'); }
+    } else if (r.eq === 'sand') {
+      this.pos.set(S.X - 0.5, 0, S.Z + 0.35); this.h = 0.12 + Math.abs(Math.sin(t * 4)) * 0.06; this.rot = 0;
+      if (Math.floor(t / 1.3) !== r.beat) { r.beat = Math.floor(t / 1.3); if (r.beat) this.onRideBeat?.('dig'); }
+    } else if (r.eq === 'water') {
+      this.pos.set(S.X + Math.sin(t * 1.3) * 0.5, 0, S.Z + Math.cos(t * 1.1) * 0.4); this.h = Math.abs(Math.sin(t * 5)) * 0.22; this.rot = 0;
+      if (Math.floor(t / 0.9) !== r.beat) { r.beat = Math.floor(t / 0.9); this.onRideBeat?.('splash'); }
     } else if (r.eq === 'bench') {
       const fx = Math.sin(r.ry); const fz = Math.cos(r.ry);
       this.pos.set(r.x + fx * 0.25, 0, r.z + fz * 0.25); this.h = 0.22; this.rot = r.ry;
@@ -1810,7 +1878,7 @@ export class World {
       const riders = [];
       if (this.riding && this.area === 'plaza') riders.push({ pose: this.riding.pose, x: this.pos.x, y: this.h || 0, z: this.pos.z });
       for (const r of this.remotes.values()) if (r.pose && r.area === 'plaza' && r.seen) riders.push({ pose: r.pose, x: r.av.position.x, y: r.av.position.y, z: r.av.position.z });
-      for (const e of this.equip) { const rd = riders.find((q) => q.pose === e.pose); e.on = !!rd; e.update(rd); }
+      for (const e of this.equip) { const rd = riders.find((q) => q.pose === e.pose); e.on = !!rd; e.update(rd, dt); }
     }
     // 움직이는 꾸밈
     for (const b of this.bobbers) b.obj.position.y = b.base + Math.sin(T * b.speed + b.phase) * b.amp;

@@ -254,6 +254,9 @@ function ensureWorld() {
   world.onRideBeat = (k) => {
     if (k === 'jump') beep(520, 0.12, 'sine', 0.12), beep(780, 0.1, 'sine', 0.1, 0.06);
     else if (k === 'tramp') beep(330, 0.1, 'sine', 0.12), beep(660, 0.14, 'sine', 0.1, 0.05);
+    else if (k === 'top') [523, 659, 784].forEach((f, i) => beep(f, 0.12, 'triangle', 0.12, i * 0.09));
+    else if (k === 'dig') beep(180 + Math.random() * 60, 0.08, 'triangle', 0.1);
+    else if (k === 'splash') { beep(1400 + Math.random() * 500, 0.05, 'sine', 0.05); beep(900 + Math.random() * 300, 0.06, 'sine', 0.05, 0.05); }
     else if (k === 'slide') [880, 784, 698, 622, 554, 494].forEach((f, i) => beep(f, 0.09, 'triangle', 0.1, i * 0.07));
   };
   world.onQuick = (subj) => { const s2 = SUBJECT[subj]; toast(s2 ? `✨ ${s2.emoji} ${s2.name} 앞에 왔어요! 문으로 들어가 봐요.` : '✨ 열기구 언덕에 왔어요!', 3000); sfx.pop?.(); };
