@@ -7,9 +7,13 @@
 | 주제 (목록 폴더) | 바로 가기 | 들어 있는 앱 |
 | --- | --- | --- |
 | 🏃 [체육시간](pe/) | https://gkes1211-hash.github.io/kang/pe/ | [무궁화 꽃이 피었습니다](pe/mugunghwa/) · [풍선 터트리기](pe/balloon/) · [벽 통과하기](pe/byeok/) · [체력왕 운동 카운터](pe/fitness/) · [제기차기](pe/jegi/) |
-| 📚 [공부](study/) | https://gkes1211-hash.github.io/kang/study/ | [꼬마 탐험대 공원](study/kkoma-park/) · [우리 아이 공부 플래너](study/planner/) |
+| 📚 [공부](study/) | https://gkes1211-hash.github.io/kang/study/ | [꼬마 탐험대 공원](study/kkoma-park/) · [우리 아이 공부 플래너](study/planner/) · [5학년 2학기 수학](study/math5/) · [역사 탐험대](study/history/) · [과학 실험실](study/science/) |
 | 🔤 [영어](english/) | https://gkes1211-hash.github.io/kang/english/ | [여행 영어 첫걸음](english/travel/) |
 | 🎵 [음악](music/) | https://gkes1211-hash.github.io/kang/music/ | [노래 연습장](music/sing/) · [반짝 건반](music/tiles/) |
+
+## 따로 쓰는 앱 (메뉴에 없음)
+
+- ✅ [할 일](todo/): https://gkes1211-hash.github.io/kang/todo/ (폰에 설치해서 쓰는 개인 투두 앱. 기록은 그 폰에만 저장)
 
 ## 주소 구조
 
@@ -20,7 +24,10 @@ kang/                  학습 앱 모음 (전체 메뉴)
 │  └─ common/          체육 게임들이 같이 쓰는 카메라·소리 도우미
 ├─ study/              공부 목록
 │  ├─ kkoma-park/      꼬마 탐험대 공원 (따로 설치하는 앱)
-│  └─ planner/         우리 아이 공부 플래너 (아이용: planner/kid/)
+│  ├─ planner/         우리 아이 공부 플래너 (아이용: planner/kid/)
+│  ├─ math5/           5학년 2학기 수학 (노트북용)
+│  ├─ history/         역사 탐험대 (놀면서 만나는 한국사)
+│  └─ science/         과학 실험실 (화면 속 실험으로 다시 공부하는 과학)
 ├─ english/            영어 목록
 │  └─ travel/          여행 영어 첫걸음
 └─ music/              음악 목록
@@ -28,7 +35,7 @@ kang/                  학습 앱 모음 (전체 메뉴)
 ```
 
 - 앱마다 **설치(홈 화면·바탕화면 아이콘)가 따로**예요. 체육시간 아이콘은 체육 게임만, 꼬마 탐험대 아이콘은 꼬마 탐험대만 열려요.
-- 새 앱을 만들면 알맞은 주제 폴더 안에 넣고, 그 주제의 `index.html` 목록과 맨 앞 `index.html` 메뉴에 한 줄씩 더해요.
+- 새 앱을 만들면 알맞은 주제 폴더 안에 넣고, 그 주제의 `index.html` 목록과 맨 앞 `index.html` 메뉴에 한 줄씩 더해요. 앱 첫 화면에는 `menu-link.js` 로 메뉴 돌아가기 버튼을 넣어요.
 
 ## 예전 주소
 
@@ -39,6 +46,8 @@ kang/                  학습 앱 모음 (전체 메뉴)
 | 파일 | 하는 일 |
 | --- | --- |
 | `index.html`, `hub.css`, `hub.js` | 전체 메뉴, 주제 목록 화면 모양 |
+| `menu-link.js` | 앱 첫 화면에 "← 🎒 학습 앱 모음" 버튼을 넣어요 (`<script src="../../menu-link.js" data-before="넣을 자리" defer>`). 보통 브라우저나 학습 앱 모음 아이콘 창에서만 보이고, 그 앱만 따로 설치한 창에서는 숨어요. 수학·역사 탐험대는 앱 코드 안의 `menuLink` 로 같은 일을 해요 |
+| `desktop-shortcut/` | 전체 메뉴 윈도우 바탕화면 아이콘 만들기 파일 (`kang-desktop-shortcut.zip`). 아이콘은 `?desktop=1` 주소로 열어서, 예전 체육시간 아이콘으로 착각하지 않아요 (`hub.js`) |
 | `moved.js`, `escape/` `mugunghwa/` `balloon/` `byeok/` `fitness/` `jegi/` `planner/` `sing/` | 예전 주소 → 새 주소로 옮겨 주는 안내 (예전 오프라인 저장도 지워요) |
 | `sw.js`, `english/sw.js` | 예전 주소에 남은 오프라인 저장 정리 |
 
