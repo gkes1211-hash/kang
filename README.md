@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 🏃 [체육시간](pe/) | https://gkes1211-hash.github.io/kang/pe/ | [무궁화 꽃이 피었습니다](pe/mugunghwa/) · [풍선 터트리기](pe/balloon/) · [벽 통과하기](pe/byeok/) · [체력왕 운동 카운터](pe/fitness/) · [제기차기](pe/jegi/) |
 | 📚 [공부](study/) | https://gkes1211-hash.github.io/kang/study/ | [꼬마 탐험대 공원](study/kkoma-park/) · [우리 아이 공부 플래너](study/planner/) · [5학년 2학기 수학](study/math5/) · [역사 탐험대](study/history/) · [과학 실험실](study/science/) |
-| 🔤 [영어](english/) | https://gkes1211-hash.github.io/kang/english/ | [여행 영어 첫걸음](english/travel/) |
+| 🔤 [영어](english/) | https://gkes1211-hash.github.io/kang/english/ | [여행 영어 첫걸음](english/travel/) · [영어 문장 블록](english/sentence/) |
 | 🎵 [음악](music/) | https://gkes1211-hash.github.io/kang/music/ | [노래 연습장](music/sing/) · [반짝 건반](music/tiles/) |
 
 ## 따로 쓰는 앱 (메뉴에 없음)
@@ -29,7 +29,8 @@ kang/                  학습 앱 모음 (전체 메뉴)
 │  ├─ history/         역사 탐험대 (놀면서 만나는 한국사)
 │  └─ science/         과학 실험실 (화면 속 실험으로 다시 공부하는 과학)
 ├─ english/            영어 목록
-│  └─ travel/          여행 영어 첫걸음
+│  ├─ travel/          여행 영어 첫걸음
+│  └─ sentence/        영어 문장 블록 (한국어 → 영어 순서 바꾸기)
 └─ music/              음악 목록
    └─ sing/            노래 연습장
 ```
