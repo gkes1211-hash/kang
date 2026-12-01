@@ -3,7 +3,7 @@
 // - 건물 문으로 들어가면 그 건물 안 놀이방(동물 친구·보물 상자 3개·열쇠)으로 순간이동
 // - 열기구 탈출장: 상자 4개에서 비밀번호 숫자를 찾아 열기구를 타고 날아간다
 // 모든 장소를 한 장면 안에 멀리 떨어뜨려 두어서, 같은 구역에 있는 친구만 화면에 보인다.
-import { THREE, toon, part, at, sph, cap, cyl, box, OUTLINE } from './toon.js';
+import { THREE, toon, part, at, sph, cap, cyl, box, OUTLINE, LIGHT } from './toon.js';
 import { drawChar, loadChars, charsReady, cleanLook, jobEmoji, drawPet, CW, CH } from './chars.js';
 import { buildBuilding, texMat, windowAt, doorAt, emblem } from './buildings.js';
 import { SUBJECTS, SUBJECT, STAMPS_TO_FLY } from './content.js';
@@ -388,15 +388,25 @@ function makeCharacter(look, name, me) {
 
 // ============================================================
 export class World {
-  constructor(canvas, { onInteract = () => {}, onPrompt = () => {}, onArea = () => {} } = {}) {
+  constructor(canvas, { onInteract = () => {}, onPrompt = () => {}, onArea = () => {}, onGfxLost = null } = {}) {
+    this.onGfxLost = onGfxLost;
     this.canvas = canvas;
     this.onInteract = onInteract;
     this.onPrompt = onPrompt;
     this.onArea = onArea;
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !LIGHT, powerPreference: LIGHT ? 'low-power' : 'default' });
+    r.setPixelRatio(LIGHT ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
     r.outputColorSpace = THREE.SRGBColorSpace;
-    r.shadowMap.enabled = true;
+    r.shadowMap.enabled = !LIGHT;
+    // 3D 화면이 꺼지면(기기 그래픽 메모리 부족 등) 가벼운 그림으로 바꿔 다시 불러온다 (열쇠·도장은 저장돼 있다)
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      let n = 0;
+      try { localStorage.setItem('kkoma.gfx', 'low'); n = Number(sessionStorage.getItem('kkoma.lost') || 0) + 1; sessionStorage.setItem('kkoma.lost', String(n)); } catch { /* 저장 못 함 */ }
+      // 한 번은 다시 불러오고, 또 꺼지면 되풀이하지 않고 알려 준다
+      this.lostT = setTimeout(() => { if (n <= 1) location.reload(); else this.onGfxLost?.(); }, 2500);
+    });
+    canvas.addEventListener('webglcontextrestored', () => clearTimeout(this.lostT));
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     this.scene.background = canvasTex((x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#7cc8ff'); g.addColorStop(0.7, '#d4f0ff'); g.addColorStop(1, '#eafaff'); x.fillStyle = g; x.fillRect(0, 0, w, h); }, 4, 256);
@@ -714,7 +724,7 @@ export class World {
   // ---------- 만남의 분수 광장 ----------
   // ---------- 섬 마을의 땅: 섬(잔디·모래톱)과 길만 그리고, 바다는 비워 둔다 ----------
   villageGround() {
-    const S = 276; const TEX = 2048; const k = TEX / S; const rand = seeded(11);
+    const S = 276; const TEX = LIGHT ? 1024 : 2048; const k = TEX / S; const rand = seeded(11);
     const c = document.createElement('canvas'); c.width = c.height = TEX; const g = c.getContext('2d');
     const P2 = (x, z) => [(x + S / 2) * k, (z + S / 2) * k];
     const poly = (pts) => { g.beginPath(); pts.forEach(([x, z], i) => { const [px, pz] = P2(x, z); if (i) g.lineTo(px, pz); else g.moveTo(px, pz); }); g.closePath(); };
