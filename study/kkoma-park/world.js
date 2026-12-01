@@ -1374,6 +1374,7 @@ export class World {
     const a = AREAS.balloon;
     this.ground(area, { pathColor: '#f6e2b8' });
     const hb = this.hotAirBalloon(1.1); hb.position.set(a.cx, 0, a.cz - a.hd + 3.2); this.add(hb);
+    hb.userData.keep = true; // 날아오를 때 바구니·줄까지 통째로 움직이도록 합치지 않는다
     this.bigBalloon = hb;
     this.addObstacle(area, { x: a.cx, z: a.cz - a.hd + 3.2, r: 1.6 });
     this.signpost(area, a.cx - 8, a.cz - a.hd + 2, '🎈 열기구 탈출장', '상자 4개에서 숫자를 찾아요!');
@@ -1534,9 +1535,9 @@ export class World {
     if (!this.bigBalloon || !this.player) { done?.(); return; }
     const hb = this.bigBalloon;
     this.flying = { t: 0, done, y0: hb.position.y };
-    this.player.position.set(hb.position.x, 1.0 * 1.1, hb.position.z);
+    this.player.position.set(hb.position.x, 0.5, hb.position.z + 0.15); // 바구니 안에 서서 윗몸만 보인다
     this.player.rotation.y = 0;
-    this.eachPet(this.player, (pet) => pet.position.set(hb.position.x + 0.4 - pet.userData.slot * 0.5, 1.1, hb.position.z + 0.3));
+    this.eachPet(this.player, (pet) => pet.position.set(hb.position.x + 0.45 - pet.userData.slot * 0.45, 0.6, hb.position.z + 0.5));
     this.celebrate(hb.position.x, hb.position.z + 1, true, 1);
   }
   landBalloon() {
@@ -1849,9 +1850,9 @@ export class World {
       const f = this.flying; f.t += dt;
       const up = Math.max(0, f.t - 0.6) ** 1.6 * 1.6;
       this.bigBalloon.position.y = up;
-      this.player.position.y = 1.1 + up;
+      this.player.position.y = 0.5 + up; this.groundShadow(this.player, 0);
       animatePaper(this.player.userData.body, this.player, false, dt, T, this.camYaw || 0);
-      this.eachPet(this.player, (pet) => { pet.position.y = 1.1 + up; });
+      this.eachPet(this.player, (pet) => { pet.position.y = 0.6 + up; });
       if (f.t > 1 && Math.random() < dt * 6) this.celebrate(this.bigBalloon.position.x + (Math.random() - 0.5) * 6, this.bigBalloon.position.z + 2, false, up + 3);
       if (f.t > 6 && f.done) { const d = f.done; f.done = null; d(); }
     }
