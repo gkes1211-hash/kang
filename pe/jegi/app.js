@@ -5,6 +5,15 @@ import {
   drawSkeleton, torso, vis, mid,
 } from '../common/camera.js';
 import { unlockAudio, sfx, speak, hush, Music, makeStore } from '../common/sound.js';
+// 꼬마 탐험대 공원 🏟️ 체육관 안에서 열렸을 때(?kkoma=목표): 해낸 수를 바깥 화면에 알린다
+const KKOMA = (() => {
+  const goal = Number(new URLSearchParams(location.search).get('kkoma')) || 0;
+  if (!goal || window.parent === window) return null;
+  document.querySelectorAll('.back-home').forEach((e) => e.remove());
+  return { goal };
+})();
+const kkoma = (n) => { if (KKOMA) window.parent.postMessage({ kkoma: 'progress', n, goal: KKOMA.goal }, location.origin); };
+
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo'); // 카메라 없이 가짜 몸으로 돌려 보기
@@ -200,6 +209,7 @@ function tryKick(kid, now) {
   kid.lastKick = now;
   kid.streak += 1;
   kid.total += 1;
+  kkoma(kid.total);
   kid.best = Math.max(kid.best, kid.streak);
   const part = KNEES.includes(hit.j) ? '무릎! ' : HANDS.includes(hit.j) ? '손! ' : '';
   kid.pops.push({ x: jg.x, y: jg.y, t: 0, text: `${part}${kid.streak}` });

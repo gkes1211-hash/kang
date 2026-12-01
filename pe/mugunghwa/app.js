@@ -1,6 +1,15 @@
 import { MotionSensor } from './motion.js';
 import { PoseSensor, BONES } from './pose.js';
 import { Game, CHANT, PROFILES } from './game.js';
+// 꼬마 탐험대 공원 🏟️ 체육관 안에서 열렸을 때(?kkoma=목표): 해낸 수를 바깥 화면에 알린다
+const KKOMA = (() => {
+  const goal = Number(new URLSearchParams(location.search).get('kkoma')) || 0;
+  if (!goal || window.parent === window) return null;
+  document.querySelectorAll('.back-home').forEach((e) => e.remove());
+  return { goal };
+})();
+const kkoma = (n) => { if (KKOMA) window.parent.postMessage({ kkoma: 'progress', n, goal: KKOMA.goal }, location.origin); };
+
 
 const $ = (sel) => document.querySelector(sel);
 const SAMPLE_INTERVAL = 1 / 15; // 1초에 15번 움직임을 잰다 (기기 속도와 상관없이 같은 기준)
@@ -478,6 +487,7 @@ function render(dt) {
 }
 
 function finish(winners) {
+  kkoma(1);
   const g = game;
   const secs = Math.round(g.elapsed);
   const solo = g.players.length === 1;

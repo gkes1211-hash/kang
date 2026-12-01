@@ -145,6 +145,17 @@ const INTERIOR = {
     W.addObstacle(area, { x: L + 1.4, z: a.cz + 6, r: 0.6 });
     poster(W, R - 0.3, 3.2, a.cz + 1.5, '🔍', '#fff8ea'); poster(W, L + 0.3, 3.2, a.cz - 0.4, '🐞', '#fff8ea');
   } },
+  gym: { wall: '#e6f2ff', wood: '#c98a52', trim: '#3c8dde', floor: '#e3b77a', rug: '#ffd36b', board: '#1f3b5a', curtain: '#ff6b8b', props: (W, area, a, L, R, B) => {
+    // 농구 골대 둘, 매트, 공 바구니, 깃발 줄
+    for (const x of [L + 1.6, R - 1.6]) { W.P(cyl(0.1, 0.1, 3.6, 8), '#5b5b6b', x, 1.8, B + 0.8); W.P(box(1.4, 1.0, 0.1), '#ffffff', x, 3.4, B + 0.9); const hp = W.P(new THREE.TorusGeometry(0.32, 0.05, 8, 20), '#ff6b2c', x, 2.95, B + 1.3, { t: 0.01 }); hp.rotation.x = Math.PI / 2; W.addObstacle(area, { x, z: B + 0.8, r: 0.5 }); }
+    for (let i = 0; i < 3; i++) W.P(box(2.0, 0.22, 1.3), ['#ff6b8b', '#ffd23f', '#1dd1a1'][i], L + 2.4 + i * 0.1, 0.11 + i * 0.22, a.cz + 5.2);
+    W.addObstacle(area, { box: [L + 1.2, a.cz + 4.4, L + 3.6, a.cz + 6.0] });
+    W.P(box(1.2, 0.6, 0.9), '#8d5a34', R - 2.4, 0.3, a.cz + 5.2); for (const [dx, c] of [[-0.3, '#ff8a3c'], [0.3, '#ffffff'], [0, '#48b4e8']]) W.P(sph(0.3, 12, 10), c, R - 2.4 + dx, 0.8, a.cz + 5.2 + (c === '#48b4e8' ? 0.2 : -0.1));
+    W.addObstacle(area, { x: R - 2.4, z: a.cz + 5.2, r: 0.9 });
+    // 바닥 경기장 선
+    const ln = new THREE.Mesh(new THREE.RingGeometry(1.6, 1.75, 32), toon('#ffffff')); ln.rotation.x = -Math.PI / 2; ln.position.set(a.cx, 0.04, a.cz); W.add(ln);
+    W.bunting(L + 1, B + 0.4, R - 1, B + 0.4, 4.6, ['#3c8dde', '#ffd23f', '#ff6b8b', '#1dd1a1']);
+  } },
   job: { wall: '#fff1f6', wood: '#c98a52', trim: '#6a5ae0', floor: '#e6c38f', rug: '#ffe08a', board: '#2f2a5a', curtain: '#c56cf0', props: (W, area, a, L, R, B) => {
     // 직업 카드 벽 (12장)
     const jobs = [['👩‍⚕️', '#ff8a7a'], ['🧑‍🍳', '#f2a516'], ['🐶', '#5cbf3c'], ['👮', '#3c8dde'], ['📰', '#8e7cc3'], ['🏗️', '#c98a52'], ['🌦️', '#2bb5c8'], ['✈️', '#48b4e8'], ['🎨', '#ff6b8b'], ['🎼', '#f06aa8'], ['🤖', '#7b6cf0'], ['🚁', '#1ea7a0']];
