@@ -667,3 +667,40 @@ Object.assign(BUILDERS, {
     return { w: w + 3, d, door: [0, d / 2 + 1.4] };
   },
 });
+
+Object.assign(BUILDERS, {
+  // 🏁 퀴즈 레이싱 경주장: 체크무늬 출발 아치 + 차고(정비소) + 관중석 + 타이어 더미 + 세워 둔 카트
+  race(g) {
+    const w = 8; const d = 5.5; const h = 3.2;
+    walls(g, { w, d, h, wall: '#f4f4f8', frame: '#e8322d' });
+    // 평평한 지붕 + 체크무늬 띠
+    P(g, box(w + 0.6, 0.35, d + 0.6), '#2b2b3a', 0, 0.6 + h + 0.17, 0, { t: 0.03 });
+    const ck = document.createElement('canvas'); ck.width = 256; ck.height = 32; const cx = ck.getContext('2d');
+    for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { cx.fillStyle = (i + j) % 2 ? '#1a1a1a' : '#ffffff'; cx.fillRect(i * 16, j * 16, 16, 16); }
+    const ct = new THREE.CanvasTexture(ck); ct.colorSpace = THREE.SRGBColorSpace;
+    const band = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.6, 0.6), new THREE.MeshBasicMaterial({ map: ct })); band.position.set(0, 0.6 + h - 0.15, d / 2 + 0.17); g.add(band);
+    // 차고 셔터 문 둘 + 가운데 문
+    for (const sx of [-2.6, 2.6]) { P(g, box(2.2, 2.3, 0.15), '#ffffff', sx, 1.8, d / 2 + 0.02, { t: 0.02 }); for (let k = 0; k < 6; k++) g.add(at(new THREE.Mesh(box(2.0, 0.06, 0.2), toon('#c9c9d6')), sx, 0.95 + k * 0.33, d / 2 + 0.08)); }
+    doorAt(g, 0, d / 2, { color: '#e8322d', w: 1.3, h: 2.2 });
+    // 지붕 위 큰 간판
+    P(g, box(0.15, 1.2, 0.15), '#3b3b4f', -1.6, 0.6 + h + 0.9, 0); P(g, box(0.15, 1.2, 0.15), '#3b3b4f', 1.6, 0.6 + h + 0.9, 0);
+    P(g, box(4.4, 1.2, 0.25), '#ffd23f', 0, 0.6 + h + 1.7, 0, { t: 0.03 });
+    emblem(g, -1.5, 0.6 + h + 1.7, 0.14, '🏁', 1.0); emblem(g, 0, 0.6 + h + 1.7, 0.14, '❓', 0.9); emblem(g, 1.5, 0.6 + h + 1.7, 0.14, '🏎️', 1.0);
+    // 출발 아치 (건물 앞 길 위)
+    const ax = 0; const az = d / 2 + 4.6;
+    for (const sx of [-1, 1]) P(g, box(0.4, 3.6, 0.4), '#e8322d', ax + sx * 2.4, 1.8, az, { t: 0.03 });
+    const ab = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.8, 0.3), [toon('#e8322d'), toon('#e8322d'), toon('#e8322d'), toon('#e8322d'), new THREE.MeshBasicMaterial({ map: ct }), new THREE.MeshBasicMaterial({ map: ct })]); ab.position.set(ax, 3.7, az); g.add(ab);
+    // 관중석 (오른쪽)
+    for (let i = 0; i < 3; i++) P(g, box(1.0, 0.4 + i * 0.5, 4.2), ['#3c8dde', '#ffd23f', '#ff6b8b'][i], w / 2 + 1.2 + i * 0.9, 0.2 + i * 0.25, -0.2, { t: 0.02 });
+    for (let i = 0; i < 4; i++) P(g, sph(0.16, 8, 6), ['#ff6b8b', '#48b4e8', '#ffd23f', '#1dd1a1'][i], w / 2 + 3.0, 1.8, -1.6 + i * 0.9);
+    // 타이어 더미 (왼쪽)
+    for (let i = 0; i < 3; i++) { const t2 = P(g, new THREE.TorusGeometry(0.38, 0.17, 8, 16), '#2b2b3a', -w / 2 - 1.1, 0.17 + i * 0.32, 1.6, { t: 0.01 }); t2.rotation.x = Math.PI / 2; }
+    // 세워 둔 꼬마 카트
+    const kart = new THREE.Group(); kart.position.set(-w / 2 - 1.2, 0, -0.8); kart.rotation.y = 0.5; g.add(kart);
+    kart.add(at(part(box(1.0, 0.35, 1.6), '#e8322d'), 0, 0.35, 0)); kart.add(at(part(box(0.8, 0.5, 0.15), '#ffd23f'), 0, 0.65, -0.65));
+    for (const [x, z] of [[-0.55, 0.55], [0.55, 0.55], [-0.55, -0.55], [0.55, -0.55]]) { const wh = at(part(cyl(0.22, 0.22, 0.2, 12), '#2b2b3a'), x, 0.22, z); wh.rotation.z = Math.PI / 2; kart.add(wh); }
+    // 깃발 줄
+    for (let i = 0; i < 5; i++) { const fx = -w / 2 + 1 + i * 1.5; P(g, cyl(0.04, 0.04, 1.2, 6), '#3b3b4f', fx, 0.6 + h + 0.95, -d / 2 + 0.3); const fl = P(g, box(0.5, 0.32, 0.03), ['#e8322d', '#ffd23f', '#3c8dde', '#1dd1a1', '#ff6b8b'][i], fx + 0.27, 0.6 + h + 1.4, -d / 2 + 0.3, { t: 0.008 }); void fl; }
+    return { w: w + 6, d, door: [0, d / 2 + 1.4] };
+  },
+});
