@@ -39,6 +39,8 @@ export interface Customer extends BaseRecord {
   name: string;
   phone: string;
   birthday?: DateOnly;
+  memberId?: string; // 회원 아이디
+  joinDate?: DateOnly; // 가입일
   stage: Stage;
   interestTags: string[];
   referrer?: string; // 알게 된 경로(소개자)

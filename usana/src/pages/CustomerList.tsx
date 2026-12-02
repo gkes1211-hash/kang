@@ -19,6 +19,7 @@ export default function CustomerList() {
       .filter((c) => {
         if (!qq) return true;
         if (c.name.toLowerCase().includes(qq)) return true;
+        if (c.memberId && c.memberId.toLowerCase().includes(qq)) return true;
         return qDigits.length > 0 && c.phone.replace(/[^0-9]/g, '').includes(qDigits);
       })
       // 다음 연락일이 빠른 순, 날짜 없는 고객은 맨 뒤
@@ -33,7 +34,7 @@ export default function CustomerList() {
       <input
         className="input search"
         type="search"
-        placeholder="이름이나 전화번호로 찾기"
+        placeholder="이름·전화번호·아이디로 찾기"
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />

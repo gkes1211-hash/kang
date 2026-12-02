@@ -184,3 +184,4 @@ textarea.msg { line-height: 1.6; }
 .msg-actions { margin-top: 12px; }
 .home-memo { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--chip-bg); font-size: 0.92rem; white-space: pre-line;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.break { overflow-wrap: anywhere; }

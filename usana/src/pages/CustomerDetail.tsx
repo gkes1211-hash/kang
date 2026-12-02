@@ -86,6 +86,8 @@ export default function CustomerDetail() {
       <div className="card">
         <h3>기본 정보</h3>
         <dl className="info">
+          <dt>아이디</dt><dd className="break">{c.memberId || '-'}</dd>
+          <dt>가입일</dt><dd>{fmtDate(c.joinDate) || '-'}</dd>
           <dt>생일</dt><dd>{fmtDate(c.birthday) || '-'}</dd>
           <dt>알게 된 경로</dt><dd>{c.referrer || '-'}</dd>
           <dt>선호 연락</dt><dd>{[methodLabel, c.preferredTime].filter(Boolean).join(' · ') || '-'}</dd>

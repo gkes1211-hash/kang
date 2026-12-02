@@ -9,6 +9,8 @@ const empty = (): NewRecord<Customer> => ({
   name: '',
   phone: '',
   birthday: '',
+  memberId: '',
+  joinDate: '',
   stage: 'prospect',
   interestTags: [],
   referrer: '',
@@ -58,6 +60,8 @@ export default function CustomerForm() {
       name: f.name.trim(),
       phone: f.phone.trim(),
       birthday: f.birthday || undefined,
+      memberId: f.memberId?.trim() || undefined,
+      joinDate: f.joinDate || undefined,
       // 동의하지 않으면 건강 관련 정보는 저장하지 않음
       interestTags: f.consent ? f.interestTags : [],
       takingMedication: f.consent ? f.takingMedication : false,
@@ -90,6 +94,16 @@ export default function CustomerForm() {
           <span>생일</span>
           <input className="input" type="date" value={f.birthday ?? ''} onChange={(e) => set('birthday', e.target.value)} />
         </label>
+        <div className="grid2">
+          <label className="field">
+            <span>아이디</span>
+            <input id="c-member-id" className="input" placeholder="회원 아이디" value={f.memberId ?? ''} onChange={(e) => set('memberId', e.target.value)} autoComplete="off" autoCapitalize="off" />
+          </label>
+          <label className="field">
+            <span>가입일</span>
+            <input id="c-join-date" className="input" type="date" value={f.joinDate ?? ''} onChange={(e) => set('joinDate', e.target.value)} />
+          </label>
+        </div>
 
         <div className="field">
           <span>고객 단계</span>
