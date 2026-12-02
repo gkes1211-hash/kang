@@ -9,17 +9,21 @@ const LANES = [-3, 0, 3];
 const LEVEL = [{ v: 8.5, T: 9.5, obs: 1 }, { v: 10.5, T: 7.5, obs: 2 }, { v: 12.5, T: 6.5, obs: 2 }];
 const N = 8; // 문제 수
 const PASS = 5; // 이만큼 맞히면 열쇠
+const WAIT = 10; // 함께하기: 출발선에서 친구를 기다리는 시간(초)
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export class Race {
-  constructor(world, { questions, band, grade, look, host, sfx, beep, speak, onEnd }) {
+  constructor(world, { questions, band, grade, look, host, sfx, beep, speak, onEnd, together = false }) {
     this.world = world; this.qs = questions; this.lv = LEVEL[band]; this.grade = grade; this.sfx = sfx; this.beep = beep; this.speak = speak; this.onEnd = onEnd;
     this.S = this.lv.v * this.lv.T; // 문 사이 거리
     this.gateZ = Array.from({ length: N }, (_, i) => -(30 + i * this.S));
     this.finishZ = this.gateZ[N - 1] - this.S * 0.45;
     this.z = 0; this.x = 0; this.lane = 1; this.speedK = 1; this.boostT = 0; this.slowT = 0; this.wob = 0;
     this.qi = -1; this.right = 0; this.wrong = 0; this.time = 0; this.state = 'count'; this.countT = 3.5; this.missed = [];
+    // 함께하기: 출발선에서 친구를 기다렸다가 같이 출발한다 (순위는 매기지 않는다)
+    this.together = together; this.waitT = together ? WAIT : 0; this.ghosts = new Map(); this.mates = new Set(); this.doneMates = new Set();
+    if (together) this.state = 'wait';
     this.buildScene(look);
     this.buildHud(host);
     this.nextQuestion();
@@ -102,10 +106,13 @@ export class Race {
       <div class="rh-q"><small></small><b></b><div class="rh-bar"><i></i></div></div>
       <div class="rh-flash" hidden></div>
       <div class="rh-count"></div>
+      <div class="rh-wait" hidden><b></b><span></span><button type="button" class="rh-go">🚦 바로 출발</button></div>
       <div class="rh-ans"></div>`;
     host.append(h);
     this.el = { stat: h.querySelector('.rh-stat'), cat: h.querySelector('.rh-q small'), q: h.querySelector('.rh-q b'), bar: h.querySelector('.rh-bar i'), qbox: h.querySelector('.rh-q'), flash: h.querySelector('.rh-flash'), count: h.querySelector('.rh-count'), ans: h.querySelector('.rh-ans') };
     h.querySelector('.rh-quit').addEventListener('click', () => this.finish(true));
+    this.el.wait = h.querySelector('.rh-wait');
+    h.querySelector('.rh-go').addEventListener('click', () => { this.waitT = 0; });
     this.onKey = (e) => {
       if (this.state === 'done') return;
       const k = e.key;
@@ -163,6 +170,19 @@ export class Race {
   // 마을 tick 대신 불린다
   frame(dt) {
     const r = this.world.renderer;
+    if (this.state === 'wait') {
+      // 먼저 기다리던 친구가 있으면 그 친구의 남은 시간에 맞춘다 (누가 "바로 출발"을 누르면 다 같이 출발)
+      for (const g of this.friends()) {
+        if (g.p === 'rw' && g.tz >= 49.9) this.waitT = Math.min(this.waitT, g.tz - 50);
+        if (g.p === 'rc' && g.tz > -1 && g.tz < 1 && this.mates.has(g.name)) this.waitT = Math.min(this.waitT, 0); // 같이 기다리던 친구가 막 출발했으면 나도
+      }
+      this.waitT -= dt;
+      const names = this.friends().filter((g) => g.p === 'rw').map((g) => g.name);
+      this.el.wait.hidden = false; this.hud.classList.add('waiting');
+      this.el.wait.querySelector('b').textContent = `🚦 친구를 기다려요 · ${Math.max(0, Math.ceil(this.waitT))}초`;
+      this.el.wait.querySelector('span').textContent = names.length ? `함께 출발: ${names.join(', ')}` : '경주장에 들어오는 친구와 같이 출발해요';
+      if (this.waitT <= -0.4) { this.state = 'count'; this.el.wait.hidden = true; this.hud.classList.remove('waiting'); }
+    }
     if (this.state === 'count') {
       const before = Math.ceil(this.countT); this.countT -= dt; const now = Math.ceil(this.countT);
       this.el.count.textContent = this.countT > 0.5 ? (now > 3 ? '' : String(now)) : '출발!';
@@ -183,6 +203,7 @@ export class Race {
       if (this.state === 'run' && this.z <= this.finishZ) { this.state = 'end'; this.finish(false); }
       if (this.time % 1 < dt) this.stat();
     }
+    this.updateGhosts(dt);
     // 카트·카메라
     this.x += (LANES[this.lane] - this.x) * Math.min(1, dt * 7);
     this.kart.position.set(this.x, Math.abs(Math.sin(this.time * 18)) * 0.03 * this.speedK, this.z);
@@ -199,8 +220,46 @@ export class Race {
   finish(quit) {
     if (this.state === 'done') return;
     this.state = 'done';
-    const res = { quit, right: this.right, wrong: this.wrong, total: N, pass: !quit && this.right >= PASS && this.qi >= N, time: Math.round(this.time), missed: this.missed };
+    const res = { quit, right: this.right, wrong: this.wrong, total: N, pass: !quit && this.right >= PASS && this.qi >= N, time: Math.round(this.time), missed: this.missed, mates: [...this.mates] };
     setTimeout(() => this.onEnd?.(res), quit ? 0 : 600);
+  }
+  // ---------- 함께 달리는 친구 ----------
+  // 친구들이 보내 주는 자리: a = 'zone:race', p = rw(출발선에서 기다림)·rc(달리는 중)·rf(완주), x = 차선 위치, z = 길 위 자리 (기다릴 때는 50 + 남은 초)
+  friends() {
+    if (!this.together) return [];
+    const out = [];
+    for (const [id, r] of this.world.remotes) if (r.seen && r.area === 'zone:race' && /^r[wcf]$/.test(r.pose || '')) out.push({ id, r, name: r.name, p: r.pose, tx: r.tx, tz: r.tz });
+    return out;
+  }
+  netState() {
+    const p = this.state === 'wait' ? 'rw' : this.state === 'done' || this.z <= this.finishZ ? 'rf' : 'rc';
+    const z = this.state === 'wait' ? 50 + Math.max(0, this.waitT) : this.state === 'count' ? 0 : this.z;
+    return { x: Math.round(this.x * 100) / 100, z: Math.round(z * 100) / 100, r: 0, a: 'zone:race', y: 0, p };
+  }
+  ghostKart(r) {
+    const g = new THREE.Group(); let look = {}; try { look = JSON.parse(r.lk || '{}'); } catch { /* 기본 모습 */ }
+    const m = (c) => toon(c, { transparent: true, opacity: 0.6, depthWrite: false });
+    const P = (geo, c, x, y, z) => { const o = new THREE.Mesh(geo, m(c)); o.position.set(x, y, z); g.add(o); return o; };
+    P(new THREE.BoxGeometry(1.5, 0.45, 2.3), lookColor(look), 0, 0.45, 0); P(new THREE.BoxGeometry(1.1, 0.6, 0.18), '#ffd23f', 0, 0.85, 0.95);
+    for (const [x, z] of [[-0.85, 0.8], [0.85, 0.8], [-0.85, -0.8], [0.85, -0.8]]) P(cyl(0.34, 0.34, 0.32, 10), '#2b2b3a', x, 0.34, z).rotation.z = Math.PI / 2;
+    const ch = drawChar(look, 'back');
+    if (ch) { const t = new THREE.CanvasTexture(ch); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, alphaTest: 0.3, transparent: true, opacity: 0.75 })); sp.center.set(0.5, 0.45); sp.scale.set((2.2 * ch.width) / ch.height, 2.2, 1); sp.position.set(0, 1.0, 0.25); g.add(sp); }
+    const nm = makeSprite([r.name || '친구'], 0.6, { size: 56, bg: '#ffffff' }); nm.position.set(0, 3.1, 0); g.add(nm);
+    this.scene.add(g); return g;
+  }
+  updateGhosts(dt) {
+    const seen = new Set(); let k = 0;
+    for (const f of this.friends()) {
+      seen.add(f.id); this.mates.add(f.name);
+      let gh = this.ghosts.get(f.id);
+      if (!gh) { gh = { g: this.ghostKart(f.r), x: f.tx, z: 0 }; this.ghosts.set(f.id, gh); }
+      // 출발선에서는 내 카트 뒤에 줄지어, 달릴 때는 친구의 실제 자리로
+      const lined = f.p === 'rw' || f.tz > -2; const spot = [[-3, 0], [3, 0], [-3, -3.5], [3, -3.5], [0, -3.5]][k % 5]; const wantZ = lined ? spot[1] : f.tz; const wantX = lined ? spot[0] : f.tx; k += 1;
+      const a = Math.min(1, dt * 8); gh.x += (wantX - gh.x) * a; gh.z = Math.abs(wantZ - gh.z) > 30 ? wantZ : gh.z + (wantZ - gh.z) * a;
+      gh.g.position.set(gh.x, 0, gh.z);
+      if (f.p === 'rf' && !this.doneMates.has(f.id)) { this.doneMates.add(f.id); if (this.state !== 'done') this.flash(`🎉 ${esc(f.name)} 완주!`, 'ok', 1400); }
+    }
+    for (const [id, gh] of this.ghosts) if (!seen.has(id)) { this.scene.remove(gh.g); this.ghosts.delete(id); }
   }
   dispose() {
     window.removeEventListener('keydown', this.onKey, true);

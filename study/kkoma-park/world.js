@@ -1901,7 +1901,7 @@ export class World {
       r.av.rotation.y += diff * k;
       const mv = Math.hypot(dx, dz) > 0.05;
       animatePaper(r.av.userData.body, r.av, mv, dt, T, this.camYaw || 0);
-      r.av.visible = r.seen;
+      r.av.visible = r.seen && r.area !== 'zone:race'; // 경주 중인 친구는 경주 화면에만
       this.followPet(r.av, dt, mv);
       const u = r.av.userData;
       if (u.bubble) { u.bubbleT -= dt; if (u.bubbleT <= 0) { r.av.remove(u.bubble); u.bubble = null; } }

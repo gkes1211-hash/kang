@@ -457,7 +457,7 @@ function startRace() {
   world.goTo('zone:race');
   world.paused = true; prompt(null);
   $('screen-game').classList.add('racing');
-  race = new Race(world, { questions: raceQuestions(me.grade), band: raceBand(me.grade), grade: me.grade, look: me.look, host: $('screen-game'), sfx, beep, speak, onEnd: endRace });
+  race = new Race(world, { questions: raceQuestions(me.grade), band: raceBand(me.grade), grade: me.grade, look: me.look, host: $('screen-game'), sfx, beep, speak, onEnd: endRace, together: mode === 'online' });
   world.external = race;
   const s = SUBJECT.race; toast(`${s.host} ${s.hostName}: "${s.hello}"`, 4500); speak(s.hello);
 }
@@ -471,7 +471,7 @@ function endRace(res) {
   for (let i = 0; i < res.right; i++) sendEv({ kind: 'solve' });
   for (let i = 0; i < res.wrong; i++) sendEv({ kind: 'wrong' });
   const learned = res.missed.length ? `<h3 class="book-h">📒 오늘 새로 배운 것</h3><ul class="race-learn">${res.missed.map((q) => `<li><b>${esc(q.a)}</b>${q.ex ? ` · ${esc(q.ex)}` : ''}</li>`).join('')}</ul>` : '<p>🎯 하나도 안 틀렸어요! 퍼펙트!</p>';
-  const head = `<p class="m-stars">✅ ${res.right} / ${RACE_N} · ⏱ ${Math.floor(res.time / 60)}분 ${res.time % 60}초</p>`;
+  const head = `<p class="m-stars">✅ ${res.right} / ${RACE_N} · ⏱ ${Math.floor(res.time / 60)}분 ${res.time % 60}초</p>${res.mates.length ? `<p>🏎️ 함께 달린 친구: <b>${res.mates.map(esc).join(', ')}</b></p>` : ''}`;
   if (res.pass) {
     // 8개 모두 = 별 3, 6~7개 = 별 2, 5개 = 별 1 (takeKey 의 별 셈법에 맞춘다)
     zones.race = { taken: false, solved: [true, true, true], wrong: res.right === RACE_N ? 0 : 3, hints: res.right <= RACE_PASS ? 2 : 0 };
@@ -765,7 +765,7 @@ function leaveGame() {
 let lastSent = '';
 function sendState(force = false) {
   if (mode !== 'online' || !client || !world) return;
-  const s = world.getState();
+  const s = race ? race.netState() : world.getState();
   const k = `${s.x},${s.z},${s.r},${s.a},${s.y},${s.p}`;
   if (!force && k === lastSent) return;
   lastSent = k;
@@ -890,7 +890,7 @@ function drawAreas() {
   if (host) for (const s of host.students.values()) if (s.online) counts[s.a] = (counts[s.a] || 0) + 1;
   const box = $('t-areas');
   if (!box.children.length) {
-    const list = [['plaza', '🏡 마을'], ...SUBJECTS.map((s) => [`zone:${s.id}`, `${s.emoji} ${s.short}`]), ['balloon', '🎈 열기구']];
+    const list = [['plaza', '🏡 마을'], ...SUBJECTS.filter((s) => !s.noZone).map((s) => [`zone:${s.id}`, `${s.emoji} ${s.short}`]), ['balloon', '🎈 열기구']];
     for (const [a, label] of list) {
       const b = document.createElement('button'); b.type = 'button'; b.dataset.area = a;
       b.innerHTML = `${label} <b hidden></b>`;
