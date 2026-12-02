@@ -56,7 +56,7 @@ HB.defaultState = function () {
     .map(([id,name,color]) => ({id,name,color}));
   const x = (subj,title,min,detail='') => ({id:uid(),subj,title,detail,min,src:'x'});
   const t = HB.today();
-  const days = {[t]:{items:[x('math','수학 문제집 2쪽',30),x('eng','영어 숙제',30),x('hanja','한자 5자 쓰기',15),x('hist','역사책 읽기 20분',20)], done:{}, memo:{}, skip:{}, del:{}}};
+  const days = {};
   return {
     v:1, noRoutine:true, name:'', subjects, routine:{}, days, stamps:{},
     homework:[{id:uid(),subj:'eng',title:'영어 학원 숙제 (단어 시험 준비)',due:HB.addDays(t,2),memo:'',done:false,doneAt:'',created:t,
@@ -74,6 +74,9 @@ HB.migrate = S => {
     if (!S.days[t] && (S.routine[HB.dowOf(t)] || []).length) HB.materialize(S, t);
     S.routine = {}; S.noRoutine = true;
   }
+  // 처음 열었을 때 넣었던 예시 할 일 4개를 손대지 않았다면 지운다 (이제 할 일은 아이가 적는다)
+  const SAMPLE = '수학 문제집 2쪽|영어 숙제|한자 5자 쓰기|역사책 읽기 20분';
+  for (const d of Object.values(S.days)) if (d.items.map(i => i.title).join('|') === SAMPLE && !Object.keys(d.done||{}).length && !Object.keys(d.memo||{}).length) d.items = [];
   S.fun ||= {since:HB.today(), passes:{}, asked:{}, rewards:[]};
   S.fun.passes ||= {}; S.fun.asked ||= {}; S.fun.rewards ||= []; S.fun.since ||= HB.today();
   return S;
@@ -219,7 +222,7 @@ HB.planPrint = S => {
     S.fun.passes, S.fun.rewards.map(r => [r.id,r.kind,r.n,r.gift,r.gotAt,r.got])]));
 };
 HB.applyMomPacket = (K, p) => {
-  K.name = p.name || ''; K.subjects = p.subjects; K.routine = {}; K.noRoutine = true;
+  K.name = p.name || K.name || ''; K.subjects = (p.subjects && p.subjects.length) ? p.subjects : K.subjects; K.routine = {}; K.noRoutine = true;
   for (const [k,pd] of Object.entries(p.days || {})) {
     const old = K.days[k], del = new Set(pd.del || []);
     const momIds = new Set(pd.items.map(i => i.id));
@@ -240,10 +243,10 @@ HB.applyMomPacket = (K, p) => {
   K.momAt = p.at; K.linked = true;
 };
 
-/* 아이 → 엄마: 최근 8일 체크·메모·아이가 적은 할 일, 숙제 상태, 보상 받기 요청, 한마디 */
+/* 아이 → 엄마: 오늘 포함 최근 14일 체크·메모·아이가 적은 할 일, 숙제 상태, 보상 받기 요청, 한마디 */
 HB.kidPacket = (K, date, note) => {
   const t = HB.today(), days = {};
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 14; i++) {
     const k = HB.addDays(t,-i), d = K.days[k]; if (!d) continue;
     days[k] = {ids:d.items.map(x => x.id), done:Object.keys(d.done||{}).filter(id => d.done[id]), memo:d.memo || {},
       add:d.items.filter(x => x.src === 'k'), del:Object.keys(d.del || {})};
