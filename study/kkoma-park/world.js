@@ -313,12 +313,14 @@ function mergeBaked(meshes) {
 function label(name, me) {
   return makeSprite([name], 0.55, { size: 72, bg: me ? '#5b4bff' : '#ffffff', fg: me ? '#fff' : '#2a1a0e', pad: 16, radius: 26, border: me ? '#2a1d8f' : BROWN });
 }
-function setBadge(av, keys) {
+// 이름표 위 배지: 열기구로 탈출한 횟수와 모은 열쇠
+function setBadge(av, keys, flights = 0) {
   const u = av.userData;
   if (u.badge) { av.remove(u.badge); u.badge.material.map?.dispose(); u.badge = null; }
-  if (!keys) return;
-  u.badge = makeSprite([`🗝️${keys}`], 0.34, { size: 40, bg: '#ffd36b', pad: 8, radius: 14 });
-  u.badge.position.y = CHAR_H + 0.9;
+  if (!keys && !flights) return;
+  const lines = [flights ? `🎈 열기구 ${flights}회 탈출` : '', keys ? `🗝️${keys}` : ''].filter(Boolean);
+  u.badge = makeSprite(lines, 0.36 * lines.length, { size: 44, bg: flights ? '#ffe0ec' : '#ffd36b', border: flights ? '#e2558f' : undefined, pad: 8, radius: 14 });
+  u.badge.position.y = CHAR_H + 0.72 + 0.18 * lines.length;
   av.add(u.badge);
 }
 export function emoteOn(av, emoji) {
@@ -1425,16 +1427,16 @@ export class World {
   }
 
   // ---------- 내 캐릭터 ----------
-  setPlayer(name, look, keys = 0) {
+  setPlayer(name, look, keys = 0, flights = 0) {
     if (this.player) { this.scene.remove(this.player); this.eachPet(this.player, (p) => this.scene.remove(p)); }
     this.player = makeCharacter(look, name, true);
     this.player.position.copy(this.pos);
     this.player.rotation.y = this.rot;
     this.add(this.player);
     this.attachPet(this.player);
-    setBadge(this.player, keys);
+    setBadge(this.player, keys, flights);
   }
-  setPlayerKeys(keys) { if (this.player) setBadge(this.player, keys); }
+  setPlayerKeys(keys, flights = 0) { if (this.player) setBadge(this.player, keys, flights); }
   emote(emoji) { if (this.player) emoteOn(this.player, emoji); }
   attachPet(av) {
     av.userData.pets = (av.userData.petIds || []).map((id, i) => {
@@ -1488,7 +1490,7 @@ export class World {
   stationPos(area, i) { const st = this.stations[area]?.[i]; return st ? st.group.position : null; }
 
   // ---------- 친구들 ----------
-  upsertRemote(id, name, look, keys = 0) {
+  upsertRemote(id, name, look, keys = 0, flights = 0) {
     let r = this.remotes.get(id);
     const lk = JSON.stringify(look || {});
     if (r && (r.name !== name || r.lk !== lk)) { this.removeRemote(id); r = null; }
@@ -1498,7 +1500,7 @@ export class World {
       r = { av, name, lk, tx: 0, tz: 0, tr: 0, area: 'plaza', keys: -1, seen: false };
       this.remotes.set(id, r);
     }
-    if (r.keys !== keys) { r.keys = keys; setBadge(r.av, keys); }
+    if (r.keys !== keys || r.flights !== flights) { r.keys = keys; r.flights = flights; setBadge(r.av, keys, flights); }
     return r;
   }
   moveRemote(id, x, z, rot, area, y = 0, pose = '') {

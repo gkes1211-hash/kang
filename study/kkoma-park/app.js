@@ -324,7 +324,7 @@ function refreshHud() {
   $('stamps').innerHTML = SUBJECTS.map((s) => `<span class="${prog.stamps[s.id] ? 'got' : ''}" title="${s.name}">${s.emoji}</span>`).join('');
   SUBJECTS.forEach((s) => world.setGateStamp(s.id, prog.stamps[s.id] > 0, prog.stamps[s.id] | 0));
   world.setBalloonOpen(n >= STAMPS_TO_FLY, n);
-  world.setPlayerKeys(prog.keys);
+  world.setPlayerKeys(prog.keys, prog.flights);
 }
 
 function startGame(how) {
@@ -337,7 +337,7 @@ function startGame(how) {
   SUBJECTS.forEach((s) => resetZoneView(s.id));
   for (let i = 0; i < 4; i++) world.setStation('balloon', i, { solved: false });
   world.landBalloon();
-  world.setPlayer(me.name, me.look, prog.keys);
+  world.setPlayer(me.name, me.look, prog.keys, prog.flights);
   world.goTo('plaza');
   refreshHud();
   show('screen-game');
@@ -623,7 +623,7 @@ function showJobUnlock(j, then) {
   `, [['🏅 지금 달기', () => { me.look.job = j.id; saveLook(); openDresser('edit', afterDress); }, 'ok'], ['계속 탐험하기', then, 'ghost']]);
 }
 function afterDress() {
-  world.setPlayer(me.name, me.look, prog.keys);
+  world.setPlayer(me.name, me.look, prog.keys, prog.flights);
   show('screen-game'); world.resize();
   sendEv({ kind: 'look', look: me.look });
   toast('✨ 멋져요!');
@@ -670,7 +670,7 @@ function openGate() {
     title: '🎈 열기구 비밀번호', color: '#ff6b8b',
     onSolved: () => {
       final.done = true;
-      prog.flights += 1; saveProg();
+      prog.flights += 1; saveProg(); refreshHud();
       sendEv({ kind: 'escape' });
       sfx.win();
       speak('열기구가 날아올라요! 탐험 성공!');
@@ -778,7 +778,7 @@ function sendState(force = false) {
   client.send({ t: 'st', ...s });
 }
 function sendEv(ev) { if (mode === 'online') client?.send({ t: 'ev', ...ev }); }
-const hello = () => ({ name: me.name, grade: me.grade, look: me.look, keys: prog.keys, stamps: stampList() });
+const hello = () => ({ name: me.name, grade: me.grade, look: me.look, keys: prog.keys, flights: prog.flights, stamps: stampList() });
 let myId = null;
 function onNet(m) {
   if (!m || !world) return;
@@ -786,7 +786,7 @@ function onNet(m) {
     case 'welcome': myId = m.id; setFrozen(!!m.frozen); break;
     case 'ros': {
       const ids = new Set();
-      for (const p of m.list || []) { if (p.id === myId) continue; ids.add(p.id); world.upsertRemote(p.id, p.n, p.l, p.k); }
+      for (const p of m.list || []) { if (p.id === myId) continue; ids.add(p.id); world.upsertRemote(p.id, p.n, p.l, p.k, p.f | 0); }
       for (const id of [...world.remotes.keys()]) if (!ids.has(id)) world.removeRemote(id);
       break;
     }
@@ -916,7 +916,7 @@ function syncTeacherWorld() {
   for (const s of host.students.values()) {
     if (!s.online) continue;
     seen.add(s.pid);
-    world.upsertRemote(s.pid, s.name, s.look, s.keys);
+    world.upsertRemote(s.pid, s.name, s.look, s.keys, s.flights | 0);
     world.moveRemote(s.pid, s.x, s.z, s.r, s.a, s.y, s.p);
   }
   for (const id of [...world.remotes.keys()]) if (!seen.has(id)) world.removeRemote(id);
