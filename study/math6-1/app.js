@@ -84,7 +84,7 @@
   const PASS = 4;
   const UNITS = [
     { id: 1, name: '분수의 나눗셈' },
-    { id: 2, name: '각기둥과 각뿔', note: '곧 만들어요' },
+    { id: 2, name: '각기둥과 각뿔' },
     { id: 3, name: '소수의 나눗셈', note: '곧 만들어요' },
     { id: 4, name: '비와 비율', note: '곧 만들어요' },
     { id: 5, name: '여러 가지 그래프', note: '곧 만들어요' },
