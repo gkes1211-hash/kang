@@ -1,6 +1,6 @@
 // 꼬마 탐험대 공원: 첫 화면 → 캐릭터 꾸미기 → 3D 공원(혼자 / 친구들과) 또는 선생님 화면
 import { World, AREAS } from './world.js';
-import { SUBJECTS, SUBJECT, STAMPS_TO_FLY, puzzlesFor, finalPuzzles, JOBS, JOB, jobPuzzles, raceQuestions, raceBand } from './content.js';
+import { SUBJECTS, SUBJECT, STAMPS_TO_FLY, puzzlesFor, finalPuzzles, JOBS, JOB, jobPuzzles, raceQuestions, raceBand, raceTopicCount, RACE_TOPICS } from './content.js';
 import { Race, RACE_N, RACE_PASS } from './race.js';
 import { ISLANDS } from './islands.js';
 import { openPuzzle } from './puzzles.js';
@@ -457,7 +457,13 @@ function startRace() {
   world.goTo('zone:race');
   world.paused = true; prompt(null);
   $('screen-game').classList.add('racing');
-  race = new Race(world, { questions: raceQuestions(me.grade), band: raceBand(me.grade), grade: me.grade, look: me.look, host: $('screen-game'), sfx, beep, speak, onEnd: endRace, together: mode === 'online' });
+  // 지난번에 고른 탈 것·퀴즈를 기억해 둔다
+  const topics = RACE_TOPICS.map((t) => ({ ...t, name: t.id === 'idiom' && me.grade <= 2 ? '속담' : t.name, n: raceTopicCount(me.grade, t.id) }));
+  race = new Race(world, {
+    getQuestions: (topic) => raceQuestions(me.grade, topic), topics, band: raceBand(me.grade), grade: me.grade, look: me.look, host: $('screen-game'), sfx, beep, speak, onEnd: endRace, together: mode === 'online',
+    kart: store.get(`race.kart.${me.name}`, 'kart'), topic: store.get(`race.topic.${me.name}`, 'all'),
+    onPick: (k, t) => { store.set(`race.kart.${me.name}`, k); store.set(`race.topic.${me.name}`, t); },
+  });
   world.external = race;
   const s = SUBJECT.race; toast(`${s.host} ${s.hostName}: "${s.hello}"`, 4500); speak(s.hello);
 }

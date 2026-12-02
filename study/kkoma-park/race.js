@@ -11,11 +11,48 @@ const N = 8; // 문제 수
 const PASS = 5; // 이만큼 맞히면 열쇠
 const WAIT = 10; // 함께하기: 출발선에서 친구를 기다리는 시간(초)
 
+// 탈 것: 고르는 카트 6가지 (친구 화면에도 같은 모양으로 보인다)
+export const KARTS = [
+  { id: 'kart', emoji: '🏎️', name: '내 색 카트' }, { id: 'f1', emoji: '🏁', name: '레이싱카' }, { id: 'police', emoji: '🚓', name: '경찰차' },
+  { id: 'fire', emoji: '🚒', name: '소방차' }, { id: 'dino', emoji: '🦖', name: '공룡 카트' }, { id: 'ufo', emoji: '🛸', name: '우주 카트' },
+];
+// 카트 모양 만들기. mat(색) 으로 재질을 고른다 (친구 카트는 반투명). 돌아가는 바퀴 목록도 돌려준다
+function buildKart(type, color, mat, solid) {
+  const g = new THREE.Group(); const wheels = [];
+  const add = (geo, c, x, y, z) => { const o = solid ? at(part(geo, c), x, y, z) : at(new THREE.Mesh(geo, mat(c)), x, y, z); g.add(o); return o; };
+  const wheel = (x, z, r = 0.34, w = 0.32, c = '#2b2b3a') => { const o = add(cyl(r, r, w, 12), c, x, r, z); o.rotation.z = Math.PI / 2; wheels.push(o); };
+  const four = (r, w) => [[-0.85, 0.8], [0.85, 0.8], [-0.85, -0.8], [0.85, -0.8]].forEach(([x, z]) => wheel(x, z, r, w));
+  if (type === 'f1') {
+    add(box(1.0, 0.4, 3.0), '#e8322d', 0, 0.42, 0); add(box(0.6, 0.25, 0.9), '#e8322d', 0, 0.38, -1.8); add(box(1.9, 0.08, 0.35), '#2b2b3a', 0, 0.3, -2.25);
+    add(box(1.8, 0.1, 0.45), '#ffd23f', 0, 1.05, 1.25); add(box(0.1, 0.5, 0.1), '#2b2b3a', -0.6, 0.8, 1.25); add(box(0.1, 0.5, 0.1), '#2b2b3a', 0.6, 0.8, 1.25);
+    [[-0.95, 0.9], [0.95, 0.9], [-0.9, -1.0], [0.9, -1.0]].forEach(([x, z]) => wheel(x, z, 0.38, 0.42));
+  } else if (type === 'police') {
+    add(box(1.6, 0.55, 2.5), '#ffffff', 0, 0.55, 0); add(box(1.62, 0.2, 2.52), '#2f5fd0', 0, 0.55, 0); add(box(1.3, 0.45, 1.2), '#ffffff', 0, 1.05, 0.25);
+    add(box(0.35, 0.18, 0.3), '#e8322d', -0.25, 1.37, 0.25); add(box(0.35, 0.18, 0.3), '#2f5fd0', 0.25, 1.37, 0.25); four(0.34, 0.32);
+  } else if (type === 'fire') {
+    add(box(1.6, 0.6, 2.6), '#e8322d', 0, 0.6, 0); add(box(1.4, 0.5, 0.9), '#e8322d', 0, 1.1, -0.85); add(box(1.2, 0.3, 0.8), '#bde7ff', 0, 1.15, -1.05);
+    for (const x of [-0.4, 0.4]) add(box(0.08, 0.08, 1.8), '#d8d8e0', x, 1.0, 0.5); for (let i = 0; i < 5; i++) add(box(0.85, 0.06, 0.06), '#d8d8e0', 0, 1.0, -0.3 + i * 0.4);
+    add(box(0.3, 0.18, 0.3), '#ffd23f', 0, 1.45, -0.85); four(0.36, 0.34);
+  } else if (type === 'dino') {
+    add(box(1.5, 0.5, 2.3), '#3fbf52', 0, 0.48, 0); add(box(1.2, 0.7, 0.7), '#3fbf52', 0, 0.85, -1.35); add(box(0.4, 0.12, 0.2), '#ffffff', -0.35, 0.65, -1.72); add(box(0.4, 0.12, 0.2), '#ffffff', 0.35, 0.65, -1.72);
+    for (let i = 0; i < 4; i++) { const sp = add(new THREE.ConeGeometry(0.2, 0.45, 4), '#ffd23f', 0, 0.95, 1.0 - i * 0.45); sp.rotation.x = -0.3; }
+    const tail = add(new THREE.ConeGeometry(0.3, 1.2, 8), '#3fbf52', 0, 0.55, 1.6); tail.rotation.x = Math.PI / 2; four(0.34, 0.32);
+  } else if (type === 'ufo') {
+    add(cyl(1.25, 1.0, 0.35, 20), '#c9d6e8', 0, 0.75, 0); add(sph(0.75, 16, 10), '#8fe3ff', 0, 1.0, 0.1).scale.y = 0.55;
+    for (const x of [-1.4, 1.4]) add(box(0.6, 0.08, 0.9), '#5b6cff', x, 0.75, 0.2);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; add(sph(0.1, 8, 6), ['#ff6b8b', '#ffd23f', '#1dd1a1'][i % 3], Math.cos(a) * 1.15, 0.68, Math.sin(a) * 1.15); }
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(0.9, 20), new THREE.MeshBasicMaterial({ color: '#8fe3ff', transparent: true, opacity: 0.5 })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.05; g.add(glow);
+  } else {
+    add(box(1.5, 0.45, 2.3), color, 0, 0.45, 0); add(box(1.1, 0.6, 0.18), '#ffd23f', 0, 0.85, 0.95); add(box(1.6, 0.12, 0.5), '#2b2b3a', 0, 0.75, -1.1); four(0.34, 0.32);
+  }
+  return { g, wheels, rider: type === 'ufo' ? 1.45 : type === 'fire' ? 1.35 : type === 'dino' ? 1.25 : type === 'police' ? 1.1 : 1.0, float: type === 'ufo' };
+}
+
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export class Race {
-  constructor(world, { questions, band, grade, look, host, sfx, beep, speak, onEnd, together = false }) {
-    this.world = world; this.qs = questions; this.lv = LEVEL[band]; this.grade = grade; this.sfx = sfx; this.beep = beep; this.speak = speak; this.onEnd = onEnd;
+  constructor(world, { getQuestions, topics, band, grade, look, host, sfx, beep, speak, onEnd, together = false, kart = 'kart', topic = 'all', onPick = null }) {
+    this.world = world; this.getQuestions = getQuestions; this.topics = topics; this.qs = []; this.look = look; this.kartType = kart; this.topic = topic; this.onPick = onPick; this.lv = LEVEL[band]; this.grade = grade; this.sfx = sfx; this.beep = beep; this.speak = speak; this.onEnd = onEnd;
     this.S = this.lv.v * this.lv.T; // 문 사이 거리
     this.gateZ = Array.from({ length: N }, (_, i) => -(30 + i * this.S));
     this.finishZ = this.gateZ[N - 1] - this.S * 0.45;
@@ -23,10 +60,10 @@ export class Race {
     this.qi = -1; this.right = 0; this.wrong = 0; this.time = 0; this.state = 'count'; this.countT = 3.5; this.missed = [];
     // 함께하기: 출발선에서 친구를 기다렸다가 같이 출발한다 (순위는 매기지 않는다)
     this.together = together; this.waitT = together ? WAIT : 0; this.ghosts = new Map(); this.mates = new Set(); this.doneMates = new Set();
-    if (together) this.state = 'wait';
+    this.state = 'pick'; // 먼저 탈 것과 퀴즈를 고른다
     this.buildScene(look);
     this.buildHud(host);
-    this.nextQuestion();
+    this.buildPick();
   }
 
   // ---------- 3D 장면 ----------
@@ -88,14 +125,42 @@ export class Race {
         const m = kinds[Math.floor(Math.random() * kinds.length)](LANES[lane], z); s.add(m); this.obs.push({ z, lane, m, hit: false });
       }
     }
-    // 내 카트: 윗옷 색 + 내 캐릭터 뒷모습
-    const kart = this.kart = new THREE.Group(); s.add(kart);
-    const c1 = lookColor(look);
-    kart.add(at(part(box(1.5, 0.45, 2.3), c1), 0, 0.45, 0)); kart.add(at(part(box(1.1, 0.6, 0.18), '#ffd23f'), 0, 0.85, 0.95)); kart.add(at(part(box(1.6, 0.12, 0.5), '#2b2b3a'), 0, 0.75, -1.1));
-    this.wheels = [[-0.85, 0.8], [0.85, 0.8], [-0.85, -0.8], [0.85, -0.8]].map(([x, z]) => { const w = at(part(cyl(0.34, 0.34, 0.32, 12), '#2b2b3a'), x, 0.34, z); w.rotation.z = Math.PI / 2; kart.add(w); return w; });
-    const ch = drawChar(look, 'back');
-    if (ch) { const t = new THREE.CanvasTexture(ch); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, alphaTest: 0.4 })); sp.center.set(0.5, 0.45); sp.scale.set((2.2 * ch.width) / ch.height, 2.2, 1); sp.position.set(0, 1.0, 0.25); kart.add(sp); }
+    // 내 카트: 고른 탈 것 + 내 캐릭터 뒷모습
+    this.kart = new THREE.Group(); s.add(this.kart);
+    this.setKart(this.kartType);
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.3, 220);
+  }
+
+  setKart(type) {
+    this.kartType = KARTS.some((k) => k.id === type) ? type : 'kart';
+    for (const c of [...this.kart.children]) { this.kart.remove(c); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+    const k = buildKart(this.kartType, lookColor(this.look), null, true);
+    this.kart.add(k.g); this.wheels = k.wheels; this.kartFloat = k.float;
+    const ch = drawChar(this.look, this.state === 'pick' ? 'front' : 'back');
+    if (ch) { const t = new THREE.CanvasTexture(ch); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, alphaTest: 0.4 })); sp.center.set(0.5, 0.45); sp.scale.set((2.2 * ch.width) / ch.height, 2.2, 1); sp.position.set(0, k.rider, 0.25); this.kart.add(sp); this.rider = sp; }
+  }
+  // ---------- 고르기 화면: 탈 것 + 퀴즈 ----------
+  buildPick() {
+    const el = this.el.pick = document.createElement('div'); el.className = 'rh-pick';
+    el.innerHTML = `<h3>🚗 탈 것 고르기</h3><div class="rp-karts">${KARTS.map((k) => `<button type="button" data-k="${k.id}"><i>${k.emoji}</i>${esc(k.name)}</button>`).join('')}</div>
+      <h3>❓ 퀴즈 고르기</h3><div class="rp-topics">${this.topics.map((t) => `<button type="button" data-t="${t.id}"><i>${t.emoji}</i>${esc(t.name)}<small>${t.n}문제</small></button>`).join('')}</div>
+      <button type="button" class="rp-go">🏁 ${this.together ? '출발선으로!' : '출발!'}</button>`;
+    this.hud.append(el); this.hud.classList.add('waiting');
+    const paint = () => { el.querySelectorAll('[data-k]').forEach((b) => b.classList.toggle('on', b.dataset.k === this.kartType)); el.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === this.topic)); };
+    el.querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', () => { this.setKart(b.dataset.k); this.beep(880, 0.06, 'square', 0.06); paint(); }));
+    el.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => { this.topic = b.dataset.t; this.beep(660, 0.06, 'square', 0.06); paint(); }));
+    el.querySelector('.rp-go').addEventListener('click', () => this.go());
+    if (!this.topics.some((t) => t.id === this.topic)) this.topic = 'all';
+    paint();
+  }
+  go() {
+    if (this.state !== 'pick') return;
+    this.onPick?.(this.kartType, this.topic);
+    this.qs = this.getQuestions(this.topic);
+    this.el.pick.remove(); this.hud.classList.remove('waiting');
+    if (this.together) { this.state = 'wait'; this.waitT = WAIT; } else this.state = 'count';
+    this.setKart(this.kartType); // 이제 뒷모습으로
+    this.nextQuestion();
   }
 
   // ---------- 화면 위 글씨·단추 ----------
@@ -114,7 +179,7 @@ export class Race {
     this.el.wait = h.querySelector('.rh-wait');
     h.querySelector('.rh-go').addEventListener('click', () => { this.waitT = 0; });
     this.onKey = (e) => {
-      if (this.state === 'done') return;
+      if (this.state === 'done' || this.state === 'pick') return;
       const k = e.key;
       if (k === 'ArrowLeft' || k === 'a' || k === 'A') { e.preventDefault(); e.stopPropagation(); this.steer(this.lane - 1); }
       else if (k === 'ArrowRight' || k === 'd' || k === 'D') { e.preventDefault(); e.stopPropagation(); this.steer(this.lane + 1); }
@@ -122,7 +187,7 @@ export class Race {
     };
     window.addEventListener('keydown', this.onKey, true);
     // 화면 왼쪽·오른쪽을 눌러도 차선을 바꾼다
-    this.onTap = (e) => { if (e.target !== this.world.canvas) return; const r = this.world.canvas.getBoundingClientRect(); this.steer(this.lane + (e.clientX < r.left + r.width / 2 ? -1 : 1)); };
+    this.onTap = (e) => { if (e.target !== this.world.canvas || this.state === 'pick') return; const r = this.world.canvas.getBoundingClientRect(); this.steer(this.lane + (e.clientX < r.left + r.width / 2 ? -1 : 1)); };
     this.world.canvas.addEventListener('pointerdown', this.onTap);
     this.stat();
   }
@@ -206,13 +271,17 @@ export class Race {
     this.updateGhosts(dt);
     // 카트·카메라
     this.x += (LANES[this.lane] - this.x) * Math.min(1, dt * 7);
-    this.kart.position.set(this.x, Math.abs(Math.sin(this.time * 18)) * 0.03 * this.speedK, this.z);
+    this.kart.position.set(this.x, (this.kartFloat ? 0.45 + Math.sin(this.time * 3 + (this.pickT || 0) * 3) * 0.08 : 0) + Math.abs(Math.sin(this.time * 18)) * 0.03 * this.speedK, this.z);
     this.kart.rotation.y = (LANES[this.lane] - this.x) * 0.12 + Math.sin(this.time * 30) * 0.12 * this.wob;
     for (const w of this.wheels) w.rotation.x -= dt * this.lv.v * this.speedK * 2.5;
     const cam = this.camera; const W = r.domElement.clientWidth || 1; const H = r.domElement.clientHeight || 1;
     if (cam.aspect !== W / H) { cam.aspect = W / H; cam.updateProjectionMatrix(); }
     const far = cam.aspect < 1 ? 1.35 : 1;
-    cam.position.set(this.x * 0.5, 4.6 * far, this.z + 10.5 * far); cam.lookAt(this.x * 0.3, 1.2, this.z - 12);
+    if (this.state === 'pick') {
+      // 고르는 동안: 내 카트를 앞에서 빙글빙글 보여 준다
+      this.pickT = (this.pickT || 0) + dt; this.kart.rotation.y = Math.sin(this.pickT * 0.8) * 0.6;
+      cam.position.set(1.2, 2.6, -7.5 * far); cam.lookAt(-1.4 * far, 1.1, 0);
+    } else { cam.position.set(this.x * 0.5, 4.6 * far, this.z + 10.5 * far); cam.lookAt(this.x * 0.3, 1.2, this.z - 12); }
     this.sun.position.set(this.x + 8, 20, this.z + 10); this.sun.target.position.set(this.x, 0, this.z - 8);
     r.render(this.scene, cam);
   }
@@ -228,23 +297,22 @@ export class Race {
   friends() {
     if (!this.together) return [];
     const out = [];
-    for (const [id, r] of this.world.remotes) if (r.seen && r.area === 'zone:race' && /^r[wcf]$/.test(r.pose || '')) out.push({ id, r, name: r.name, p: r.pose, tx: r.tx, tz: r.tz });
+    for (const [id, r] of this.world.remotes) if (r.seen && r.area === 'zone:race' && /^r[wcf]\d?$/.test(r.pose || '')) out.push({ id, r, name: r.name, p: r.pose.slice(0, 2), kart: KARTS[Number(r.pose[2]) || 0].id, tx: r.tx, tz: r.tz });
     return out;
   }
   netState() {
-    const p = this.state === 'wait' ? 'rw' : this.state === 'done' || this.z <= this.finishZ ? 'rf' : 'rc';
+    const kn = Math.max(0, KARTS.findIndex((k) => k.id === this.kartType));
+    const p = (this.state === 'pick' ? 'rp' : this.state === 'wait' ? 'rw' : this.state === 'done' || this.z <= this.finishZ ? 'rf' : 'rc') + kn;
     const z = this.state === 'wait' ? 50 + Math.max(0, this.waitT) : this.state === 'count' ? 0 : this.z;
     return { x: Math.round(this.x * 100) / 100, z: Math.round(z * 100) / 100, r: 0, a: 'zone:race', y: 0, p };
   }
-  ghostKart(r) {
+  ghostKart(r, kart) {
     const g = new THREE.Group(); let look = {}; try { look = JSON.parse(r.lk || '{}'); } catch { /* 기본 모습 */ }
-    const m = (c) => toon(c, { transparent: true, opacity: 0.6, depthWrite: false });
-    const P = (geo, c, x, y, z) => { const o = new THREE.Mesh(geo, m(c)); o.position.set(x, y, z); g.add(o); return o; };
-    P(new THREE.BoxGeometry(1.5, 0.45, 2.3), lookColor(look), 0, 0.45, 0); P(new THREE.BoxGeometry(1.1, 0.6, 0.18), '#ffd23f', 0, 0.85, 0.95);
-    for (const [x, z] of [[-0.85, 0.8], [0.85, 0.8], [-0.85, -0.8], [0.85, -0.8]]) P(cyl(0.34, 0.34, 0.32, 10), '#2b2b3a', x, 0.34, z).rotation.z = Math.PI / 2;
+    const k = buildKart(kart, lookColor(look), (c) => toon(c, { transparent: true, opacity: 0.6, depthWrite: false }), false); g.add(k.g);
+    if (k.float) k.g.position.y = 0.45;
     const ch = drawChar(look, 'back');
-    if (ch) { const t = new THREE.CanvasTexture(ch); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, alphaTest: 0.3, transparent: true, opacity: 0.75 })); sp.center.set(0.5, 0.45); sp.scale.set((2.2 * ch.width) / ch.height, 2.2, 1); sp.position.set(0, 1.0, 0.25); g.add(sp); }
-    const nm = makeSprite([r.name || '친구'], 0.6, { size: 56, bg: '#ffffff' }); nm.position.set(0, 3.1, 0); g.add(nm);
+    if (ch) { const t = new THREE.CanvasTexture(ch); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, alphaTest: 0.3, transparent: true, opacity: 0.75 })); sp.center.set(0.5, 0.45); sp.scale.set((2.2 * ch.width) / ch.height, 2.2, 1); sp.position.set(0, k.rider + (k.float ? 0.45 : 0), 0.25); g.add(sp); }
+    const nm = makeSprite([r.name || '친구'], 0.6, { size: 56, bg: '#ffffff' }); nm.position.set(0, 3.3, 0); g.add(nm);
     this.scene.add(g); return g;
   }
   updateGhosts(dt) {
@@ -252,7 +320,8 @@ export class Race {
     for (const f of this.friends()) {
       seen.add(f.id); this.mates.add(f.name);
       let gh = this.ghosts.get(f.id);
-      if (!gh) { gh = { g: this.ghostKart(f.r), x: f.tx, z: 0 }; this.ghosts.set(f.id, gh); }
+      if (gh && gh.kart !== f.kart) { this.scene.remove(gh.g); gh = null; }
+      if (!gh) { gh = { g: this.ghostKart(f.r, f.kart), kart: f.kart, x: f.tx, z: 0 }; this.ghosts.set(f.id, gh); }
       // 출발선에서는 내 카트 뒤에 줄지어, 달릴 때는 친구의 실제 자리로
       const lined = f.p === 'rw' || f.tz > -2; const spot = [[-3, 0], [3, 0], [-3, -3.5], [3, -3.5], [0, -3.5]][k % 5]; const wantZ = lined ? spot[1] : f.tz; const wantX = lined ? spot[0] : f.tx; k += 1;
       const a = Math.min(1, dt * 8); gh.x += (wantX - gh.x) * a; gh.z = Math.abs(wantZ - gh.z) > 30 ? wantZ : gh.z + (wantZ - gh.z) * a;
