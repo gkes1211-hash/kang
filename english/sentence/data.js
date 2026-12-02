@@ -26,16 +26,16 @@ window.STAGES = [
     tip: "한국어는 '한다'가 맨 끝이지만, 영어는 '누가' 바로 뒤에 와요. '어떻게'는 그 뒤에 붙어요.",
     pattern: /^SVM?$/,
     items: [
-      { ko: 'S:아기가 / V:잔다', en: 'S:the baby=아기가 / V:sleeps=잔다', trap: 'V:sleep', why: '아기 한 명이 할 때는 sleeps처럼 s를 붙여요.' },
+      { ko: 'S:아기가 / V:잔다', en: 'S:the baby=아기가 / V:sleep+s=잔다', trap: 'V:sleep', why: '아기 한 명이 할 때는 sleeps처럼 s를 붙여요.' },
       { ko: 'S:새들이 / V:노래한다', en: 'S:birds=새들이 / V:sing=노래한다', trap: 'V:sings', why: '새가 여러 마리(birds)라서 s를 붙이지 않아요.' },
       { ko: 'S:나는 / M:빨리 / V:달린다', en: 'S:I=나는 / V:run=달린다 / M:fast=빨리' },
-      { ko: 'S:강아지가 / M:신나게 / V:짖는다', en: 'S:the dog=강아지가 / V:barks=짖는다 / M:happily=신나게' },
-      { ko: 'S:우리 엄마는 / M:일찍 / V:일어나신다', en: 'S:my mom=우리 엄마는 / V:gets up=일어나신다 / M:early=일찍' },
-      { ko: 'S:그는 / M:천천히 / V:걷는다', en: 'S:he=그는 / V:walks=걷는다 / M:slowly=천천히', trap: 'V:walk', why: 'he(그)는 한 사람이라 walks처럼 s를 붙여요.' },
+      { ko: 'S:강아지가 / M:신나게 / V:짖는다', en: 'S:the dog=강아지가 / V:bark+s=짖는다 / M:happily=신나게' },
+      { ko: 'S:우리 엄마는 / M:일찍 / V:일어나신다', en: 'S:my mom=우리 엄마는 / V:get+s up=일어나신다 / M:early=일찍' },
+      { ko: 'S:그는 / M:천천히 / V:걷는다', en: 'S:he=그는 / V:walk+s=걷는다 / M:slowly=천천히', trap: 'V:walk', why: 'he(그)는 한 사람이라 walks처럼 s를 붙여요.' },
       { ko: 'S:아이들이 / M:크게 / V:웃는다', en: 'S:the children=아이들이 / V:laugh=웃는다 / M:loudly=크게' },
-      { ko: 'S:거북이는 / M:아주 느리게 / V:움직인다', en: 'S:the turtle=거북이는 / V:moves=움직인다 / M:very slowly=아주 느리게' },
-      { ko: 'S:민수는 / M:열심히 / V:공부한다', en: 'S:Minsu=민수는 / V:studies=공부한다 / M:hard=열심히', trap: 'V:study', why: '민수 한 사람이 할 때는 studies처럼 바꿔 써요.' },
-      { ko: 'S:해가 / M:밝게 / V:빛난다', en: 'S:the sun=해가 / V:shines=빛난다 / M:brightly=밝게' },
+      { ko: 'S:거북이는 / M:아주 느리게 / V:움직인다', en: 'S:the turtle=거북이는 / V:move+s=움직인다 / M:very slowly=아주 느리게' },
+      { ko: 'S:민수는 / M:열심히 / V:공부한다', en: 'S:Minsu=민수는 / V:stud+ies=공부한다 / M:hard=열심히', trap: 'V:study', why: '민수 한 사람이 할 때는 studies처럼 바꿔 써요.' },
+      { ko: 'S:해가 / M:밝게 / V:빛난다', en: 'S:the sun=해가 / V:shine+s=빛난다 / M:brightly=밝게' },
     ],
   },
   {
@@ -45,15 +45,15 @@ window.STAGES = [
     pattern: /^SVO$/,
     items: [
       { ko: 'S:나는 / O:사과를 / V:먹는다', en: 'S:I=나는 / V:eat=먹는다 / O:an apple=사과를', trap: 'V:eats', why: 'I(나) 뒤에는 s를 붙이지 않아요.' },
-      { ko: 'S:그녀는 / O:고양이를 / V:좋아한다', en: 'S:she=그녀는 / V:likes=좋아한다 / O:cats=고양이를', trap: 'V:like', why: 'she(그녀)는 한 사람이라 likes처럼 s를 붙여요.' },
+      { ko: 'S:그녀는 / O:고양이를 / V:좋아한다', en: 'S:she=그녀는 / V:like+s=좋아한다 / O:cats=고양이를', trap: 'V:like', why: 'she(그녀)는 한 사람이라 likes처럼 s를 붙여요.' },
       { ko: 'S:우리는 / O:축구를 / V:한다', en: 'S:we=우리는 / V:play=한다 / O:soccer=축구를' },
-      { ko: 'S:아빠는 / O:신문을 / V:읽으신다', en: 'S:my dad=아빠는 / V:reads=읽으신다 / O:the newspaper=신문을' },
-      { ko: 'S:지호는 / O:빨간 모자를 / V:쓴다', en: 'S:Jiho=지호는 / V:wears=쓴다 / O:a red cap=빨간 모자를' },
+      { ko: 'S:아빠는 / O:신문을 / V:읽으신다', en: 'S:my dad=아빠는 / V:read+s=읽으신다 / O:the newspaper=신문을' },
+      { ko: 'S:지호는 / O:빨간 모자를 / V:쓴다', en: 'S:Jiho=지호는 / V:wear+s=쓴다 / O:a red cap=빨간 모자를' },
       { ko: 'S:나는 / O:물을 / V:마신다', en: 'S:I=나는 / V:drink=마신다 / O:water=물을' },
       { ko: 'S:그들은 / O:큰 집을 / V:짓는다', en: 'S:they=그들은 / V:build=짓는다 / O:a big house=큰 집을' },
-      { ko: 'S:우리 선생님은 / O:영어를 / V:가르치신다', en: 'S:our teacher=우리 선생님은 / V:teaches=가르치신다 / O:English=영어를' },
-      { ko: 'S:수아는 / O:편지를 / V:쓴다', en: 'S:Sua=수아는 / V:writes=쓴다 / O:a letter=편지를' },
-      { ko: 'S:내 남동생은 / O:게임을 / V:좋아한다', en: 'S:my little brother=내 남동생은 / V:likes=좋아한다 / O:games=게임을', trap: 'V:like', why: '남동생 한 명이라 likes처럼 s를 붙여요.' },
+      { ko: 'S:우리 선생님은 / O:영어를 / V:가르치신다', en: 'S:our teacher=우리 선생님은 / V:teach+es=가르치신다 / O:English=영어를' },
+      { ko: 'S:수아는 / O:편지를 / V:쓴다', en: 'S:Sua=수아는 / V:write+s=쓴다 / O:a letter=편지를' },
+      { ko: 'S:내 남동생은 / O:게임을 / V:좋아한다', en: 'S:my little brother=내 남동생은 / V:like+s=좋아한다 / O:games=게임을', trap: 'V:like', why: '남동생 한 명이라 likes처럼 s를 붙여요.' },
     ],
   },
   {
@@ -82,14 +82,14 @@ window.STAGES = [
     items: [
       { ko: 'S:나는 / T:어제 / P:공원에서 / V:놀았다', en: 'S:I=나는 / V:played=놀았다 / P:in the park=공원에서 / T:yesterday=어제' },
       { ko: 'S:우리는 / T:토요일마다 / P:도서관에서 / O:책을 / V:읽는다', en: 'S:we=우리는 / V:read=읽는다 / O:books=책을 / P:at the library=도서관에서 / T:on Saturdays=토요일마다' },
-      { ko: 'S:그는 / T:매일 / P:학교에 / V:걸어간다', en: 'S:he=그는 / V:walks=걸어간다 / P:to school=학교에 / T:every day=매일' },
-      { ko: 'S:수진이는 / T:오늘 밤 / P:집에서 / O:숙제를 / V:한다', en: 'S:Sujin=수진이는 / V:does=한다 / O:her homework=숙제를 / P:at home=집에서 / T:tonight=오늘 밤' },
-      { ko: 'S:아빠는 / T:아침에 / P:부엌에서 / O:커피를 / V:마신다', en: 'S:my dad=아빠는 / V:drinks=마신다 / O:coffee=커피를 / P:in the kitchen=부엌에서 / T:in the morning=아침에' },
+      { ko: 'S:그는 / T:매일 / P:학교에 / V:걸어간다', en: 'S:he=그는 / V:walk+s=걸어간다 / P:to school=학교에 / T:every day=매일' },
+      { ko: 'S:수진이는 / T:오늘 밤 / P:집에서 / O:숙제를 / V:한다', en: 'S:Sujin=수진이는 / V:do+es=한다 / O:her homework=숙제를 / P:at home=집에서 / T:tonight=오늘 밤' },
+      { ko: 'S:아빠는 / T:아침에 / P:부엌에서 / O:커피를 / V:마신다', en: 'S:my dad=아빠는 / V:drink+s=마신다 / O:coffee=커피를 / P:in the kitchen=부엌에서 / T:in the morning=아침에' },
       { ko: 'S:우리는 / T:지난여름에 / P:바다에서 / V:수영했다', en: 'S:we=우리는 / V:swam=수영했다 / P:in the sea=바다에서 / T:last summer=지난여름에' },
       { ko: 'S:나는 / T:방과 후에 / P:운동장에서 / O:축구를 / V:한다', en: 'S:I=나는 / V:play=한다 / O:soccer=축구를 / P:on the playground=운동장에서 / T:after school=방과 후에' },
-      { ko: 'S:고양이는 / T:낮에 / P:소파 위에서 / V:잔다', en: 'S:the cat=고양이는 / V:sleeps=잔다 / P:on the sofa=소파 위에서 / T:during the day=낮에' },
-      { ko: 'S:우리 가족은 / T:일요일마다 / P:식당에서 / O:저녁을 / V:먹는다', en: 'S:my family=우리 가족은 / V:eats=먹는다 / O:dinner=저녁을 / P:at a restaurant=식당에서 / T:on Sundays=일요일마다' },
-      { ko: 'S:민호는 / T:매일 저녁 / P:자기 방에서 / O:피아노를 / V:친다', en: 'S:Minho=민호는 / V:plays=친다 / O:the piano=피아노를 / P:in his room=자기 방에서 / T:every evening=매일 저녁' },
+      { ko: 'S:고양이는 / T:낮에 / P:소파 위에서 / V:잔다', en: 'S:the cat=고양이는 / V:sleep+s=잔다 / P:on the sofa=소파 위에서 / T:during the day=낮에' },
+      { ko: 'S:우리 가족은 / T:일요일마다 / P:식당에서 / O:저녁을 / V:먹는다', en: 'S:my family=우리 가족은 / V:eat+s=먹는다 / O:dinner=저녁을 / P:at a restaurant=식당에서 / T:on Sundays=일요일마다' },
+      { ko: 'S:민호는 / T:매일 저녁 / P:자기 방에서 / O:피아노를 / V:친다', en: 'S:Minho=민호는 / V:play+s=친다 / O:the piano=피아노를 / P:in his room=자기 방에서 / T:every evening=매일 저녁' },
     ],
   },
   {
@@ -137,12 +137,12 @@ window.STAGES = [
     pattern: /^(SAVC|SAV|SVOA|SVPA)$/,
     items: [
       { ko: 'A:책상 위의 / S:책은 / C:내 것이다', en: 'S:the book=책은 / A:on the desk=책상 위의 / V:is=~이다 / C:mine=내 것' },
-      { ko: 'A:모자를 쓴 / S:소녀가 / V:웃는다', en: 'S:the girl=소녀가 / A:with a hat=모자를 쓴 / V:smiles=웃는다' },
+      { ko: 'A:모자를 쓴 / S:소녀가 / V:웃는다', en: 'S:the girl=소녀가 / A:with a hat=모자를 쓴 / V:smile+s=웃는다' },
       { ko: 'S:나는 / A:수영장에 있는 / O:소년을 / V:안다', en: 'S:I=나는 / V:know=안다 / O:the boy=소년을 / A:in the pool=수영장에 있는' },
       { ko: 'A:상자 안의 / S:고양이는 / C:귀엽다', en: 'S:the cat=고양이는 / A:in the box=상자 안의 / V:is=~이다 / C:cute=귀여운' },
       { ko: 'S:나는 / A:긴 머리의 / O:소녀를 / V:만났다', en: 'S:I=나는 / V:met=만났다 / O:a girl=소녀를 / A:with long hair=긴 머리의' },
       { ko: 'A:벽에 걸린 / S:그림은 / C:아름답다', en: 'S:the picture=그림은 / A:on the wall=벽에 걸린 / V:is=~이다 / C:beautiful=아름다운' },
-      { ko: 'S:그는 / A:파란 지붕의 / P:집에 / V:산다', en: 'S:he=그는 / V:lives=산다 / P:in the house=집에 / A:with a blue roof=파란 지붕의' },
+      { ko: 'S:그는 / A:파란 지붕의 / P:집에 / V:산다', en: 'S:he=그는 / V:live+s=산다 / P:in the house=집에 / A:with a blue roof=파란 지붕의' },
       { ko: 'A:창가의 / S:소년은 / C:내 친구이다', en: 'S:the boy=소년은 / A:by the window=창가의 / V:is=~이다 / C:my friend=내 친구' },
       { ko: 'A:냉장고 안의 / S:우유는 / C:차갑다', en: 'S:the milk=우유는 / A:in the fridge=냉장고 안의 / V:is=~이다 / C:cold=차가운' },
       { ko: 'S:우리는 / A:공원 옆의 / P:식당에 / V:갔다', en: 'S:we=우리는 / V:went=갔다 / P:to the restaurant=식당에 / A:next to the park=공원 옆의' },
@@ -159,10 +159,20 @@ window.STAGES = [
   for (const st of window.STAGES) {
     st.items = st.items.map((it, n) => {
       const en = split(it.en).map((c, i) => {
-        const [text, gloss] = c.text.split('=');
-        return { id: `e${i}`, role: c.role, text, gloss };
+        const [raw, gloss] = c.text.split('=');
+        // 'walk+s' 처럼 + 뒤는 동사 꼬리(s·es·ies): 정답 화면에서 색으로 보여 준다
+        const m = raw.match(/^(.*?)\+([a-z]+)(.*)$/);
+        const tail = m ? { pre: m[1], tail: m[2], post: m[3] } : null;
+        return { id: `e${i}`, role: c.role, text: raw.replace('+', ''), gloss, tail };
       });
-      const trap = it.trap ? { id: 'trap', ...split(it.trap)[0], why: it.why, trap: true } : null;
+      let trap = null;
+      if (it.trap) {
+        trap = { id: 'trap', ...split(it.trap)[0], why: it.why, trap: true };
+        // 누가에 따라 s 꼬리를 붙이는지 헷갈리게 하는 카드인지 (도움말 X 가 없는 문장의 동사)
+        const v = en.find((c) => c.role === 'V');
+        const stem = (w) => w.replace(/ies$/, 'y').replace(/(sh|ch|x|o|s)es$/, '$1').replace(/s$/, '');
+        if (trap.role === 'V' && !en.some((c) => c.role === 'X') && stem(trap.text) === stem(v.text)) trap.kind = 's';
+      }
       return { key: `${st.id}-${n + 1}`, ko: split(it.ko), en, trap, end: it.end || '.' };
     });
   }
