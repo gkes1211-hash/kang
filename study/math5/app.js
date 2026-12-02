@@ -1195,9 +1195,14 @@
           if (M5.guide.check(st, v)) { next('ok'); return; }
           tries++;
           if (tries === 1) {
-            const more = hintN < plan.length ? `<br>💡 ${txt(plan[hintN])}` : '';
-            if (hintN < plan.length) hintN++;
-            $('#gfb').innerHTML = `<p class="bad-box">아쉬워요! 천천히 다시 생각해 봐요.${more}</p>`;
+            // 이 단계의 답을 알려 주지 않는 도움말 (방법 힌트에는 다음 단계의 값이 들어 있을 수 있어서 쓰지 않아요)
+            const ex = st.before;
+            const frac = st.type === 'frac' || /⟪/.test(ex);
+            const tip = /÷/.test(ex) ? (frac ? '÷ (자연수)는 × (1/자연수)로 바꿔 계산해요. 대분수는 먼저 가분수로 바꿔요.' : '나눗셈은 곱셈으로 거꾸로 확인할 수 있어요. (몫) × (나누는 수) = (나누어지는 수)')
+              : /×/.test(ex) ? (frac ? '분자는 분자끼리, 분모는 분모끼리 곱해요. 대분수는 먼저 가분수로 바꿔요.' : '차근차근 곱하고, 소수점 위치도 확인해요.')
+                : /[+-]/.test(ex) ? (frac ? '분모가 다르면 통분해서 계산해요.' : '자리를 맞추어 차근차근 계산해요.')
+                  : '문제와 앞 단계에서 구한 값을 다시 확인해요.';
+            $('#gfb').innerHTML = `<p class="bad-box">아쉬워요! □ 앞의 식을 천천히 다시 계산해 봐요.<br>💡 ${tip}</p>`;
             $('#gin').select();
           } else {
             $('#gfb').innerHTML = `<p class="bad-box">괜찮아요. □에 들어갈 수는 <b>${txt(st.shown)}</b>예요. 확인하고 다음 단계로 가요.</p>`;
