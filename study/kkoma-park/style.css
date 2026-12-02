@@ -550,3 +550,43 @@ button.pill { pointer-events: auto; }
 .blockbtn.loopn { background: #f2a516; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.25); }
 @media (max-width: 680px) { .pz-code { grid-template-columns: 1fr; } .pz-stack { max-height: 30vh; } }
 .bp-blk .bv { display: inline-block; min-width: 1.6em; margin: 0 3px; padding: 0 8px; border-radius: 999px; background: #fff; color: #3b2a1e; text-shadow: none; font-weight: 400; text-align: center; }
+/* ---------- 🧩 나만의 블록놀이터 ---------- */
+.pz-card.pz-make { position: relative; }
+.mk-mis { margin: 4px 0 8px; padding: 8px 14px; border-radius: 16px; background: #e8f8e2; border: 3px solid #5cbf3c; font-size: 20px; text-align: left; }
+.mk-mis ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 16px; color: #6b5546; }
+.mk-mis li.ok { color: #2f8f3a; }
+.mk-ws { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(260px, 340px); gap: 10px; align-items: start; }
+.mk-pal { background: #fff; border: 4px solid var(--brown); border-radius: 18px; padding: 8px; display: flex; flex-direction: column; gap: 5px; max-height: 440px; overflow-y: auto; text-align: left; }
+.mk-cat { align-self: flex-start; margin-top: 4px; padding: 1px 10px; border-radius: 999px; color: #fff; font-size: 13px; }
+.mk-pal .bp-blk { font-size: 14px; padding: 5px 8px; cursor: pointer; }
+.mk-pal .bp-blk:active { transform: scale(0.97); }
+.mk-asm { min-height: 260px; max-height: 440px; overflow: auto; background: #f3efe6; border: 4px solid var(--brown); border-radius: 18px; padding: 10px; text-align: left; display: flex; flex-direction: column; gap: 14px; }
+.mk-script .bp-blk { font-size: 15px; cursor: pointer; }
+.bp-blk .bv.ed { cursor: pointer; box-shadow: 0 0 0 2px rgba(255,255,255,.6); }
+.bp-blk .bv.ed:hover { background: #fff3c4; }
+.bp-blk.mk-sel { outline: 4px solid var(--gold); }
+.mk-pop { position: absolute; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; max-width: 260px; padding: 8px; background: #fff; border: 4px solid var(--brown); border-radius: 16px; box-shadow: 0 6px 0 var(--brown); }
+.mk-pop button { min-width: 44px; padding: 6px 10px; border: 3px solid #e2cfb0; border-radius: 12px; background: #fffaf0; font: inherit; font-size: 18px; cursor: pointer; }
+.mk-pop button.on { border-color: var(--brown); background: #fff3c4; }
+.mk-stage { position: relative; height: 260px; border: 4px solid var(--brown); border-radius: 18px; overflow: hidden; background: linear-gradient(#bfe6ff, #e6f7ff 66%, #a5e07f 66%); }
+.mk-ground { position: absolute; left: 0; right: 0; bottom: 8px; display: grid; grid-template-columns: repeat(9, 1fr); }
+.mk-ground i { height: 10px; margin: 0 2px; border-radius: 5px; background: rgba(255,255,255,.55); font-style: normal; text-align: center; font-size: 26px; line-height: 0; }
+.mk-ground i.flag { background: rgba(255, 107, 107, .5); }
+.mk-actor { position: absolute; bottom: 14px; width: 22%; transform: translateX(-50%); transition: left .2s linear, transform .2s; }
+.mk-actor { transform: translate(-50%, 0); }
+.mk-actor canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.mk-actor.mk-bump { animation: shake .3s; }
+.mk-bubble { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); white-space: nowrap; background: #fff; border: 3px solid var(--brown); border-radius: 14px; padding: 2px 10px; font-size: 18px; }
+.mk-bubble[hidden] { display: none; }
+.mk-score { position: absolute; left: 8px; top: 8px; background: #ef6c57; color: #fff; border-radius: 12px; padding: 2px 10px; font-size: 16px; }
+.mk-score[hidden] { display: none; }
+.mk-key { position: absolute; right: 8px; top: 8px; padding: 6px 12px; border: 4px solid var(--brown); border-radius: 14px; background: #fff; font: inherit; font-size: 17px; box-shadow: 0 4px 0 var(--brown); cursor: pointer; }
+.mk-key.on { background: var(--gold); transform: translateY(3px); box-shadow: 0 1px 0 var(--brown); }
+.mk-key[hidden] { display: none; }
+.mk-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.mk-btns button { font: inherit; font-size: 18px; padding: 8px 4px; }
+@media (max-width: 900px) { .mk-ws { grid-template-columns: 1fr 1fr; } .mk-right { grid-column: 1 / -1; order: -1; } .mk-stage { height: 200px; } .mk-actor { width: 16%; } }
+@media (max-width: 560px) { .mk-ws { grid-template-columns: 1fr; } }
+.mk-btns button { border: 4px solid var(--brown); border-radius: 16px; background: #fff; box-shadow: 0 4px 0 var(--brown); cursor: pointer; }
+.mk-btns .ok { background: var(--green); } .mk-btns .ok:disabled { opacity: .6; }
+.mk-mis small { font-size: 14px; color: #6b8a5a; }

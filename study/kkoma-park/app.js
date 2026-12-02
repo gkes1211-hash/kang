@@ -549,7 +549,7 @@ function openPz(pz, { title, color, onSolved }) {
   world.keysDown.clear();
   bgm.duck(['melody', 'listen'].includes(pz.type) || (pz.type === 'match' && pz.speakLeft) ? 0.05 : 0.35);
   openPuzzle($('puzzle'), pz, {
-    title, color, grade: me.grade, voice: sound.voice,
+    title, color, grade: me.grade, voice: sound.voice, look: me.look,
     onSolved: (st) => { bgm.duck(1); world.paused = false; prompt(world.near); onSolved(st); },
     onWrong: () => sendEv({ kind: 'wrong' }),
     onClose: () => { bgm.duck(1); world.paused = false; prompt(world.near); },

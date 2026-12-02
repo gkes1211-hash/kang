@@ -3,6 +3,7 @@
 //       melody(건반) color(물감 섞기) move(몸 움직이기) code(블록 코딩)
 import { shuffle, PAINTS } from './content.js';
 import { unlockAudio, beep, note, sfx, speakNow, hush } from './audio.js';
+import { makePuzzle } from './blockplay.js';
 
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -31,7 +32,7 @@ function playNote(n, when = 0, dur = 0.38) { note(NOTE_HZ[n], dur, 'triangle', 0
 // ------------------------------------------------------------
 // 퍼즐 열기. 결과: onSolved({wrong, hints}) / onClose()
 // ------------------------------------------------------------
-export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSolved, onWrong = () => {}, onClose, solvedBefore = false, voice = true }) {
+export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSolved, onWrong = () => {}, onClose, solvedBefore = false, voice = true, look = null }) {
   unlockAudio();
   hush();
   host.innerHTML = '';
@@ -54,13 +55,14 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
   let done = false;
   let cleanup = () => {};
   const close = () => { cleanup(); hush(); host.hidden = true; host.innerHTML = ''; };
-  const say = (text, kind = '') => { msg.className = `pz-msg ${kind}`; msg.innerHTML = nl(text); };
+  const say = (text, kind = '') => { msg.className = `pz-msg ${kind}`; msg.innerHTML = nl(text); if (kind === 'hint' || kind === 'bad') msg.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); };
   const shake = () => { card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); };
 
   const api = {
     grade,
     body,
     card,
+    look,
     say,
     win(extra = '') {
       if (done) return;
@@ -117,6 +119,7 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
 // ------------------------------------------------------------
 const RENDER = {
   // 🏟️ 체육관: 체육시간 몸놀이 게임을 화면 안에 열고, 목표만큼 해내면 상자가 열린다 (카메라가 꼭 필요하다)
+  make: (pz, api) => makePuzzle(pz, api),
   pegame(pz, api) {
     const G = PE_GAMES[pz.game];
     api.card.classList.add('pz-wide');
@@ -899,7 +902,7 @@ export function runTurtle(prog, maxSteps = 600) {
       if (b.op === 'F') {
         for (let i = 0; i < b.n; i++) {
           const r = (h * Math.PI) / 180; const nx = x + Math.sin(r); const ny = y - Math.cos(r);
-          segs.add(key(x, y, nx, ny)); moves.push({ x0: x, y0: y, x1: nx, y1: ny, h }); x = nx; y = ny; steps += 1;
+          const k = key(x, y, nx, ny); segs.add(k); moves.push({ x0: x, y0: y, x1: nx, y1: ny, h, key: k }); x = nx; y = ny; steps += 1;
         }
       } else { h = (h + TURN[b.op] * b.a + 360) % 360; moves.push({ turn: true, x0: x, y0: y, h }); steps += 1; }
     }
@@ -930,6 +933,7 @@ function turtlePuzzle(pz, api) {
   const sc = Math.min(cv.width / (maxX - minX), cv.height / (maxY - minY));
   const ox = (cv.width - (maxX - minX) * sc) / 2 - minX * sc; const oy = (cv.height - (maxY - minY) * sc) / 2 - minY * sc;
   const X = (x) => ox + x * sc; const Y = (y) => oy + y * sc;
+  let hl = null; // 힌트: 다음에 그릴 본보기 한 줄을 주황색으로
   function paint(moves = [], turtle = { x: 0, y: 0, h: 0 }) {
     g.fillStyle = '#fffdf6'; g.fillRect(0, 0, cv.width, cv.height);
     g.fillStyle = '#e6dccb'; for (let gx = Math.ceil(minX); gx <= maxX; gx++) for (let gy = Math.ceil(minY); gy <= maxY; gy++) { if (angles.every((a) => a % 90 === 0)) { g.beginPath(); g.arc(X(gx), Y(gy), 3, 0, 7); g.fill(); } }
@@ -937,6 +941,7 @@ function turtlePuzzle(pz, api) {
     g.setLineDash([10, 10]); g.strokeStyle = '#c9b49a'; g.lineWidth = 10; g.lineCap = 'round';
     for (const m of goal.moves) if (!m.turn) { g.beginPath(); g.moveTo(X(m.x0), Y(m.y0)); g.lineTo(X(m.x1), Y(m.y1)); g.stroke(); }
     g.setLineDash([]);
+    if (hl) { g.strokeStyle = 'rgba(255,140,40,0.85)'; g.lineWidth = 14; g.beginPath(); g.moveTo(X(hl.x0), Y(hl.y0)); g.lineTo(X(hl.x1), Y(hl.y1)); g.stroke(); }
     // 거북이가 그린 선
     g.strokeStyle = '#2f8f5a'; g.lineWidth = 7;
     for (const m of moves) if (!m.turn) { g.beginPath(); g.moveTo(X(m.x0), Y(m.y0)); g.lineTo(X(m.x1), Y(m.y1)); g.stroke(); }
@@ -988,8 +993,28 @@ function turtlePuzzle(pz, api) {
     running = false;
     if (sameSegs(res.segs, goal.segs)) { api.win(`🐢 본보기와 똑같아요! 블록 ${countBlocks(prog)}개를 썼어요.`); return; }
     const extra = [...res.segs].filter((k) => !goal.segs.has(k)).length; const miss = [...goal.segs].filter((k) => !res.segs.has(k)).length;
-    api.wrong(extra && !miss ? '본보기보다 더 그렸어요. 거북이가 어디서 다른 길로 갔는지 살펴봐요! (디버깅)' : miss && !extra ? `거의 다 왔어요! 아직 ${miss}칸을 덜 그렸어요.` : '모양이 달라요. 거북이가 처음 보는 방향(위쪽)을 생각해 봐요.');
+    api.wrong(extra && !miss ? '본보기보다 더 그렸어요.' : miss && !extra ? `거의 다 왔어요! 아직 ${miss}칸을 덜 그렸어요.` : '모양이 조금 달라요.');
+    stepHint(res);
   });
+  // 틀릴 때마다 한 걸음씩 도와준다: 1번째는 어디까지 맞았는지, 2번째부터는 다음에 놓을 블록과 그 자리를 알려 준다
+  let tries = 0;
+  const flat = (list) => list.flatMap((b) => (b.op === 'loop' ? Array.from({ length: b.n }, () => flat(b.body)).flat() : [b]));
+  const same = (a, b) => a && b && a.op === b.op && (a.op === 'F' ? a.n === b.n : a.a === b.a);
+  const name = (b) => (b.op === 'F' ? `⬆️ 앞으로 ${b.n}만큼 가기` : `${b.op === 'R' ? '↪️ 오른쪽' : '↩️ 왼쪽'}으로 ${b.a}° 돌기`);
+  function stepHint(res) {
+    tries += 1;
+    const mine = flat(prog); const sol = flat(pz.sol);
+    let i = 0; while (i < mine.length && i < sol.length && same(mine[i], sol[i])) i += 1;
+    // 다음에 그려야 할 본보기 한 줄
+    const missing = goal.moves.filter((m) => !m.turn && !res.segs.has(m.key));
+    hl = missing[0] || null; paint(res.moves, res.moves.length ? { x: res.moves.at(-1).x1 ?? res.moves.at(-1).x0, y: res.moves.at(-1).y1 ?? res.moves.at(-1).y0, h: res.moves.at(-1).h } : undefined);
+    const good = i ? `👍 처음 블록 ${i}개는 잘했어요! ` : '';
+    let msg;
+    if (i >= sol.length) msg = `${good}본보기는 여기서 끝나요. 뒤에 붙은 블록을 ⌫ 지워 봐요.`;
+    else if (tries === 1) msg = `${good}${i + 1}번째 블록부터 달라졌어요. 거북이는 처음에 위쪽을 보고 있어요.${hl ? ' 주황색 줄이 다음에 그릴 곳이에요.' : ''}`;
+    else msg = `${good}${i + 1}번째에는 【${name(sol[i])}】 블록이 와야 해요.${i < mine.length ? ' 그 뒤 블록은 지우고 다시 쌓아 봐요.' : ''}`;
+    setTimeout(() => api.say(`💡 ${msg}`.replace(/【(.*?)】/g, '"$1"'), 'hint'), 900);
+  }
   actions.append(back, reset, run);
   draw();
   api.onHint2 = () => api.say(`💡 이렇게 시작해 봐요: ${turtleText(pz.sol).split(' ').slice(0, 4).join(' ')} …`, 'hint');
