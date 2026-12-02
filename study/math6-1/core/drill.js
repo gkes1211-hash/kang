@@ -58,6 +58,23 @@
         }
       },
     },
+    {
+      id: 'parts', unit: 2, name: '꼭짓점 · 면 · 모서리의 수', ex: '오각기둥의 모서리', target: [5, 6, 9],
+      gen(r, lv) {
+        const NM = ['', '', '', '삼', '사', '오', '육', '칠', '팔', '구', '십', '십일', '십이'];
+        const P = { v: (n) => 2 * n, f: (n) => n + 2, e: (n) => 3 * n }, Y = { v: (n) => n + 1, f: (n) => n + 1, e: (n) => 2 * n };
+        const W = { v: '꼭짓점', f: '면', e: '모서리' };
+        const n = r.int(3, 12), w = r.pick(['v', 'f', 'e']);
+        const kind = lv === 1 ? 'p' : lv === 2 ? 'y' : r.pick(['p', 'y']);
+        const val = (kind === 'p' ? P : Y)[w](n);
+        if (lv === 3 && r.chance(0.5)) {
+          // 거꾸로: 면이 ○개인 각기둥의 모서리
+          const w2 = r.pick(['v', 'f', 'e'].filter((x) => x !== w));
+          return { text: `${W[w]}이 ${val}개인 각${kind === 'p' ? '기둥' : '뿔'}의 ${W[w2]}`.replace('모서리이', '모서리가'), type: 'num', value: String((kind === 'p' ? P : Y)[w2](n)) };
+        }
+        return { text: `${NM[n]}각${kind === 'p' ? '기둥' : '뿔'}의 ${W[w]}`, type: 'num', value: String(val) };
+      },
+    },
   ];
 
   // 아이가 쓴 글자를 채점: { ok } / { form: 'reduce'|'improper' } / { invalid } / { ok: false }

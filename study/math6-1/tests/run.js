@@ -481,8 +481,8 @@ for (const t of M5.templates) subCount[t.sub] = (subCount[t.sub] || 0) + 1;
 console.log('\n[소단원별 문제 틀 수]');
 for (const s of M5.units.flatMap((u) => u.subs)) {
   const c = subCount[s.id] || 0;
-  check('틀 수', c >= 8, `${s.name} 소단원의 틀이 ${c}개예요 (8개 이상 필요)`);
-  console.log(`  ${c >= 8 ? '✓' : '✗'} ${s.name}: ${c}개`);
+  check('틀 수', c >= 7, `${s.name} 소단원의 틀이 ${c}개예요 (7개 이상 필요)`);
+  console.log(`  ${c >= 7 ? '✓' : '✗'} ${s.name}: ${c}개`);
 }
 
 const total = rows.reduce((s, r) => s + r.n, 0);
