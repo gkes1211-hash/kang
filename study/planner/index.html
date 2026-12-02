@@ -365,7 +365,7 @@ function kidCard(k) {
   return `<section class="card">
     <div class="card-h"><h2>👧 아이 앱</h2><span class="meta">${never?'아직 연결 전':dirty?'<span class="dot-warn">● 보낼 변경 있음</span>':'아이 기기와 같아요'}</span></div>
     ${line}
-    ${never?'<div class="note small"><span>📲</span><div class="grow">‘아이 기기로 보내기’로 할 일·숙제·보상을 아이 앱에 넣어 주세요.</div></div>':dirty?'<div class="note small"><span>🔄</span><div class="grow">바뀐 할 일·숙제·보상이 아직 아이 기기에 없어요. ‘아이 기기로 보내기’를 눌러 주세요.</div></div>':''}
+    ${never?'<div class="note small"><span>📲</span><div class="grow">할 일은 아이가 아이 앱에서 직접 적어요. 보상·숙제를 아이 앱에 넣고 싶을 때만 ‘아이 기기로 보내기’를 해요.</div></div>':dirty?'<div class="note small"><span>🔄</span><div class="grow">바뀐 할 일·숙제·보상이 아직 아이 기기에 없어요. ‘아이 기기로 보내기’를 눌러 주세요.</div></div>':''}
     <div class="grid2"><button class="btn primary" data-act="kidIn">📥 아이 소식 넣기</button><button class="btn" data-act="kidOut">📲 아이 기기로 보내기</button></div>
   </section>`;
 }
@@ -420,7 +420,7 @@ today() {
     </div>
   </section>
   ${kidCard(k)}
-  ${state.sampleNote?`<div class="note"><span>📌</span><div class="grow small">지금 보이는 할 일과 보상은 <b>예시</b>예요. 필요 없는 할 일은 ‘+ 메모’를 눌러 지우고, 아래 <b>할 일 적기</b>로 오늘 할 일을 적어 주세요.</div><button class="btn sm" data-act="hideNote">닫기</button></div>`:''}
+  ${state.sampleNote?`<div class="note"><span>📌</span><div class="grow small">할 일은 <b>아이가 아이 앱에서 직접</b> 적어요. 아이가 보낸 ‘다 했어요’ 카톡을 <b>📥 아이 소식 넣기</b>에 붙여 넣으면 여기에도 기록과 스티커가 쌓여요. 보상 탭의 보상 2개는 예시예요.</div><button class="btn sm" data-act="hideNote">닫기</button></div>`:''}
   ${all.length || hws.length ? `<div class="filters" role="group" aria-label="과목 고르기">
     <button class="fchip all" data-act="filter" data-f="all" aria-pressed="${ui.filter==='all'}">모두</button>${subjFilters}
     <button class="fchip c-green" data-act="filter" data-f="hw" aria-pressed="${ui.filter==='hw'}">숙제</button>
