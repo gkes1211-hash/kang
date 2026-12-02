@@ -16,6 +16,10 @@ import { JOBS, JOB, JOB_SPECIAL, MISSIONS } from './content/job.js';
 import { pickOne, shuffle } from './content/h.js';
 
 export { shuffle, PAINTS, MIXES, JOBS, JOB };
+import { RACE_BANK, raceBand } from './content/race.js';
+// 퀴즈 레이싱: 학년 묶음 문제에서 8개 (다 나올 때까지 겹치지 않게)
+export function raceQuestions(grade, n = 8) { const b = raceBand(grade); return draw(`race:${b}`, RACE_BANK[b], n).map((f) => f()); }
+export { raceBand };
 
 // 놀이 구역. host = 구역을 지키는 동물 친구, hello = 들어갈 때 하는 말
 export const SUBJECTS = [
@@ -33,6 +37,7 @@ export const SUBJECTS = [
   { id: 'fire', name: '삐뽀 소방서', short: '안전', emoji: '🚒', color: '#e8322d', host: '🐶', hostName: '강아지 소방관', hello: '삐뽀삐뽀! 출동 준비! 안전 퀴즈 3개를 풀면 꼬마 소방관이 될 수 있어!', island: 'life' },
   { id: 'market', name: '알뜰 꼬마 시장', short: '경제', emoji: '🛒', color: '#f2a516', host: '🐿️', hostName: '다람쥐 사장님', hello: '어서 오세요! 돈을 똑똑하게 쓰는 꼬마 손님을 찾고 있어요. 도전해 볼래요?', island: 'life' },
   { id: 'post', name: '마음 우체국', short: '마음', emoji: '💌', color: '#ff6b8b', host: '🐰', hostName: '토끼 우체부', hello: '마음 편지가 뒤죽박죽 섞였어! 친구 마음을 알아맞히고 편지를 배달해 줄래?', island: 'life' },
+  { id: 'race', name: '퀴즈 레이싱 경주장', short: '상식', emoji: '🏁', color: '#e8322d', host: '🐆', hostName: '치타 감독', hello: '부릉부릉! 정답 차선으로 달려서 8문제 중 5문제를 맞히면 열쇠!', island: 'study', noZone: true },
   { id: 'gym', name: '꼬마 체육관', short: '몸놀이', emoji: '🏟️', color: '#3c8dde', host: '🐰', hostName: '깡총 토끼 코치', hello: '깡총! 카메라 앞에서 몸으로 하는 게임 3개! 목표를 해내면 상자가 열려!', island: 'play' },
   { id: 'job', name: '두근두근 직업 체험관', short: '직업', emoji: '🏢', color: '#6a5ae0', host: '🐨', hostName: '코알라 진로 선생님', hello: '어서 와! 직업 카드 벽에서 해 보고 싶은 직업을 골라 봐. 미션 3개를 해내면 그 직업 배지를 줄게!', island: 'life' },
 ];

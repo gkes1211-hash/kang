@@ -1,6 +1,7 @@
 // 꼬마 탐험대 공원: 첫 화면 → 캐릭터 꾸미기 → 3D 공원(혼자 / 친구들과) 또는 선생님 화면
 import { World, AREAS } from './world.js';
-import { SUBJECTS, SUBJECT, STAMPS_TO_FLY, puzzlesFor, finalPuzzles, JOBS, JOB, jobPuzzles } from './content.js';
+import { SUBJECTS, SUBJECT, STAMPS_TO_FLY, puzzlesFor, finalPuzzles, JOBS, JOB, jobPuzzles, raceQuestions, raceBand } from './content.js';
+import { Race, RACE_N, RACE_PASS } from './race.js';
 import { ISLANDS } from './islands.js';
 import { openPuzzle } from './puzzles.js';
 import { Host, Client, EMOTES, cleanName } from './net.js';
@@ -449,11 +450,44 @@ function tossCoin() {
   world.tossCoin(); beep(1320, 0.08, 'triangle', 0.1); beep(1760, 0.1, 'triangle', 0.1, 0.08);
   setTimeout(() => { beep(300, 0.15, 'sine', 0.12); toast(`🪙 퐁당! ${WISHES[Math.floor(Math.random() * WISHES.length)]}`, 3200); }, 850);
 }
+// ---------------- 🏁 퀴즈 레이싱 경주장 ----------------
+let race = null;
+function startRace() {
+  if (race || !world) return;
+  world.goTo('zone:race');
+  world.paused = true; prompt(null);
+  $('screen-game').classList.add('racing');
+  race = new Race(world, { questions: raceQuestions(me.grade), band: raceBand(me.grade), grade: me.grade, look: me.look, host: $('screen-game'), sfx, beep, speak, onEnd: endRace, together: mode === 'online' });
+  world.external = race;
+  const s = SUBJECT.race; toast(`${s.host} ${s.hostName}: "${s.hello}"`, 4500); speak(s.hello);
+}
+function endRace(res) {
+  if (!race) return;
+  world.external = null; race.dispose(); race = null;
+  $('screen-game').classList.remove('racing');
+  world.paused = false;
+  world.goTo('plaza', world.plazaSpotFor('race'));
+  if (res.quit) { toast('🏁 경주를 그만뒀어요. 언제든 다시 도전해 봐요!'); return; }
+  for (let i = 0; i < res.right; i++) sendEv({ kind: 'solve' });
+  for (let i = 0; i < res.wrong; i++) sendEv({ kind: 'wrong' });
+  const learned = res.missed.length ? `<h3 class="book-h">📒 오늘 새로 배운 것</h3><ul class="race-learn">${res.missed.map((q) => `<li><b>${esc(q.a)}</b>${q.ex ? ` · ${esc(q.ex)}` : ''}</li>`).join('')}</ul>` : '<p>🎯 하나도 안 틀렸어요! 퍼펙트!</p>';
+  const head = `<p class="m-stars">✅ ${res.right} / ${RACE_N} · ⏱ ${Math.floor(res.time / 60)}분 ${res.time % 60}초</p>${res.mates.length ? `<p>🏎️ 함께 달린 친구: <b>${res.mates.map(esc).join(', ')}</b></p>` : ''}`;
+  if (res.pass) {
+    // 8개 모두 = 별 3, 6~7개 = 별 2, 5개 = 별 1 (takeKey 의 별 셈법에 맞춘다)
+    zones.race = { taken: false, solved: [true, true, true], wrong: res.right === RACE_N ? 0 : 3, hints: res.right <= RACE_PASS ? 2 : 0 };
+    sfx.win();
+    modal(`<div class="m-emoji">🏁</div><h2>완주! ${res.right}문제를 맞혔어요!</h2>${head}${learned}`, [['🗝️ 열쇠 받기!', () => takeKey('race'), 'ok']]);
+  } else {
+    sfx.fail();
+    const why = res.right + (RACE_N - res.right - res.wrong) < RACE_PASS ? `${RACE_PASS}문제를 맞히면 열쇠를 받아요.` : '';
+    modal(`<div class="m-emoji">💪</div><h2>아쉬워요! 다시 달려 볼까요?</h2>${head}<p>${why}</p>${learned}`, [['🔄 다시 달리기', startRace, 'ok'], ['🏡 마을로', null, 'ghost']]);
+  }
+}
 function interact(it) {
   if (!world || world.paused || world.frozen || world.flying) return;
   unlockAudio();
   switch (it.kind) {
-    case 'door': return enterZone(it.data.subj);
+    case 'door': return it.data.subj === 'race' ? startRace() : enterZone(it.data.subj);
     case 'exit': { const subj = AREAS[world.area]?.subj; return world.goTo('plaza', subj ? world.plazaSpotFor(subj) : { x: -6, z: -33 }); }
     case 'station': return openStation(it.data.area, it.data.index);
     case 'key': return takeKey(AREAS[it.data.area].subj);
@@ -731,7 +765,7 @@ function leaveGame() {
 let lastSent = '';
 function sendState(force = false) {
   if (mode !== 'online' || !client || !world) return;
-  const s = world.getState();
+  const s = race ? race.netState() : world.getState();
   const k = `${s.x},${s.z},${s.r},${s.a},${s.y},${s.p}`;
   if (!force && k === lastSent) return;
   lastSent = k;
@@ -856,7 +890,7 @@ function drawAreas() {
   if (host) for (const s of host.students.values()) if (s.online) counts[s.a] = (counts[s.a] || 0) + 1;
   const box = $('t-areas');
   if (!box.children.length) {
-    const list = [['plaza', '🏡 마을'], ...SUBJECTS.map((s) => [`zone:${s.id}`, `${s.emoji} ${s.short}`]), ['balloon', '🎈 열기구']];
+    const list = [['plaza', '🏡 마을'], ...SUBJECTS.filter((s) => !s.noZone).map((s) => [`zone:${s.id}`, `${s.emoji} ${s.short}`]), ['balloon', '🎈 열기구']];
     for (const [a, label] of list) {
       const b = document.createElement('button'); b.type = 'button'; b.dataset.area = a;
       b.innerHTML = `${label} <b hidden></b>`;
