@@ -197,8 +197,12 @@ textarea{resize:vertical;min-height:90px}
 .pop .big{font-size:96px;line-height:1;animation:bounce .7s ease}
 @keyframes bounce{0%{transform:scale(.3)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
 .win{background:var(--sun-soft);color:var(--sun-ink);border-radius:14px;padding:8px 14px;font-weight:900}
-#nudge{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translate(-50%,0);z-index:40;width:calc(100% - 32px);max-width:528px;background:var(--strong-bg);color:var(--strong-fg);border-radius:18px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:up .25s ease}
-#nudge b{flex:1;min-width:0;font-size:15px}
+#nudge{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translate(-50%,0);z-index:40;width:calc(100% - 32px);max-width:528px;background:var(--strong-bg);color:var(--strong-fg);border-radius:18px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#nudge b{flex:1;min-width:0;font-size:15px;line-height:1.35}
+#nudge b small{display:block;font-size:12.5px;font-weight:700;opacity:.75}
+#nudge.flash{animation:flash .6s ease}
+@keyframes flash{30%{transform:translate(-50%,-6px) scale(1.03)}}
+body.hasbar .wrap{padding-bottom:110px}
 #nudge .btn{background:var(--sun);color:#3d2800;border:0;padding:10px 12px;font-size:15px}
 #nudge .x{background:none;border:0;color:var(--strong-fg);font-size:20px;padding:4px 6px;cursor:pointer}
 #toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--strong-bg);color:var(--strong-fg);padding:12px 20px;border-radius:16px;font-weight:900;font-size:15px;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:calc(100% - 32px);text-align:center}
@@ -257,6 +261,7 @@ function render() {
   $('#tabs').hidden = !K;
   document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === ui.tab)));
   $('#view').innerHTML = K ? VIEWS[ui.tab]() : welcome();
+  drawBar();
 }
 
 function welcome() {
@@ -401,8 +406,8 @@ function hwCard(h) {
 let tt;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2200); }
 let M = {};
-function openModal(html, h = {}) { M = h; $('#sheet').innerHTML = html; $('#modal').hidden = false; }
-function closeModal() { const f = M.onClose; $('#modal').hidden = true; $('#sheet').innerHTML = ''; M = {}; if (f) f(); }
+function openModal(html, h = {}) { M = h; $('#sheet').innerHTML = html; $('#modal').hidden = false; $('#nudge').hidden = true; }
+function closeModal() { const f = M.onClose; $('#modal').hidden = true; $('#sheet').innerHTML = ''; M = {}; if (f) f(); if (K) drawBar(); }
 function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c = $('#fx'), ctx = c.getContext('2d'); c.hidden = false;
@@ -429,7 +434,7 @@ async function buildMessage(k, note, mode = {}) {
     const r = K.fun.rewards.find(x => x.id === mode.id) || {gift:''}, i = H.rewardInfo(K, r), s = H.stickers(K);
     lines.push(`🎁 엄마! ‘${r.gift}’ 보상 받을래요!`, `${i.cond} 다 했어요 (⭐ ${s.stars}장 · 📚 ${s.books}장)`);
   } else {
-    lines.push(all ? `🎉 엄마! 오늘 공부 다 했어요!` : `📨 엄마! 지금까지 ${st.total}개 중 ${st.done}개 했어요`, `${mdw(k)} · ${st.done}/${st.total}`, '');
+    lines.push(all ? `🎉 엄마! 오늘 공부 다 했어요!` : `📨 엄마! 지금까지 ${st.total}개 중 ${st.done}개 했어요 (중간 보고)`, `${mdw(k)} · ${st.done}/${st.total}`, '');
     for (const i of itemsFor(k)) { lines.push(`${isDone(k,i.id)?'✅':'⬜'} ${H.subj(K,i.subj).name} · ${i.title}`); const m = K.days[k]?.memo?.[i.id]; if (m) lines.push(`   💬 ${m}`); }
     if (H.dayComplete(K,k)) lines.push('', `🐾 오늘의 스티커: ${H.animalOf(k).join(' ')}`);
     const hws = K.homework.filter(h => (!h.done && h.due <= addDays(k,3)) || (h.done && h.doneAt === k));
@@ -440,10 +445,22 @@ async function buildMessage(k, note, mode = {}) {
   return lines.join('\n');
 }
 let nudgeT;
+// 오늘 화면 아래에 늘 떠 있는 알리기 버튼 (하나만 해도 언제든 엄마한테 알릴 수 있게)
+let barMsg = '';
+function drawBar() {
+  const n = $('#nudge'), k = today();
+  const st = K && ui.tab === 'today' ? dayStats(k) : {total:0};
+  const show = st.total > 0 && $('#modal').hidden;
+  n.hidden = !show; document.body.classList.toggle('hasbar', show);
+  if (!show) return;
+  const sent = K.sent && K.sent[k], all = st.done === st.total;
+  n.innerHTML = `<b>${barMsg || (all ? '🎉 오늘 다 했어요!' : `오늘 ${st.total}개 중 ${st.done}개 했어요`)}${sent?`<small>✓ ${H.hm(sent)}에 엄마한테 알렸어요</small>`:''}</b><button class="btn" data-act="tell">📨 엄마한테 알리기</button>`;
+}
 function nudge(k, it) {
-  const n = $('#nudge');
-  n.innerHTML = `<b>✅ ‘${esc(it.title)}’ 했어요!</b><button class="btn" data-act="tell" data-mode="item" data-id="${it.id}">📨 엄마한테 알리기</button><button class="x" data-act="hideNudge" aria-label="닫기">✕</button>`;
-  n.hidden = false; clearTimeout(nudgeT); nudgeT = setTimeout(() => { n.hidden = true; }, 8000);
+  const st = dayStats(k);
+  barMsg = `✅ ‘${esc(it.title)}’ 했어요! (${st.done}/${st.total})`;
+  drawBar(); const n = $('#nudge'); n.classList.remove('flash'); void n.offsetWidth; n.classList.add('flash');
+  clearTimeout(nudgeT); nudgeT = setTimeout(() => { barMsg = ''; drawBar(); }, 5000);
 }
 function stickerPop(k) {
   const [e, name] = H.animalOf(k), s = H.stickers(K), w = H.weekResult(K, mondayOf(k));
@@ -464,13 +481,13 @@ const A = {
     save(); render();
     const after = dayStats(k), it = d.items.find(i => i.id === id);
     if (after.total && after.done === after.total && before.done !== before.total) {
-      $('#nudge').hidden = true; confetti();
+      barMsg = ''; confetti();
       if (k === today() && !K.fun.passes[k]) stickerPop(k); else toast('이날 공부 다 했어! 🎉');
     } else if (d.done[id] && it) {
       if (H.isBook(it.title)) toast('📚 책 스티커를 받았어요!'); else toast(['잘했어! 👍','좋아요! ✨','멋져요! 💪','하나 끝! ⭐'][Math.random()*4|0]);
+      if (k === today()) nudge(k, it);
     }
   },
-  hideNudge() { $('#nudge').hidden = true; },
   addMine() {
     openModal(`<h3>✏️ 내가 할 일 적기</h3>
       <div class="field"><label for="mt">무엇을 할까요?</label><input id="mt" placeholder="예) 줄넘기 100번 / 일기 쓰기" autofocus></div>
@@ -523,7 +540,7 @@ const A = {
   },
   async tell(el) {
     const k = today(), mode = el && el.dataset.mode ? {type:el.dataset.mode, id:el.dataset.id} : el && el.dataset.act === 'askReward' ? {type:'reward', id:el.dataset.id} : {};
-    $('#nudge').hidden = true;
+    $('#nudge').hidden = true; barMsg = '';
     let note = !mode.type && dayStats(k).done === dayStats(k).total && dayStats(k).total ? NOTES[0] : '';
     const wasAsked = mode.type === 'reward' ? K.fun.asked[mode.id] : null;
     if (mode.type === 'reward') K.fun.asked[mode.id] = new Date().toISOString();
