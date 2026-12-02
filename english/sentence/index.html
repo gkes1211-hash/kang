@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- 이 페이지는 자기 자신('self') 말고는 어떤 서버에도 연결하지 않는다. 기록은 이 기기에만 저장된다. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta name="theme-color" content="#4a5fe0">
+  <meta name="description" content="한국어와 다른 영어 문장 순서를 색깔 블록으로 바꿔 보며 영어 문장 만드는 연습">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="문장 블록">
+  <title>영어 문장 블록</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="data.js" defer></script>
+  <script src="grammar.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="../../menu-link.js" data-before="header.top" data-margin="0 0 10px" defer></script>
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <span class="logo" aria-hidden="true">🧱</span>
+      <div>
+        <h1>영어 문장 블록</h1>
+        <p class="muted small">한국어 순서를 영어 순서로 바꿔 문장을 만들어요</p>
+      </div>
+    </header>
+    <main id="view" tabindex="-1"></main>
+  </div>
+</body>
+</html>
