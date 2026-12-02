@@ -78,6 +78,7 @@ function TodoCard({ item, onDone }: { item: TodoItem; onDone: () => void }) {
           <StageBadge stage={c.stage} />
         </div>
         <div className="small">{item.title}</div>
+        {c.memo?.trim() && <div className="home-memo">📝 {c.memo.trim()}</div>}
         {item.overdue && <div className="late small">{fmtDate(item.dueDate)} ({relativeLabel(item.dueDate)})</div>}
       </Link>
       <div className="btn-row">
