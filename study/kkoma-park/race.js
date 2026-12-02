@@ -27,8 +27,8 @@ function buildKart(type, color, mat, solid) {
     add(box(1.8, 0.1, 0.45), '#ffd23f', 0, 1.05, 1.25); add(box(0.1, 0.5, 0.1), '#2b2b3a', -0.6, 0.8, 1.25); add(box(0.1, 0.5, 0.1), '#2b2b3a', 0.6, 0.8, 1.25);
     [[-0.95, 0.9], [0.95, 0.9], [-0.9, -1.0], [0.9, -1.0]].forEach(([x, z]) => wheel(x, z, 0.38, 0.42));
   } else if (type === 'police') {
-    add(box(1.6, 0.55, 2.5), '#ffffff', 0, 0.55, 0); add(box(1.62, 0.2, 2.52), '#2f5fd0', 0, 0.55, 0); add(box(1.3, 0.45, 1.2), '#ffffff', 0, 1.05, 0.25);
-    add(box(0.35, 0.18, 0.3), '#e8322d', -0.25, 1.37, 0.25); add(box(0.35, 0.18, 0.3), '#2f5fd0', 0.25, 1.37, 0.25); four(0.34, 0.32);
+    add(box(1.6, 0.55, 2.5), '#ffffff', 0, 0.55, 0); add(box(1.62, 0.2, 2.52), '#2f5fd0', 0, 0.55, 0); add(box(1.3, 0.28, 0.12), '#bde7ff', 0, 0.95, -0.7); add(box(1.4, 0.06, 0.2), '#2b2b3a', 0, 1.11, -0.7);
+    add(box(0.35, 0.16, 0.22), '#e8322d', -0.25, 1.2, -0.7); add(box(0.35, 0.16, 0.22), '#2f5fd0', 0.25, 1.2, -0.7); four(0.34, 0.32);
   } else if (type === 'fire') {
     add(box(1.6, 0.6, 2.6), '#e8322d', 0, 0.6, 0); add(box(1.4, 0.5, 0.9), '#e8322d', 0, 1.1, -0.85); add(box(1.2, 0.3, 0.8), '#bde7ff', 0, 1.15, -1.05);
     for (const x of [-0.4, 0.4]) add(box(0.08, 0.08, 1.8), '#d8d8e0', x, 1.0, 0.5); for (let i = 0; i < 5; i++) add(box(0.85, 0.06, 0.06), '#d8d8e0', 0, 1.0, -0.3 + i * 0.4);
@@ -45,7 +45,7 @@ function buildKart(type, color, mat, solid) {
   } else {
     add(box(1.5, 0.45, 2.3), color, 0, 0.45, 0); add(box(1.1, 0.6, 0.18), '#ffd23f', 0, 0.85, 0.95); add(box(1.6, 0.12, 0.5), '#2b2b3a', 0, 0.75, -1.1); four(0.34, 0.32);
   }
-  return { g, wheels, rider: type === 'ufo' ? 1.45 : type === 'fire' ? 1.35 : type === 'dino' ? 1.25 : type === 'police' ? 1.1 : 1.0, float: type === 'ufo' };
+  return { g, wheels, rider: type === 'ufo' ? 1.45 : type === 'fire' ? 1.35 : type === 'dino' ? 1.25 : type === 'police' ? 1.0 : 1.0, float: type === 'ufo' };
 }
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
