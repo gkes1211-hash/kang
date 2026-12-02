@@ -16,10 +16,11 @@ import { JOBS, JOB, JOB_SPECIAL, MISSIONS } from './content/job.js';
 import { pickOne, shuffle } from './content/h.js';
 
 export { shuffle, PAINTS, MIXES, JOBS, JOB };
-import { RACE_BANK, raceBand } from './content/race.js';
-// 퀴즈 레이싱: 학년 묶음 문제에서 8개 (다 나올 때까지 겹치지 않게)
-export function raceQuestions(grade, n = 8) { const b = raceBand(grade); return draw(`race:${b}`, RACE_BANK[b], n).map((f) => f()); }
-export { raceBand };
+import { RACE_BY_TOPIC, RACE_TOPICS, raceBand } from './content/race.js';
+// 퀴즈 레이싱: 고른 분야·학년 묶음 문제에서 8개 (다 나올 때까지 겹치지 않게)
+export function raceQuestions(grade, topic = 'all', n = 8) { const b = raceBand(grade); const list = RACE_BY_TOPIC[b][topic] || RACE_BY_TOPIC[b].all; return draw(`race:${b}:${topic}`, list, n).map((f) => f()); }
+export const raceTopicCount = (grade, topic) => (RACE_BY_TOPIC[raceBand(grade)][topic] || []).length;
+export { raceBand, RACE_TOPICS };
 
 // 놀이 구역. host = 구역을 지키는 동물 친구, hello = 들어갈 때 하는 말
 export const SUBJECTS = [

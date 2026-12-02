@@ -112,6 +112,7 @@ export class Host {
         conn, online: true, name: cleanName(m.name), grade: clampGrade(m.grade), look: cleanLook(m.look),
         keys: Math.max(0, Math.min(999, m.keys | 0)), stamps: cleanStamps(m.stamps), last: Date.now(),
       });
+      s.flights = Math.max(s.flights | 0, Math.min(999, m.flights | 0)); // 지금까지 열기구로 탈출한 횟수
       s.color = lookColor(s.look);
       this.students.set(pid, s);
       conn.send({ t: 'welcome', id: pid, frozen: this.frozen });
@@ -144,7 +145,7 @@ export class Host {
   }
 
   rosterList() {
-    return [...this.students.values()].filter((s) => s.online).map((s) => ({ id: s.pid, n: s.name, l: s.look, g: s.grade, k: s.keys }));
+    return [...this.students.values()].filter((s) => s.online).map((s) => ({ id: s.pid, n: s.name, l: s.look, g: s.grade, k: s.keys, f: s.flights | 0 }));
   }
   sendRoster() { this.sendAll({ t: 'ros', list: this.rosterList() }); }
   broadcastSnap() {

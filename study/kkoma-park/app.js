@@ -1,6 +1,6 @@
 // 꼬마 탐험대 공원: 첫 화면 → 캐릭터 꾸미기 → 3D 공원(혼자 / 친구들과) 또는 선생님 화면
 import { World, AREAS } from './world.js';
-import { SUBJECTS, SUBJECT, STAMPS_TO_FLY, puzzlesFor, finalPuzzles, JOBS, JOB, jobPuzzles, raceQuestions, raceBand } from './content.js';
+import { SUBJECTS, SUBJECT, STAMPS_TO_FLY, puzzlesFor, finalPuzzles, JOBS, JOB, jobPuzzles, raceQuestions, raceBand, raceTopicCount, RACE_TOPICS } from './content.js';
 import { Race, RACE_N, RACE_PASS } from './race.js';
 import { ISLANDS } from './islands.js';
 import { openPuzzle } from './puzzles.js';
@@ -324,7 +324,7 @@ function refreshHud() {
   $('stamps').innerHTML = SUBJECTS.map((s) => `<span class="${prog.stamps[s.id] ? 'got' : ''}" title="${s.name}">${s.emoji}</span>`).join('');
   SUBJECTS.forEach((s) => world.setGateStamp(s.id, prog.stamps[s.id] > 0, prog.stamps[s.id] | 0));
   world.setBalloonOpen(n >= STAMPS_TO_FLY, n);
-  world.setPlayerKeys(prog.keys);
+  world.setPlayerKeys(prog.keys, prog.flights);
 }
 
 function startGame(how) {
@@ -337,7 +337,7 @@ function startGame(how) {
   SUBJECTS.forEach((s) => resetZoneView(s.id));
   for (let i = 0; i < 4; i++) world.setStation('balloon', i, { solved: false });
   world.landBalloon();
-  world.setPlayer(me.name, me.look, prog.keys);
+  world.setPlayer(me.name, me.look, prog.keys, prog.flights);
   world.goTo('plaza');
   refreshHud();
   show('screen-game');
@@ -457,7 +457,13 @@ function startRace() {
   world.goTo('zone:race');
   world.paused = true; prompt(null);
   $('screen-game').classList.add('racing');
-  race = new Race(world, { questions: raceQuestions(me.grade), band: raceBand(me.grade), grade: me.grade, look: me.look, host: $('screen-game'), sfx, beep, speak, onEnd: endRace, together: mode === 'online' });
+  // 지난번에 고른 탈 것·퀴즈를 기억해 둔다
+  const topics = RACE_TOPICS.map((t) => ({ ...t, name: t.id === 'idiom' && me.grade <= 2 ? '속담' : t.name, n: raceTopicCount(me.grade, t.id) }));
+  race = new Race(world, {
+    getQuestions: (topic) => raceQuestions(me.grade, topic), topics, band: raceBand(me.grade), grade: me.grade, look: me.look, host: $('screen-game'), sfx, beep, speak, onEnd: endRace, together: mode === 'online',
+    kart: store.get(`race.kart.${me.name}`, 'kart'), topic: store.get(`race.topic.${me.name}`, 'all'),
+    onPick: (k, t) => { store.set(`race.kart.${me.name}`, k); store.set(`race.topic.${me.name}`, t); },
+  });
   world.external = race;
   const s = SUBJECT.race; toast(`${s.host} ${s.hostName}: "${s.hello}"`, 4500); speak(s.hello);
 }
@@ -617,7 +623,7 @@ function showJobUnlock(j, then) {
   `, [['🏅 지금 달기', () => { me.look.job = j.id; saveLook(); openDresser('edit', afterDress); }, 'ok'], ['계속 탐험하기', then, 'ghost']]);
 }
 function afterDress() {
-  world.setPlayer(me.name, me.look, prog.keys);
+  world.setPlayer(me.name, me.look, prog.keys, prog.flights);
   show('screen-game'); world.resize();
   sendEv({ kind: 'look', look: me.look });
   toast('✨ 멋져요!');
@@ -664,7 +670,7 @@ function openGate() {
     title: '🎈 열기구 비밀번호', color: '#ff6b8b',
     onSolved: () => {
       final.done = true;
-      prog.flights += 1; saveProg();
+      prog.flights += 1; saveProg(); refreshHud();
       sendEv({ kind: 'escape' });
       sfx.win();
       speak('열기구가 날아올라요! 탐험 성공!');
@@ -772,7 +778,7 @@ function sendState(force = false) {
   client.send({ t: 'st', ...s });
 }
 function sendEv(ev) { if (mode === 'online') client?.send({ t: 'ev', ...ev }); }
-const hello = () => ({ name: me.name, grade: me.grade, look: me.look, keys: prog.keys, stamps: stampList() });
+const hello = () => ({ name: me.name, grade: me.grade, look: me.look, keys: prog.keys, flights: prog.flights, stamps: stampList() });
 let myId = null;
 function onNet(m) {
   if (!m || !world) return;
@@ -780,7 +786,7 @@ function onNet(m) {
     case 'welcome': myId = m.id; setFrozen(!!m.frozen); break;
     case 'ros': {
       const ids = new Set();
-      for (const p of m.list || []) { if (p.id === myId) continue; ids.add(p.id); world.upsertRemote(p.id, p.n, p.l, p.k); }
+      for (const p of m.list || []) { if (p.id === myId) continue; ids.add(p.id); world.upsertRemote(p.id, p.n, p.l, p.k, p.f | 0); }
       for (const id of [...world.remotes.keys()]) if (!ids.has(id)) world.removeRemote(id);
       break;
     }
@@ -910,7 +916,7 @@ function syncTeacherWorld() {
   for (const s of host.students.values()) {
     if (!s.online) continue;
     seen.add(s.pid);
-    world.upsertRemote(s.pid, s.name, s.look, s.keys);
+    world.upsertRemote(s.pid, s.name, s.look, s.keys, s.flights | 0);
     world.moveRemote(s.pid, s.x, s.z, s.r, s.a, s.y, s.p);
   }
   for (const id of [...world.remotes.keys()]) if (!seen.has(id)) world.removeRemote(id);
