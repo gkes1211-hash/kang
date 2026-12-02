@@ -537,3 +537,16 @@ button.pill { pointer-events: auto; }
 .rh-pick .on { border-color: var(--brown); background: #fff3c4; box-shadow: 0 0 0 4px var(--gold); }
 .rp-go { margin-top: auto; border: 5px solid var(--brown); border-radius: 22px; background: linear-gradient(#ffe27a, #ffc93c); font-size: 26px; padding: 10px; box-shadow: 0 6px 0 var(--brown); cursor: pointer; }
 @media (max-width: 760px) { .rh-pick { left: 10px; right: 10px; width: auto; top: auto; max-height: 64vh; } }
+/* 코딩: 엔트리처럼 세로로 쌓이는 블록 */
+.pz-card:has(.pz-code) { max-width: 900px; }
+.pz-code { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 12px; align-items: start; }
+.pz-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pz-stack { min-height: 160px; max-height: min(44vh, 380px); overflow-y: auto; padding: 10px; border-radius: 16px; background: #f3efe6; border: 4px solid var(--brown); text-align: left; }
+.pz-stack .bp-blk { font-size: 16px; padding: 6px 10px; }
+.bp-slot { margin: 3px 0; padding: 5px 10px; border: 3px dashed #c9b49a; border-radius: 8px; color: #a08060; font-size: 14px; background: #fffaf0; animation: blink 1.4s steps(1) infinite; }
+.bp-slot.dim { animation: none; opacity: 0.6; }
+.blockbtn.k-move { background: #4c8fe8; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.25); }
+.blockbtn.tt-f, .blockbtn.tt-t { background: #4c8fe8; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.25); }
+.blockbtn.loopn { background: #f2a516; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.25); }
+@media (max-width: 680px) { .pz-code { grid-template-columns: 1fr; } .pz-stack { max-height: 30vh; } }
+.bp-blk .bv { display: inline-block; min-width: 1.6em; margin: 0 3px; padding: 0 8px; border-radius: 999px; background: #fff; color: #3b2a1e; text-shadow: none; font-weight: 400; text-align: center; }

@@ -621,6 +621,33 @@ const BLOCKS = {
 BLOCKS.loop = BLOCKS.turn;
 const ICON = { N: '⬆️', S: '⬇️', W: '⬅️', E: '➡️', F: '⬆️', L: '↩️', R: '↪️' };
 
+// 엔트리처럼 세로로 쌓인 블록: 맨 위 시작 블록, 반복은 ㄷ자로 감싼다. 다음 블록이 놓일 자리를 점선으로 보여 준다
+const LABEL = { N: '⬆️ 위쪽으로 한 칸 가기', S: '⬇️ 아래쪽으로 한 칸 가기', W: '⬅️ 왼쪽으로 한 칸 가기', E: '➡️ 오른쪽으로 한 칸 가기', F: '⬆️ 앞으로 한 칸 가기', L: '↩️ 왼쪽으로 돌기', R: '↪️ 오른쪽으로 돌기' };
+function drawStack(host, prog, open, label, empty) {
+  host.innerHTML = '';
+  const col = el('div', 'bp-script');
+  col.append(el('div', 'bp-blk k-ev hat', '▶ 시작하기 버튼을 클릭했을 때'));
+  const slot = () => el('div', 'bp-slot', '＋ 다음 블록은 여기에');
+  const list = (blocks, isOpen) => {
+    const box2 = el('div', 'bp-list');
+    for (const b of blocks) {
+      if (b.op === 'loop') {
+        const c = el('div', 'bp-c c-flow');
+        c.append(el('div', 'bp-blk k-flow', `🔁 <b class="bv">${b.n}</b>번 반복하기`));
+        const inner = el('div', 'bp-in'); inner.append(list(b.body, open.includes(b) && open[open.length - 1] === b)); if (!b.body.length && !open.includes(b)) inner.append(el('div', 'bp-slot dim', '(비어 있음)'));
+        c.append(inner, el('div', 'bp-foot k-flow'));
+        box2.append(c);
+      } else box2.append(el('div', 'bp-blk k-move', label(b)));
+    }
+    if (isOpen) box2.append(slot());
+    return box2;
+  };
+  col.append(list(prog, !open.length));
+  host.append(col);
+  if (!prog.length) host.append(el('div', 'bp-tip', empty));
+  host.scrollTop = host.scrollHeight;
+}
+
 export function countBlocks(prog) { return prog.reduce((n, b) => n + 1 + (b.op === 'loop' ? countBlocks(b.body) : 0), 0); }
 export function runProgram(level, prog, maxSteps = 300) {
   // 로봇이 지나간 길을 돌려준다: [{x,y,d,crash?,win?}]
@@ -672,11 +699,13 @@ function codePuzzle(pz, api) {
   }));
   const robot = el('div', 'robot', '<span>🤖</span><i></i>');
   board.append(robot);
-  const progEl = el('div', 'pz-prog');
+  const progEl = el('div', 'pz-stack');
   const info = el('div', 'pz-info');
   const palette = el('div', 'pz-palette');
   const actions = el('div', 'pz-actions');
-  api.body.append(board, info, progEl, palette, actions);
+  const side = el('div', 'pz-side'); side.append(progEl, info);
+  const top2 = el('div', 'pz-code'); top2.append(board, side);
+  api.body.append(top2, palette, actions);
 
   const start = runProgram(level, [])[0];
   function place(p, animate = true) {
@@ -692,10 +721,7 @@ function codePuzzle(pz, api) {
 
   const target = () => { let list = prog; for (const o of open) list = o.body; return list; };
   function draw() {
-    const render = (list, depth) => list.map((b) => (b.op === 'loop'
-      ? `<span class="loop${open.includes(b) ? ' open' : ''}">🔁${b.n} [ ${render(b.body, depth + 1)}${open.includes(b) ? '<b class="caret">▌</b>' : ''} ]</span>`
-      : `<span class="blk">${ICON[b.op]}</span>`)).join(' ');
-    progEl.innerHTML = prog.length ? render(prog, 0) + (open.length ? '' : ' <b class="caret">▌</b>') : '<em>아래 블록을 눌러 명령을 만들어요</em>';
+    drawStack(progEl, prog, open, (b) => LABEL[b.op], '👇 아래 블록을 눌러 명령을 쌓아요');
     const n = countBlocks(prog);
     info.textContent = `블록 ${n}${level.limit ? ` / ${limit}개까지` : '개'}${open.length ? '  ·  반복 안에 넣는 중' : ''}`;
     info.classList.toggle('full', n >= limit);
@@ -708,7 +734,7 @@ function codePuzzle(pz, api) {
     draw();
   }
   for (const [op, icon, label] of BLOCKS[mode]) {
-    const b = el('button', 'blockbtn', `${icon}<small>${label}</small>`); b.type = 'button';
+    const b = el('button', 'blockbtn k-move', `${icon}<small>${label}</small>`); b.type = 'button';
     b.addEventListener('click', () => add({ op }));
     palette.append(b);
   }
@@ -891,9 +917,11 @@ function turtlePuzzle(pz, api) {
   const angles = pz.angles || [90];
   let prog = []; let open = []; let running = false;
   const cv = el('canvas', 'tt-canvas'); cv.width = 520; cv.height = 400;
-  const progEl = el('div', 'pz-prog'); const info = el('div', 'pz-info');
+  const progEl = el('div', 'pz-stack'); const info = el('div', 'pz-info');
   const palette = el('div', 'pz-palette'); const actions = el('div', 'pz-actions');
-  api.body.append(cv, info, progEl, palette, actions);
+  const side = el('div', 'pz-side'); side.append(progEl, info);
+  const top2 = el('div', 'pz-code'); top2.append(cv, side);
+  api.body.append(top2, palette, actions);
   const g = cv.getContext('2d');
   // 화면 크기: 본보기 그림이 꽉 차게
   const pts = [{ x: 0, y: 0 }, ...goal.moves.map((m) => ({ x: m.x1 ?? m.x0, y: m.y1 ?? m.y0 }))];
@@ -921,8 +949,7 @@ function turtlePuzzle(pz, api) {
   paint();
   const target = () => { let list = prog; for (const o of open) list = o.body; return list; };
   function draw() {
-    const render = (list) => list.map((b) => (b.op === 'loop' ? `<span class="loop${open.includes(b) ? ' open' : ''}">🔁${b.n} [ ${render(b.body)}${open.includes(b) ? '<b class="caret">▌</b>' : ''} ]</span>` : `<span class="blk">${b.op === 'F' ? `⬆️${b.n}` : `${b.op === 'R' ? '↪️' : '↩️'}${b.a}°`}</span>`)).join(' ');
-    progEl.innerHTML = prog.length ? render(prog) + (open.length ? '' : ' <b class="caret">▌</b>') : '<em>아래 블록을 눌러 거북이 명령을 만들어요</em>';
+    drawStack(progEl, prog, open, (b) => (b.op === 'F' ? `⬆️ 앞으로 <b class="bv">${b.n}</b>만큼 가기` : `${b.op === 'R' ? '↪️ 오른쪽' : '↩️ 왼쪽'}으로 <b class="bv">${b.a}°</b> 돌기`), '👇 아래 블록을 눌러 거북이 명령을 쌓아요');
     const n = countBlocks(prog);
     info.textContent = `블록 ${n}${pz.limit ? ` / ${limit}개까지` : '개'}${open.length ? '  ·  반복 안에 넣는 중' : ''}`;
     info.classList.toggle('full', n >= limit);
