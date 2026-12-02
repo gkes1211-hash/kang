@@ -11,10 +11,11 @@ const N = 8; // 문제 수
 const PASS = 5; // 이만큼 맞히면 열쇠
 const WAIT = 10; // 함께하기: 출발선에서 친구를 기다리는 시간(초)
 
-// 탈 것: 고르는 카트 6가지 (친구 화면에도 같은 모양으로 보인다)
+// 탈 것: 고르는 카트 10가지 (번호 한 자리로 친구에게 보내므로 10개까지) (친구 화면에도 같은 모양으로 보인다)
 export const KARTS = [
   { id: 'kart', emoji: '🏎️', name: '내 색 카트' }, { id: 'f1', emoji: '🏁', name: '레이싱카' }, { id: 'police', emoji: '🚓', name: '경찰차' },
   { id: 'fire', emoji: '🚒', name: '소방차' }, { id: 'dino', emoji: '🦖', name: '공룡 카트' }, { id: 'ufo', emoji: '🛸', name: '우주 카트' },
+  { id: 'super', emoji: '🏎️', name: '번개 슈퍼카' }, { id: 'stripe', emoji: '🏁', name: '스트라이프 GT' }, { id: 'neon', emoji: '🌃', name: '네온 슈퍼카' }, { id: 'jet', emoji: '🚀', name: '제트 로켓카' },
 ];
 // 카트 모양 만들기. mat(색) 으로 재질을 고른다 (친구 카트는 반투명). 돌아가는 바퀴 목록도 돌려준다
 function buildKart(type, color, mat, solid) {
@@ -37,6 +38,38 @@ function buildKart(type, color, mat, solid) {
     add(box(1.5, 0.5, 2.3), '#3fbf52', 0, 0.48, 0); add(box(1.2, 0.7, 0.7), '#3fbf52', 0, 0.85, -1.35); add(box(0.4, 0.12, 0.2), '#ffffff', -0.35, 0.65, -1.72); add(box(0.4, 0.12, 0.2), '#ffffff', 0.35, 0.65, -1.72);
     for (let i = 0; i < 4; i++) { const sp = add(new THREE.ConeGeometry(0.2, 0.45, 4), '#ffd23f', 0, 0.95, 1.0 - i * 0.45); sp.rotation.x = -0.3; }
     const tail = add(new THREE.ConeGeometry(0.3, 1.2, 8), '#3fbf52', 0, 0.55, 1.6); tail.rotation.x = Math.PI / 2; four(0.34, 0.32);
+  } else if (type === 'super') {
+    // 낮고 뾰족한 쐐기 모양 슈퍼카
+    add(box(1.75, 0.32, 2.7), '#ffb000', 0, 0.4, 0.05); const nose = add(box(1.6, 0.2, 0.9), '#ffb000', 0, 0.44, -1.55); nose.rotation.x = 0.18;
+    add(box(1.3, 0.3, 0.12), '#2b2b3a', 0, 0.68, -0.75).rotation.x = -0.6;
+    for (const x of [-0.9, 0.9]) add(box(0.08, 0.2, 0.9), '#2b2b3a', x, 0.45, 0.35);
+    add(box(1.8, 0.08, 0.4), '#2b2b3a', 0, 0.95, 1.25); for (const x of [-0.6, 0.6]) add(box(0.08, 0.35, 0.1), '#2b2b3a', x, 0.75, 1.25);
+    for (const x of [-0.55, 0.55]) add(box(0.4, 0.1, 0.08), '#fff6c8', x, 0.48, -2.0); for (const x of [-0.55, 0.55]) add(box(0.45, 0.1, 0.06), '#ff3030', x, 0.45, 1.42);
+    [[-0.92, 0.85], [0.92, 0.85], [-0.92, -0.95], [0.92, -0.95]].forEach(([x, z]) => wheel(x, z, 0.33, 0.36, '#1d1d26'));
+  } else if (type === 'stripe') {
+    // 파란 GT 스포츠카 + 하얀 줄무늬 + 큰 날개
+    add(box(1.7, 0.4, 2.8), '#1f6fff', 0, 0.45, 0); add(box(1.55, 0.25, 0.8), '#1f6fff', 0, 0.42, -1.65);
+    for (const x of [-0.22, 0.22]) { add(box(0.18, 0.04, 2.8), '#ffffff', x, 0.67, 0); add(box(0.18, 0.04, 0.8), '#ffffff', x, 0.56, -1.65); }
+    add(box(1.35, 0.3, 0.12), '#bde7ff', 0, 0.78, -0.75).rotation.x = -0.5;
+    add(box(2.0, 0.1, 0.5), '#ffffff', 0, 1.1, 1.3); for (const x of [-0.65, 0.65]) add(box(0.1, 0.45, 0.12), '#2b2b3a', x, 0.85, 1.3);
+    for (const x of [-0.55, 0.55]) add(cyl(0.08, 0.08, 0.2, 8), '#9aa0b0', x, 0.35, 1.45).rotation.x = Math.PI / 2;
+    [[-0.92, 0.85], [0.92, 0.85], [-0.92, -0.95], [0.92, -0.95]].forEach(([x, z]) => wheel(x, z, 0.35, 0.38));
+  } else if (type === 'neon') {
+    // 까만 차체에 하늘색 네온 불빛 (밤거리 느낌)
+    add(box(1.7, 0.35, 2.7), '#1b1b2a', 0, 0.42, 0); add(box(1.5, 0.22, 0.8), '#1b1b2a', 0, 0.42, -1.6);
+    for (const x of [-0.86, 0.86]) add(box(0.05, 0.06, 3.3), '#29f0ff', x, 0.44, -0.3); add(box(1.5, 0.06, 0.05), '#ff4fd8', 0, 0.56, -2.0); add(box(1.6, 0.06, 0.05), '#ff4fd8', 0, 0.5, 1.36);
+    add(box(1.3, 0.28, 0.12), '#6b2bff', 0, 0.72, -0.75).rotation.x = -0.55;
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 3.4), new THREE.MeshBasicMaterial({ color: '#29f0ff', transparent: true, opacity: 0.45 })); glow.rotation.x = -Math.PI / 2; glow.position.set(0, 0.04, -0.2); g.add(glow);
+    add(box(1.7, 0.07, 0.35), '#ff4fd8', 0, 0.95, 1.2); for (const x of [-0.55, 0.55]) add(box(0.08, 0.3, 0.08), '#1b1b2a', x, 0.75, 1.2);
+    [[-0.92, 0.85], [0.92, 0.85], [-0.92, -0.95], [0.92, -0.95]].forEach(([x, z]) => wheel(x, z, 0.33, 0.36, '#111118'));
+  } else if (type === 'jet') {
+    // 날개와 불꽃이 달린 로켓 자동차
+    add(box(1.1, 0.45, 2.9), '#e8e8f0', 0, 0.55, 0); const tip = add(new THREE.ConeGeometry(0.5, 1.0, 12), '#e8322d', 0, 0.55, -1.95); tip.rotation.x = -Math.PI / 2;
+    for (const x of [-1, 1]) { const w = add(box(1.0, 0.08, 0.9), '#e8322d', x * 0.95, 0.5, 0.6); w.rotation.z = x * -0.15; }
+    add(box(0.08, 0.7, 0.7), '#e8322d', 0, 1.05, 1.15);
+    for (const x of [-0.3, 0.3]) { add(cyl(0.2, 0.24, 0.4, 12), '#5b5f70', x, 0.55, 1.6).rotation.x = Math.PI / 2; const fl = add(new THREE.ConeGeometry(0.18, 0.7, 10), '#ff9a1f', x, 0.55, 2.1); fl.rotation.x = Math.PI / 2; }
+    add(box(0.9, 0.25, 0.1), '#8fe3ff', 0, 0.85, -0.8).rotation.x = -0.5;
+    four(0.3, 0.3);
   } else if (type === 'ufo') {
     add(cyl(1.25, 1.0, 0.35, 20), '#c9d6e8', 0, 0.75, 0); add(sph(0.75, 16, 10), '#8fe3ff', 0, 1.0, 0.1).scale.y = 0.55;
     for (const x of [-1.4, 1.4]) add(box(0.6, 0.08, 0.9), '#5b6cff', x, 0.75, 0.2);
@@ -45,7 +78,7 @@ function buildKart(type, color, mat, solid) {
   } else {
     add(box(1.5, 0.45, 2.3), color, 0, 0.45, 0); add(box(1.1, 0.6, 0.18), '#ffd23f', 0, 0.85, 0.95); add(box(1.6, 0.12, 0.5), '#2b2b3a', 0, 0.75, -1.1); four(0.34, 0.32);
   }
-  return { g, wheels, rider: type === 'ufo' ? 1.45 : type === 'fire' ? 1.35 : type === 'dino' ? 1.25 : type === 'police' ? 1.0 : 1.0, float: type === 'ufo' };
+  return { g, wheels, rider: type === 'ufo' ? 1.45 : type === 'fire' ? 1.35 : type === 'dino' ? 1.25 : type === 'police' ? 1.0 : type === 'jet' ? 1.05 : /^(super|stripe|neon)$/.test(type) ? 0.9 : 1.0, float: type === 'ufo' };
 }
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
