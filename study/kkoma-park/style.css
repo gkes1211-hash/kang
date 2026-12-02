@@ -593,3 +593,8 @@ button.pill { pointer-events: auto; }
 .mk-btns button { border: 4px solid var(--brown); border-radius: 16px; background: #fff; box-shadow: 0 4px 0 var(--brown); cursor: pointer; }
 .mk-btns .ok { background: var(--green); } .mk-btns .ok:disabled { opacity: .6; }
 .mk-mis small { font-size: 14px; color: #6b8a5a; }
+
+/* 이름을 안 쓰고 들어가려 할 때 */
+.text-in.need { border-color: #e8574d; background: #fff0ee; animation: nameShake 0.4s; }
+.text-in.need::placeholder { color: #e8574d; }
+@keyframes nameShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
