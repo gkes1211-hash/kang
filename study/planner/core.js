@@ -243,10 +243,10 @@ HB.applyMomPacket = (K, p) => {
   K.momAt = p.at; K.linked = true;
 };
 
-/* 아이 → 엄마: 최근 8일 체크·메모·아이가 적은 할 일, 숙제 상태, 보상 받기 요청, 한마디 */
+/* 아이 → 엄마: 오늘 포함 최근 14일 체크·메모·아이가 적은 할 일, 숙제 상태, 보상 받기 요청, 한마디 */
 HB.kidPacket = (K, date, note) => {
   const t = HB.today(), days = {};
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 14; i++) {
     const k = HB.addDays(t,-i), d = K.days[k]; if (!d) continue;
     days[k] = {ids:d.items.map(x => x.id), done:Object.keys(d.done||{}).filter(id => d.done[id]), memo:d.memo || {},
       add:d.items.filter(x => x.src === 'k'), del:Object.keys(d.del || {})};
