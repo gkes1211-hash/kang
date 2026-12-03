@@ -1,6 +1,6 @@
 // 꼬마 탐험대 공원: 첫 화면 → 캐릭터 꾸미기 → 3D 공원(혼자 / 친구들과) 또는 선생님 화면
 import { World, AREAS } from './world.js';
-import { SUBJECTS, SUBJECT, STAMPS_TO_FLY, puzzlesFor, finalPuzzles, JOBS, JOB, jobPuzzles, raceQuestions, raceBand, raceTopicCount, RACE_TOPICS } from './content.js';
+import { SUBJECTS, SUBJECT, STAMPS_TO_FLY, puzzlesFor, stagesFor, finalPuzzles, JOBS, JOB, jobPuzzles, raceQuestions, raceBand, raceTopicCount, RACE_TOPICS } from './content.js';
 import { Race, RACE_N, RACE_PASS } from './race.js';
 import { ISLANDS } from './islands.js';
 import { openPuzzle } from './puzzles.js';
@@ -527,14 +527,34 @@ function pickJob(onPick) {
   `, [['나중에 할래요', null, 'ghost']]);
   $('modal').querySelectorAll('.job-card').forEach((b) => b.addEventListener('click', () => { $('modal').hidden = true; $('modal').innerHTML = ''; if (world) world.paused = false; onPick(b.dataset.job); }));
 }
-function enterZone(subj, jobId = null) {
+// 🧩 단계 고르기 판: 깬 단계 + 다음 단계까지 열려 있다 (엔트리 미션처럼)
+function pickStage(subj, onPick) {
+  const names = stagesFor(subj, me.grade);
+  const done = prog.stage[subj] | 0; const all = done >= names.length;
+  sfx.pop?.();
+  modal(`
+    <div class="m-emoji">${SUBJECT[subj].emoji}</div>
+    <h2>몇 단계를 해 볼까?</h2>
+    <p>단계를 깨면 다음 단계가 열려요. 깬 단계는 언제든 다시 할 수 있어요!</p>
+    <div class="stage-grid">${names.map((n, i) => {
+      const open = all || i <= done; const clear = all || i < done; const next = !all && i === done;
+      const [num, ...rest] = n.split(' ');
+      return `<button type="button" class="stage-card${clear ? ' done' : ''}${next ? ' next' : ''}" data-stage="${i}"${open ? '' : ' disabled'}><b>${esc(num)}</b>${esc(rest.join(' '))}<small>${clear ? '✅ 깼어요' : next ? '⭐ 도전!' : '🔒 잠겨 있어요'}</small></button>`;
+    }).join('')}</div>
+  `, [['나중에 할래요', null, 'ghost']]);
+  $('modal').querySelectorAll('.stage-card:not([disabled])').forEach((b) => b.addEventListener('click', () => { $('modal').hidden = true; $('modal').innerHTML = ''; if (world) world.paused = false; onPick(Number(b.dataset.stage)); }));
+}
+function enterZone(subj, jobId = null, stagePick = null) {
   const area = `zone:${subj}`;
   let z = zones[subj];
   if (subj === 'job' && (!z || z.taken) && !jobId) { pickJob((j) => enterZone('job', j)); return; }
+  // 단계가 있는 블록놀이터는 새로 시작할 때(아직 상자를 하나도 안 열었을 때) 단계를 고른다
+  if (stagePick == null && stagesFor(subj, me.grade) && (!z || z.taken || !z.solved.some(Boolean))) { pickStage(subj, (st) => enterZone(subj, null, st)); return; }
   // 다 풀고 열쇠까지 받은 구역은 다시 들어오면 새 문제
-  if (!z || z.taken) {
-    const puzzles = subj === 'job' ? jobPuzzles(jobId, me.grade) : puzzlesFor(subj, me.grade, prog.stage[subj] | 0);
-    z = zones[subj] = { puzzles, solved: [false, false, false], wrong: 0, hints: 0, taken: false, stage: prog.stage[subj] | 0, job: jobId };
+  if (!z || z.taken || stagePick != null) {
+    const stage = stagePick ?? (prog.stage[subj] | 0);
+    const puzzles = subj === 'job' ? jobPuzzles(jobId, me.grade) : puzzlesFor(subj, me.grade, stage);
+    z = zones[subj] = { puzzles, solved: [false, false, false], wrong: 0, hints: 0, taken: false, stage, job: jobId };
     resetZoneView(subj);
   }
   world.goTo(area);
@@ -546,7 +566,9 @@ function enterZone(subj, jobId = null) {
     toast(`${s.host} ${s.hostName}: "${j.say} 미션 상자 3개를 열어 봐!"`, 5200); speak(`${j.say}`);
     return;
   }
-  if (s.stages) world.setBoardText(area, `스테이지 ${(z.stage | 0) + 1} · 상자 3개를 열면 다음 스테이지! · ${me.grade}학년`);
+  const sn = stagesFor(subj, me.grade);
+  if (sn) world.setBoardText(area, `${sn[(z.stage | 0) % sn.length]} · 상자 3개를 열면 다음 단계! · ${me.grade}학년`);
+  else if (s.stages) world.setBoardText(area, `스테이지 ${(z.stage | 0) + 1} · 상자 3개를 열면 다음 스테이지! · ${me.grade}학년`);
   else world.setBoardText(area, times ? `도장 ✅ · 또 깨면 열쇠 하나 더! · ${me.grade}학년` : `보물 상자 3개를 열면 열쇠! · ${me.grade}학년`);
   toast(`${s.host} ${s.hostName}: "${s.hello}"`, 5200);
   speak(s.hello);
@@ -599,7 +621,7 @@ function takeKey(subj, buttons = null) {
   prog.keys += 1;
   prog.stamps[subj] = (prog.stamps[subj] | 0) + 1;
   prog.stars[subj] = Math.max(prog.stars[subj] || 0, stars);
-  if (SUBJECT[subj].stages) prog.stage[subj] = (z.stage | 0) + 1;
+  if (SUBJECT[subj].stages) prog.stage[subj] = Math.max(prog.stage[subj] | 0, (z.stage | 0) + 1); // 깬 단계를 다시 해도 진도는 줄지 않는다
   const newJob = subj === 'job' && z.job && !prog.jobs[z.job] ? JOB[z.job] : null;
   if (subj === 'job' && z.job) prog.jobs[z.job] = true;
   saveProg();
