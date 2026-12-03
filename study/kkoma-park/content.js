@@ -32,7 +32,7 @@ export const SUBJECTS = [
   { id: 'sci', name: '반짝 별 실험실', short: '과학', emoji: '🔬', color: '#2bb5c8', host: '🐙', hostName: '문어 박사', hello: '실험실이 엉망진창이야! 과학 수수께끼를 풀어서 정리해 줘!', island: 'study' },
   { id: 'code', name: '삐뽀 로봇 공장', short: '코딩', emoji: '🤖', color: '#7b6cf0', host: '🐧', hostName: '펭귄 공장장', hello: '삐뽀삐뽀! 로봇이 길을 잃었어. 명령 블록으로 열쇠까지 데려가 줘!', island: 'coding', stages: true },
   { id: 'turtle', name: '거북이 그림 공방', short: '그림 코딩', emoji: '🐢', color: '#2bab6b', host: '🐢', hostName: '거북이 화가', hello: '안녕! 나는 그림 그리는 거북이야. 명령 블록으로 나를 움직여서 본보기 그림을 똑같이 그려 줘!', island: 'coding', stages: true },
-  { id: 'bug', name: '나만의 블록놀이터', short: '만들기', emoji: '🧩', color: '#e8574d', host: '🦝', hostName: '너구리 선생님', hello: '블록을 쌓아서 내 캐릭터를 깃발까지 데려가 봐! 단계마다 새 블록이 하나씩 늘어나. 어려우면 💡 힌트!', island: 'coding', stages: true },
+  { id: 'bug', name: '나만의 블록놀이터', short: '만들기', emoji: '🧩', color: '#e8574d', host: '🦝', hostName: '너구리 선생님', hello: '내 캐릭터가 먼저 본보기를 보여 줄 거야. 똑같이 움직이게 블록을 쌓아 봐! 어려우면 💡 힌트!', island: 'coding', stages: true },
   { id: 'music', name: '딩동 음악 무대', short: '음악', emoji: '🎤', color: '#f06aa8', host: '🐦', hostName: '꾀꼬리 가수', hello: '오늘 밤 공연인데 악보가 흩어졌어! 노래로 금고를 열어 줘!', island: 'play' },
   { id: 'art', name: '무지개 물감 공방', short: '미술', emoji: '🌈', color: '#ff9346', host: '🦊', hostName: '여우 화가', hello: '무지개 색이 사라졌어! 물감을 섞어서 색을 되찾아 줄래?', island: 'play' },
   { id: 'pe', name: '튼튼 운동장', short: '체육', emoji: '⚽', color: '#5cbf3c', host: '🐯', hostName: '호랑이 코치', hello: '어흥! 몸을 움직여야 상자가 열린다! 준비됐지?', island: 'play' },
