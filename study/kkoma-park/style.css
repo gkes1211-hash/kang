@@ -527,6 +527,7 @@ button.pill { pointer-events: auto; }
 .race-hud.waiting .rh-q, .race-hud.waiting .rh-ans { visibility: hidden; }
 /* 퀴즈 레이싱: 탈 것·퀴즈 고르기 */
 .rh-pick { position: absolute; right: 16px; top: 62px; bottom: 16px; width: min(520px, 58vw); pointer-events: auto; overflow-y: auto; background: var(--cream); border: 5px solid var(--brown); border-radius: 26px; box-shadow: 0 6px 0 var(--brown); padding: 10px 16px 14px; display: flex; flex-direction: column; gap: 8px; }
+.rh-pick .rp-hello { margin: 2px 0 2px; padding: 8px 12px; background: #fff; border: 3px solid #e2cfb0; border-radius: 16px; font-size: 16px; line-height: 1.35; }
 .rh-pick h3 { margin: 4px 0 0; font-weight: 400; font-size: 22px; }
 .rp-karts, .rp-topics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .rp-topics { grid-template-columns: repeat(2, 1fr); }
@@ -540,6 +541,9 @@ button.pill { pointer-events: auto; }
 .rh-pick .on { border-color: var(--brown); background: #fff3c4; box-shadow: 0 0 0 4px var(--gold); }
 .rp-go { margin-top: auto; border: 5px solid var(--brown); border-radius: 22px; background: linear-gradient(#ffe27a, #ffc93c); font-size: 26px; padding: 10px; box-shadow: 0 6px 0 var(--brown); cursor: pointer; }
 @media (max-width: 760px) { .rh-pick { left: 10px; right: 10px; width: auto; top: auto; max-height: 64vh; } }
+/* 고르기 창이 열려 있으면 알림 말풍선은 창 왼쪽 빈 곳에 (넓은 화면) / 창 위쪽에 짧게 (좁은 화면) */
+@media (min-width: 761px) { #screen-game:has(.rh-pick) .toast { left: calc((100% - min(520px, 58vw) - 16px) / 2); max-width: calc(100% - min(520px, 58vw) - 48px); font-size: 18px; } }
+@media (max-width: 760px) { #screen-game:has(.rh-pick) .toast { font-size: 15px; padding: 6px 12px; max-height: 22vh; overflow: hidden; } }
 /* 코딩: 엔트리처럼 세로로 쌓이는 블록 */
 .pz-card:has(.pz-code) { max-width: 900px; }
 .pz-code { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 12px; align-items: start; }

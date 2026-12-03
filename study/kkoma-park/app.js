@@ -465,9 +465,10 @@ function startRace() {
     getQuestions: (topic) => raceQuestions(me.grade, topic), topics, band: raceBand(me.grade), grade: me.grade, look: me.look, host: $('screen-game'), sfx, beep, speak, onEnd: endRace, together: mode === 'online',
     kart: store.get(`race.kart.${me.name}`, 'kart'), topic: store.get(`race.topic.${me.name}`, 'all'),
     onPick: (k, t) => { store.set(`race.kart.${me.name}`, k); store.set(`race.topic.${me.name}`, t); },
+    hello: `${SUBJECT.race.host} ${SUBJECT.race.hostName}: "${SUBJECT.race.hello}"`, // 고르기 창 위에 보여 준다 (떠 있는 말풍선은 창과 겹친다)
   });
   world.external = race;
-  const s = SUBJECT.race; toast(`${s.host} ${s.hostName}: "${s.hello}"`, 4500); speak(s.hello);
+  speak(SUBJECT.race.hello);
 }
 function endRace(res) {
   if (!race) return;
