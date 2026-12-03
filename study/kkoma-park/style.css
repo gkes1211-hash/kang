@@ -603,7 +603,7 @@ button.pill { pointer-events: auto; }
 .text-in.need::placeholder { color: #e8574d; }
 @keyframes nameShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
 .grades.need { border-radius: 18px; outline: 4px solid #e8574d; outline-offset: 4px; background: #fff0ee; animation: nameShake 0.4s; }
-/* 🧩 블록놀이터 본보기 따라 만들기: 왼쪽 무대 · 가운데 꾸러미 · 오른쪽 조립판 (엔트리 미션 해결하기처럼) */
+/* 🧩 블록놀이터 따라 해봐: 왼쪽 무대 · 가운데 꾸러미 · 오른쪽 조립판 (엔트리 미션 해결하기처럼) */
 .mk-tag { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); padding: 2px 12px; border-radius: 999px; font-size: 16px; color: #fff; }
 .mk-tag.model { background: #7b5cd6; }
 .mk-tag.mine { background: #36b37e; }
