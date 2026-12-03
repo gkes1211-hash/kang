@@ -629,6 +629,10 @@ button.pill { pointer-events: auto; }
 .bp-foot.k-q { background: #9a9a9a; }
 .mk-mis small { font-size: 15px; color: #6b5546; }
 @media (max-width: 900px) { .mk-ws2 { grid-template-columns: 1fr 1fr; } .mk-ws2 .mk-left { grid-column: 1 / -1; } }
-.mk-out { cursor: pointer; opacity: 0.85; border-color: #e0a63a; color: #a0701c; background: #fff6e0; }
-.mk-out:hover { opacity: 1; background: #ffeec2; }
-.bp-c > .bp-foot { cursor: pointer; }
+/* 🧩 끌어다 놓기 */
+.mk-pal .bp-blk, .mk-asm .bp-blk { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.mk-asm .bp-in > .bp-list:empty { min-height: 26px; }
+.mk-asm .mk-script > .bp-list:empty { min-height: 14px; }
+.mk-ghost { position: fixed; z-index: 9999; pointer-events: none; opacity: 0.85; filter: drop-shadow(0 8px 10px rgba(0,0,0,.3)); transform: rotate(-2deg); text-align: left; }
+.mk-mark { position: fixed; z-index: 9998; height: 8px; border-radius: 4px; background: #ffd23f; box-shadow: 0 0 0 2px #fff, 0 0 10px #ffb300; pointer-events: none; }
+.pz-make.mk-dragging, .pz-make.mk-dragging * { cursor: grabbing !important; }

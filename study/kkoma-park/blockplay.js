@@ -140,82 +140,131 @@ export function makePuzzle(pz, api) {
     return true;
   }
 
-  // ---------- 조립판 (시작 블록 여러 개 + 반복·만약 안) ----------
+  // ---------- 조립판: 엔트리처럼 블록을 끌어다 붙인다 ----------
+  // 꾸러미 → 조립판: 새 블록 / 조립판 안: 그 블록과 아래 블록들이 같이 움직임 / 꾸러미로 끌어다 놓으면 지우기
   let scripts = [];
-  let tgt = null; let sel = null;
-  const listAt = (t) => { if (!t || !scripts[t.si]) return null; let list = scripts[t.si].body; for (const i of t.path) list = list[i]?.body; return list || null; };
   const make = (t) => ({ t, ...(DEF[t].def || {}), ...(DEF[t].c ? { body: [] } : {}) });
-  function addBlock(t) {
-    if (busy) return;
-    if (pz.max && countBlocks(scripts) + (scripts.length || DEF[t].hat ? 0 : 1) >= pz.max) { api.say(`🧱 블록은 ${pz.max}개까지만 쓸 수 있어요. 🔁 반복하기로 줄여 봐요!`, 'hint'); return; }
-    const d = DEF[t];
-    if (d.hat) { scripts.push({ hat: make(t), body: [] }); tgt = { si: scripts.length - 1, path: [] }; }
-    else {
-      if (!scripts.length) { scripts.push({ hat: make('start'), body: [] }); tgt = { si: 0, path: [] }; }
-      if (!listAt(tgt)) tgt = { si: scripts.length - 1, path: [] };
-      const list = listAt(tgt); list.push(make(t));
-      if (d.c) tgt = { si: tgt.si, path: [...tgt.path, list.length - 1] }; // 반복·만약 안으로
-    }
-    sel = null; beep(620, 0.05, 'square', 0.05); draw();
-  }
+  const popLast = (list) => { const b = list.at(-1); if (!b) return false; if (b.body && b.body.length) return popLast(b.body); list.pop(); return true; };
   function del() {
-    if (busy) return;
-    if (sel) { if (sel.hatOf != null) scripts.splice(sel.hatOf, 1); else sel.list.splice(sel.list.indexOf(sel.b), 1); sel = null; tgt = scripts.length ? { si: scripts.length - 1, path: [] } : null; draw(); return; }
-    const list = listAt(tgt);
-    if (list && list.length) list.pop();
-    else if (tgt && tgt.path.length) { const parent = listAt({ si: tgt.si, path: tgt.path.slice(0, -1) }); parent.splice(tgt.path.at(-1), 1); tgt = { si: tgt.si, path: tgt.path.slice(0, -1) }; }
-    else if (tgt) { scripts.splice(tgt.si, 1); tgt = scripts.length ? { si: scripts.length - 1, path: [] } : null; }
-    draw();
+    if (busy || !scripts.length) return;
+    if (!popLast(scripts.at(-1).body)) scripts.pop();
+    beep(300, 0.05, 'square', 0.04); draw();
   }
-  const same = (a, b) => a && b && a.si === b.si && a.path.join() === b.path.join();
   function draw() {
     asm.innerHTML = '';
-    if (!scripts.length) asm.append(el('div', 'bp-tip', '👈 블록을 눌러 쌓아요. 첫 블록을 누르면 ▶ 시작 블록이 저절로 생겨요.<br>블록 안의 <b class="bv">하얀 값</b>을 누르면 바꿀 수 있어요.<br>🔁 반복하기·❓ 만약을 누르면 그 <b>안</b>에 쌓여요. 밖으로 나오려면 그 아래 <b>⬇ 밖에 쌓아요</b> 칸을 눌러요.'));
+    if (!scripts.length) asm.append(el('div', 'bp-tip', '👈 꾸러미의 블록을 <b>끌어다</b> 여기에 놓아요. 첫 블록을 놓으면 ▶ 시작 블록이 저절로 생겨요.<br>블록을 다른 블록 <b>바로 아래</b>에 가져가면 착 붙어요. 🔁 반복하기 <b>안</b>에도 넣을 수 있어요.<br>블록 안의 <b class="bv">하얀 값</b>을 누르면 바꿀 수 있고, 꾸러미로 끌어다 놓으면 지워져요.'));
     scripts.forEach((sc, si) => {
       const col = el('div', 'bp-script mk-script');
-      col.append(blk(sc.hat, { si, path: [] }, null, si), list(sc.body, { si, path: [] }));
+      col.append(blk(sc.hat, null, si), list(sc.body));
       asm.append(col);
     });
     const n = countBlocks(scripts);
     used.textContent = pz.max ? `🧱 쓴 블록 ${n} / ${pz.max}` : `🧱 쓴 블록 ${n}개`;
     used.classList.toggle('full', !!pz.max && n >= pz.max);
-    asm.scrollTop = asm.scrollHeight;
   }
-  function list(blocks, at) {
-    const box = el('div', 'bp-list');
-    blocks.forEach((b, i) => {
+  function list(blocks) {
+    const box = el('div', 'bp-list'); box._list = blocks;
+    blocks.forEach((b) => {
       if (DEF[b.t].c) {
-        const inner = { si: at.si, path: [...at.path, i] };
-        const c = el('div', `bp-c c-${DEF[b.t].k}`);
-        c.append(blk(b, inner, blocks));
-        const inWrap = el('div', 'bp-in'); inWrap.append(list(b.body, inner)); const foot = el('div', `bp-foot k-${DEF[b.t].k}`);
-        foot.addEventListener('click', () => { if (!busy) { tgt = at; sel = null; draw(); } }); // 반복·만약의 아래 테두리를 누르면 밖으로
-        c.append(inWrap, foot);
+        const c = el('div', `bp-c c-${DEF[b.t].k}`); c._b = b; c._owner = blocks;
+        c.append(blk(b, blocks));
+        const inWrap = el('div', 'bp-in'); inWrap.append(list(b.body)); c.append(inWrap, el('div', `bp-foot k-${DEF[b.t].k}`));
         box.append(c);
-      } else box.append(blk(b, at, blocks));
+      } else box.append(blk(b, blocks));
     });
-    if (same(at, tgt)) box.append(el('div', 'bp-slot', '＋ 다음 블록은 여기에'));
-    else if (tgt && tgt.si === at.si && tgt.path.length === at.path.length + 1 && tgt.path.join().startsWith(at.path.join())) {
-      // 지금 반복·만약 안에 쌓고 있으면, 그 바로 아래에 '밖으로 나가기' 자리를 보여 준다
-      const name = blocks[tgt.path.at(-1)]?.t === 'if' ? '❓ 만약' : '🔁 반복하기';
-      const out = el('div', 'bp-slot dim mk-out', `⬇ 여기를 누르면 ${name} <b>밖</b>(아래)에 쌓아요`);
-      out.addEventListener('click', () => { if (!busy) { tgt = at; sel = null; beep(520, 0.04, 'square', 0.05); draw(); } });
-      box.append(out);
-    }
     return box;
   }
-  function blk(b, at, owner, hatOf = null) {
+  function blk(b, owner, hatOf = null) {
     const d = DEF[b.t];
-    const e = el('div', `bp-blk k-${d.k}${d.hat ? ' hat' : ''}${sel && sel.b === b ? ' mk-sel' : ''}`, d.label(b));
-    e.addEventListener('click', (ev) => {
-      if (busy) return;
-      const ed = ev.target.closest('.ed');
-      if (ed) { editValue(b, ed.dataset.p, ed); return; }
-      if (d.c || d.hat) tgt = at; // 반복·만약·시작 블록을 누르면 그 안(아래)에 쌓는다
-      sel = d.hat ? { b, hatOf } : { b, list: owner };
-      draw();
-    });
+    const e = el('div', `bp-blk k-${d.k}${d.hat ? ' hat' : ''}`, d.label(b));
+    e.addEventListener('click', (ev) => { if (busy || dragged) return; const ed = ev.target.closest('.ed'); if (ed) editValue(b, ed.dataset.p, ed); });
+    e.addEventListener('pointerdown', (ev) => grab(ev, e, hatOf != null ? { hat: hatOf } : { b, owner }));
     return e;
+  }
+
+  // ---------- 끌어다 놓기 ----------
+  let drag = null; let dragged = false;
+  const ghost = el('div', 'mk-ghost bp-script'); const mark = el('div', 'mk-mark');
+  function grab(ev, src, from) {
+    if (busy || ev.button > 0) return;
+    const r = src.getBoundingClientRect();
+    drag = { from, x0: ev.clientX, y0: ev.clientY, dx: ev.clientX - r.left, dy: ev.clientY - r.top, w: r.width, on: false, id: ev.pointerId, src };
+    dragged = false;
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', drop); window.addEventListener('pointercancel', drop);
+  }
+  function lift() {
+    // 실제로 움직이기 시작했을 때: 옮길 블록 묶음을 정하고 조립판에서 뺀다
+    const f = drag.from;
+    if (f.t) {
+      const d = DEF[f.t];
+      const extra = d.hat || scripts.length ? 0 : 1;
+      if (pz.max && countBlocks(scripts) + extra >= pz.max) { api.say(`🧱 블록은 ${pz.max}개까지만 쓸 수 있어요. 🔁 반복하기로 줄여 봐요!`, 'hint'); return false; }
+      drag.items = d.hat ? null : [make(f.t)]; drag.hat = d.hat ? { hat: make(f.t), body: [] } : null;
+    } else if (f.hat != null) {
+      drag.hat = scripts.splice(f.hat, 1)[0]; drag.back = () => scripts.splice(Math.min(f.hat, scripts.length), 0, drag.hat);
+    } else {
+      const i = f.owner.indexOf(f.b); drag.items = f.owner.splice(i); drag.back = () => f.owner.splice(i, 0, ...drag.items);
+    }
+    ghost.innerHTML = ''; ghost.style.width = `${Math.max(150, drag.w)}px`;
+    if (drag.hat) ghost.append(blk(drag.hat.hat, null, 0), list(drag.hat.body)); else ghost.append(list(drag.items));
+    document.body.append(ghost, mark); card.classList.add('mk-dragging'); card.querySelector('.mk-pop')?.remove();
+    draw(); return true;
+  }
+  const inside = (e, x, y) => { const r = e.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+  // 붙일 수 있는 자리 중 끌고 있는 블록 왼쪽 위 모서리에 가장 가까운 곳
+  function nearest(x, y) {
+    let best = null; let bd = Infinity;
+    for (const box of asm.querySelectorAll('.bp-list')) {
+      const kids = [...box.children]; const br = box.getBoundingClientRect();
+      const pts = kids.map((k, i) => ({ i, top: k.getBoundingClientRect().top, left: k.getBoundingClientRect().left }));
+      const last = kids.at(-1);
+      pts.push({ i: kids.length, top: last ? last.getBoundingClientRect().bottom : br.top, left: br.left });
+      for (const p of pts) {
+        const ddx = x - p.left; const ddy = y - p.top;
+        if (ddx < -50 || ddx > 170 || Math.abs(ddy) > 42) continue;
+        const dist = ddy * ddy + ddx * ddx * 0.15;
+        if (dist < bd) { bd = dist; best = { list: box._list, i: p.i, top: p.top, left: p.left, w: br.width }; }
+      }
+    }
+    return best;
+  }
+  function move(ev) {
+    if (!drag || ev.pointerId !== drag.id) return;
+    if (!drag.on) {
+      if (Math.hypot(ev.clientX - drag.x0, ev.clientY - drag.y0) < 6) return;
+      drag.on = true; dragged = true;
+      if (!lift()) { end(); return; }
+    }
+    ev.preventDefault();
+    const gx = ev.clientX - drag.dx; const gy = ev.clientY - drag.dy;
+    ghost.style.left = `${gx}px`; ghost.style.top = `${gy}px`;
+    // 조립판 가장자리에 가면 저절로 넘기기
+    const ar = asm.getBoundingClientRect();
+    if (inside(asm, ev.clientX, ev.clientY)) { if (ev.clientY < ar.top + 30) asm.scrollTop -= 12; else if (ev.clientY > ar.bottom - 30) asm.scrollTop += 12; }
+    drag.spot = null; mark.hidden = true;
+    if (drag.hat) return;
+    const s = inside(asm, ev.clientX, ev.clientY) ? nearest(gx, gy) : null;
+    if (s) { drag.spot = s; mark.hidden = false; mark.style.left = `${s.left}px`; mark.style.top = `${s.top - 4}px`; mark.style.width = `${Math.max(120, s.w)}px`; }
+  }
+  function end() {
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', drop); window.removeEventListener('pointercancel', drop);
+    ghost.remove(); mark.remove(); card.classList.remove('mk-dragging'); drag = null;
+    setTimeout(() => { dragged = false; }, 0);
+  }
+  function drop(ev) {
+    if (!drag || ev.pointerId !== drag.id) return;
+    if (!drag.on) { if (drag.from.t) api.say('👉 블록을 꾹 누른 채 오른쪽 조립판으로 <b>끌어다</b> 놓아요!', 'hint'); end(); return; }
+    const overAsm = inside(asmBox, ev.clientX, ev.clientY);
+    if (drag.hat) {
+      if (overAsm) { if (!drag.back) scripts.push(drag.hat); else drag.back(); beep(620, 0.05, 'square', 0.05); }
+      else if (drag.back) beep(200, 0.08, 'sawtooth', 0.04); // 꾸러미 쪽에 놓으면 지우기
+    } else if (drag.spot) { drag.spot.list.splice(drag.spot.i, 0, ...drag.items); beep(620, 0.05, 'square', 0.05); }
+    else if (overAsm && !scripts.length) { scripts.push({ hat: make('start'), body: drag.items }); beep(620, 0.05, 'square', 0.05); }
+    else if (overAsm) {
+      if (drag.back) drag.back();
+      api.say('🧲 블록을 다른 블록 <b>바로 아래</b>에 가까이 가져가면 착 붙어요!', 'hint');
+    } else if (drag.back) beep(200, 0.08, 'sawtooth', 0.04); // 조립판 밖(꾸러미)에 놓으면 지우기
+    end(); draw();
   }
   function editValue(b, name, anchor) {
     card.querySelector('.mk-pop')?.remove();
@@ -228,7 +277,7 @@ export function makePuzzle(pz, api) {
   }
   // 꾸러미: 이 미션에서 쓰는 블록만
   pal.append(el('div', 'mk-cat k-move', '블록 꾸러미'));
-  for (const t of pz.blocks) { const e = el('div', `bp-blk k-${DEF[t].k}${DEF[t].hat ? ' hat' : ''}`, plain(make(t))); e.addEventListener('click', () => addBlock(t)); pal.append(e); }
+  for (const t of pz.blocks) { const e = el('div', `bp-blk k-${DEF[t].k}${DEF[t].hat ? ' hat' : ''}`, plain(make(t))); e.addEventListener('pointerdown', (ev) => grab(ev, e, { t })); pal.append(e); }
 
   // ---------- 힌트: 정답 자리를 ? 로, 누를 때마다 한 칸씩 ----------
   function drawHint() {
@@ -276,7 +325,7 @@ export function makePuzzle(pz, api) {
   runB.addEventListener('click', run);
   showB.addEventListener('click', () => { if (!busy) perform(sol, '👀 따라 해봐'); });
   delB.addEventListener('click', del);
-  clrB.addEventListener('click', () => { if (busy) return; scripts = []; tgt = null; sel = null; resetStage(); draw(); });
+  clrB.addEventListener('click', () => { if (busy) return; scripts = []; resetStage(); draw(); });
   api.setCleanup(() => { token += 1; });
   if (/[?&]debug/.test(location.search)) window.__mk = { get scripts() { return scripts; }, set scripts(s) { scripts = s; draw(); }, sol, run, want };
   resetStage(); draw();
