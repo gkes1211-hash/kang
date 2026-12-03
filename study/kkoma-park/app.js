@@ -35,13 +35,13 @@ if (ios && !installed) $('ios-hint').hidden = false;
 if (/Windows/.test(navigator.userAgent) && !installed) $('win-shortcut').hidden = false;
 
 // ---------------- 나 ----------------
-const me = { name: store.get('name', ''), grade: Math.min(6, Math.max(1, Number(store.get('grade', '3')) || 3)), look: null };
+const me = { name: store.get('name', ''), grade: 0, look: null }; // 학년도 매번 새로 고른다 (0 = 아직 안 고름)
 // 한 컴퓨터를 여러 아이가 번갈아 쓰므로 이름 칸은 늘 비워 두고 새로 쓰게 한다 (같은 학년·이름을 쓰면 그 아이 기록이 이어진다)
 $('name').value = '';
 $('name').addEventListener('input', (e) => e.target.classList.remove('need'));
 $('code').value = Q.get('code') || '';
 function paintGrades() { document.querySelectorAll('.grades button').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.grade) === me.grade))); }
-document.querySelectorAll('.grades button').forEach((b) => b.addEventListener('click', () => { me.grade = Number(b.dataset.grade); store.set('grade', me.grade); paintGrades(); sfx.pop(); }));
+document.querySelectorAll('.grades button').forEach((b) => b.addEventListener('click', () => { me.grade = Number(b.dataset.grade); document.querySelector('.grades').classList.remove('need'); paintGrades(); sfx.pop(); }));
 paintGrades();
 function readName() { me.name = cleanName($('name').value); if (!$('name').value.trim()) $('name').value = me.name; store.set('name', me.name); }
 function show(id) { document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id)); window.scrollTo(0, 0); }
@@ -828,6 +828,7 @@ function netStatus(s) {
 // ---------------- 첫 화면 단추 ----------------
 function beginWith(after) {
   if (!$('name').value.trim()) { const n = $('name'); homeError('✏️ 내 별명(이름)을 먼저 써 주세요.'); n.placeholder = '✏️ 이름을 먼저 써 주세요!'; n.classList.remove('need'); void n.offsetWidth; n.classList.add('need'); n.scrollIntoView({ block: 'center', behavior: 'smooth' }); n.focus(); return; }
+  if (!me.grade) { const g = document.querySelector('.grades'); homeError('🎒 몇 학년인지 눌러 주세요.'); g.classList.remove('need'); void g.offsetWidth; g.classList.add('need'); g.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
   readName(); homeError('');
   prog = loadProg();
   me.look = loadLook();
