@@ -102,6 +102,12 @@ export function jobPuzzles(jobId, grade) {
 
 // 코딩 섬 건물은 stage(몇 번째로 깼는지)에 따라 다음 단계 문제가 차례로 나온다
 const nth = (list, i) => list[((i % list.length) + list.length) % list.length];
+// 단계 고르기 판에 쓸 단계 이름 (블록놀이터)
+export function stagesFor(subj, grade) {
+  if (subj !== 'bug') return null;
+  const band = grade <= 2 ? 0 : grade <= 4 ? 1 : 2;
+  return BLOCK_MISSIONS[band].filter((m) => m.no === 1).map((m) => m.stageName);
+}
 export function puzzlesFor(subj, grade, stage = 0) {
   const g = g6(grade);
   switch (subj) {

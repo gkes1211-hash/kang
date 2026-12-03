@@ -629,3 +629,22 @@ button.pill { pointer-events: auto; }
 .bp-foot.k-q { background: #9a9a9a; }
 .mk-mis small { font-size: 15px; color: #6b5546; }
 @media (max-width: 900px) { .mk-ws2 { grid-template-columns: 1fr 1fr; } .mk-ws2 .mk-left { grid-column: 1 / -1; } }
+/* 🧩 끌어다 놓기 */
+.mk-pal .bp-blk, .mk-asm .bp-blk { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.mk-asm .bp-in > .bp-list:empty { min-height: 26px; }
+.mk-asm .mk-script > .bp-list:empty { min-height: 14px; }
+.mk-ghost { position: fixed; z-index: 9999; pointer-events: none; opacity: 0.85; filter: drop-shadow(0 8px 10px rgba(0,0,0,.3)); transform: rotate(-2deg); text-align: left; }
+.mk-mark { position: fixed; z-index: 9998; height: 8px; border-radius: 4px; background: #ffd23f; box-shadow: 0 0 0 2px #fff, 0 0 10px #ffb300; pointer-events: none; }
+.pz-make.mk-dragging, .pz-make.mk-dragging * { cursor: grabbing !important; }
+/* 🧩 단계 고르기 판 */
+.stage-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 10px 0 4px; }
+.stage-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 18px; border: 4px solid #e8574d; background: #fff; box-shadow: 0 5px 0 #e8574d; font: inherit; font-size: 18px; color: var(--brown); cursor: pointer; }
+.stage-card b { font-size: 22px; color: #e8574d; }
+.stage-card small { font-size: 14px; }
+.stage-card.done { background: #fff8d6; }
+.stage-card.done small { color: #2f8f5a; }
+.stage-card.next { background: #ffeceb; animation: stagePulse 1.4s ease-in-out infinite; }
+@keyframes stagePulse { 50% { transform: scale(1.04); } }
+.stage-card[disabled] { border-color: #c9c0b4; box-shadow: 0 5px 0 #c9c0b4; background: #f2eee8; color: #a69a8c; cursor: not-allowed; }
+.stage-card[disabled] b { color: #a69a8c; }
+.stage-card:not([disabled]):active { transform: translateY(3px); box-shadow: 0 2px 0 #e8574d; }
