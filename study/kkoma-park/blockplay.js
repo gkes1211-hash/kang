@@ -1,5 +1,5 @@
-// 🧩 나만의 블록놀이터: "본보기 따라 만들기"
-// 내 캐릭터가 먼저 본보기 동작(인사·점프·노래 …)을 보여 주고, 아이는 똑같이 움직이도록 세로 블록을 쌓는다.
+// 🧩 나만의 블록놀이터: "따라 해봐"
+// 내 캐릭터가 먼저 따라 해봐 동작(인사·점프·노래 …)을 보여 주고, 아이는 똑같이 움직이도록 세로 블록을 쌓는다.
 // 로봇 공장(길 찾기)과 달리 말하기·표정·소리·기다리기·반복·키·점수·만약·신호 같은 "동작과 이야기" 블록을 배운다.
 // 힌트는 엔트리처럼 정답 블록 자리를 회색 ? 로 보여 주고, 누를 때마다 한 칸씩 드러낸다.
 import { drawChar } from './chars.js';
@@ -35,7 +35,7 @@ const DEF = {
 const V = (b, name) => `<b class="bv ed" data-p="${name}">${esc(b[name])}</b>`;
 const plain = (b) => DEF[b.t].label(b).replace(/ ed"/g, '"');
 
-// ---------- 실행 (계산만: 본보기·내 작품·채점이 같이 쓴다) ----------
+// ---------- 실행 (계산만: 따라 해봐·내 작품·채점이 같이 쓴다) ----------
 // 동작을 하나씩 내보낸다: R/L 한 칸, B 벽에 부딪힘, J 점프, F 표정, S:음, T:말, W:초, P:점수, K 키 누름
 // 키 블록이 있으면 시작 블록이 끝난 뒤 스페이스를 pz.keys 번 눌러 본다. 신호는 받는 블록을 그 자리에서 다 하고 돌아온다.
 export function* play(scripts, pz) {
@@ -83,7 +83,7 @@ export function makePuzzle(pz, api) {
   const card = api.card; card.classList.add('pz-wide', 'pz-make');
   const sol = pz.sol; const want = trace(sol, pz); const need = countBlocks(sol);
   // 미션 글
-  const mis = el('div', 'mk-mis', `<b>${esc(pz.stageName)}</b> · ${pz.no}번째 미션<br>👀 본보기를 보고 <b>똑같이</b> 움직이게 만들어요! ${esc(pz.goal)}${pz.need ? `<br><small>🧩 꼭 쓸 블록: ${pz.need.map((t) => NAME[t]).join(', ')}</small>` : ''}${pz.max ? `<br><small>🧱 블록을 <b>${pz.max}개</b>까지만 쓸 수 있어요 (시작 블록 포함).</small>` : ''}${pz.keys ? `<br><small>⌨️ 실행하면 스페이스 키를 ${pz.keys}번 눌러 볼게요.</small>` : ''}`);
+  const mis = el('div', 'mk-mis', `<b>${esc(pz.stageName)}</b> · ${pz.no}번째 미션<br>👀 <b>따라 해봐!</b> 먼저 보여 주는 동작을 잘 보고 똑같이 움직이게 만들어요! ${esc(pz.goal)}${pz.need ? `<br><small>🧩 꼭 쓸 블록: ${pz.need.map((t) => NAME[t]).join(', ')}</small>` : ''}${pz.max ? `<br><small>🧱 블록을 <b>${pz.max}개</b>까지만 쓸 수 있어요 (시작 블록 포함).</small>` : ''}${pz.keys ? `<br><small>⌨️ 실행하면 스페이스 키를 ${pz.keys}번 눌러 볼게요.</small>` : ''}`);
   const ws = el('div', 'mk-ws mk-ws2');
   const left = el('div', 'mk-left'); const pal = el('div', 'mk-pal'); const asmBox = el('div', 'mk-asmbox'); const asm = el('div', 'mk-asm'); const used = el('div', 'mk-used');
   asmBox.append(asm, used);
@@ -95,7 +95,7 @@ export function makePuzzle(pz, api) {
   const tag = el('div', 'mk-tag'); tag.hidden = true;
   stage.append(ground, actor, scoreEl, keyEl, tag);
   const btns = el('div', 'mk-btns');
-  const showB = el('button', 'ghost', '👀 본보기 다시 보기'); const runB = el('button', 'ok', '▶ 내 블록 실행'); const delB = el('button', 'ghost', '⌫ 하나 빼기'); const clrB = el('button', 'ghost', '🗑️ 모두 지우기');
+  const showB = el('button', 'ghost', '👀 따라 해봐 다시 보기'); const runB = el('button', 'ok', '▶ 내 블록 실행'); const delB = el('button', 'ghost', '⌫ 하나 빼기'); const clrB = el('button', 'ghost', '🗑️ 모두 지우기');
   for (const b of [showB, runB, delB, clrB]) { b.type = 'button'; btns.append(b); }
   const hintBox = el('div', 'mk-hint'); hintBox.hidden = true;
   left.append(stage, btns, hintBox);
@@ -126,7 +126,7 @@ export function makePuzzle(pz, api) {
     if (k === 'K') { bubble.hidden = true; keyEl.classList.add('on'); beep(980, 0.05, 'square', 0.05); await sleep(350); keyEl.classList.remove('on'); }
   }
   let token = 0; let busy = false;
-  // 내 작품을 실행하는 동안만 조립판을 잠근다 (본보기를 보는 동안에는 블록을 쌓아도 된다)
+  // 내 작품을 실행하는 동안만 조립판을 잠근다 (따라 해봐를 보는 동안에는 블록을 쌓아도 된다)
   async function perform(scripts, label) {
     const mine = !label.startsWith('👀');
     const my = ++token; busy = mine; card.classList.toggle('mk-running', mine); runB.disabled = mine; showB.disabled = true;
@@ -245,9 +245,9 @@ export function makePuzzle(pz, api) {
     hintBox.hidden = false;
   }
   card.querySelector('.pz-icon[aria-label="힌트 보기"]')?.addEventListener('click', () => setTimeout(drawHint, 0));
-  api.onHint2 = () => { drawHint(); api.say('💡 회색 ? 블록 자리에 무엇이 올지 본보기를 다시 보며 생각해 봐요!', 'hint'); };
+  api.onHint2 = () => { drawHint(); api.say('💡 회색 ? 블록 자리에 무엇이 올지 👀 따라 해봐를 다시 보며 생각해 봐요!', 'hint'); };
 
-  // ---------- 실행과 채점: 본보기와 동작 순서가 똑같으면 성공 ----------
+  // ---------- 실행과 채점: 따라 해봐와 동작 순서가 똑같으면 성공 ----------
   async function run() {
     if (busy) return;
     if (!scripts.length) { api.say('👉 블록을 먼저 쌓아 봐요!', 'hint'); return; }
@@ -256,20 +256,20 @@ export function makePuzzle(pz, api) {
     const got = trace(scripts, pz);
     if (!(await perform(scripts, '▶ 내 작품'))) return;
     let i = 0; while (i < want.length && i < got.length && want[i] === got[i]) i += 1;
-    if (i === want.length && i === got.length) { api.win(`🧩 ${pz.stageName} ${pz.no}번째 미션 성공! 본보기와 똑같이 움직였어요!`); card.querySelector('.pz-msg')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
+    if (i === want.length && i === got.length) { api.win(`🧩 ${pz.stageName} ${pz.no}번째 미션 성공! 따라 해봐와 똑같이 움직였어요!`); card.querySelector('.pz-msg')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
     const good = i ? `👍 처음 동작 ${i}개는 똑같아요! ` : '';
-    const why = i >= got.length ? `${i + 1}번째로 본보기는 ${SAYE(want[i])}을(를) 했는데, 내 작품은 거기서 끝났어요.`
-      : i >= want.length ? `본보기는 거기서 끝났는데, 내 작품은 ${SAYE(got[i])}을(를) 더 했어요.`
-        : `${i + 1}번째 동작이 달라요: 본보기는 ${SAYE(want[i])}, 내 작품은 ${SAYE(got[i])}.`;
+    const why = i >= got.length ? `따라 해봐에서는 ${i + 1}번째로 ${SAYE(want[i])}을(를) 했는데, 내 작품은 거기서 끝났어요.`
+      : i >= want.length ? `따라 해봐는 거기서 끝났는데, 내 작품은 ${SAYE(got[i])}을(를) 더 했어요.`
+        : `${i + 1}번째 동작이 달라요: 따라 해봐에서는 ${SAYE(want[i])}, 내 작품은 ${SAYE(got[i])}.`;
     api.wrong(good + why);
     setTimeout(drawHint, 0);
   }
   runB.addEventListener('click', run);
-  showB.addEventListener('click', () => { if (!busy) perform(sol, '👀 본보기'); });
+  showB.addEventListener('click', () => { if (!busy) perform(sol, '👀 따라 해봐'); });
   delB.addEventListener('click', del);
   clrB.addEventListener('click', () => { if (busy) return; scripts = []; tgt = null; sel = null; resetStage(); draw(); });
   api.setCleanup(() => { token += 1; });
   if (/[?&]debug/.test(location.search)) window.__mk = { get scripts() { return scripts; }, set scripts(s) { scripts = s; draw(); }, sol, run, want };
   resetStage(); draw();
-  setTimeout(() => { if (!busy && card.isConnected) perform(sol, '👀 본보기'); }, 700); // 들어오면 본보기를 한 번 보여 준다
+  setTimeout(() => { if (!busy && card.isConnected) perform(sol, '👀 따라 해봐'); }, 700); // 들어오면 따라 해봐를 한 번 보여 준다
 }
