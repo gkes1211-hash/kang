@@ -603,3 +603,29 @@ button.pill { pointer-events: auto; }
 .text-in.need::placeholder { color: #e8574d; }
 @keyframes nameShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
 .grades.need { border-radius: 18px; outline: 4px solid #e8574d; outline-offset: 4px; background: #fff0ee; animation: nameShake 0.4s; }
+/* 🧩 블록놀이터 본보기 따라 만들기: 왼쪽 무대 · 가운데 꾸러미 · 오른쪽 조립판 (엔트리 미션 해결하기처럼) */
+.mk-tag { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); padding: 2px 12px; border-radius: 999px; font-size: 16px; color: #fff; }
+.mk-tag.model { background: #7b5cd6; }
+.mk-tag.mine { background: #36b37e; }
+.mk-tag[hidden] { display: none; }
+.mk-actor.mk-sing canvas { animation: pop .3s; }
+.mk-score.on { transform: scale(1.15); }
+.mk-ground em { position: absolute; left: 50%; top: -24px; transform: translateX(-50%); font-style: normal; font-size: 14px; color: #3b2a1e; line-height: 1; }
+.mk-ground i { position: relative; }
+.mk-hint-scripts { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.mk-ws2 { grid-template-columns: minmax(0, 1.25fr) 190px minmax(0, 1fr); }
+.mk-left { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mk-btns .wide { grid-column: 1 / -1; font-size: 22px; padding: 10px; }
+.mk-asmbox { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mk-used { align-self: flex-end; padding: 2px 10px; border-radius: 999px; background: #fff; border: 3px solid #e2cfb0; font-size: 15px; }
+.mk-used.full { border-color: #e8574d; color: #c0392b; }
+.mk-hint { padding: 8px 12px; border-radius: 16px; background: #fff8e1; border: 3px solid var(--gold); text-align: left; font-size: 16px; }
+.mk-hint[hidden] { display: none; }
+.mk-hint .bp-script { margin-top: 6px; }
+.mk-hint .bp-blk { font-size: 14px; padding: 4px 10px; }
+.mk-hint p { margin: 6px 0 0; color: #6b5546; }
+.bp-blk.k-q { background: #9a9a9a; color: #fff; text-align: center; min-width: 120px; }
+.bp-c.c-q > .bp-in { border-color: #9a9a9a; }
+.bp-foot.k-q { background: #9a9a9a; }
+.mk-mis small { font-size: 15px; color: #6b5546; }
+@media (max-width: 900px) { .mk-ws2 { grid-template-columns: 1fr 1fr; } .mk-ws2 .mk-left { grid-column: 1 / -1; } }
