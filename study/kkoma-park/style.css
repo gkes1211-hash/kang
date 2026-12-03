@@ -629,3 +629,6 @@ button.pill { pointer-events: auto; }
 .bp-foot.k-q { background: #9a9a9a; }
 .mk-mis small { font-size: 15px; color: #6b5546; }
 @media (max-width: 900px) { .mk-ws2 { grid-template-columns: 1fr 1fr; } .mk-ws2 .mk-left { grid-column: 1 / -1; } }
+.mk-out { cursor: pointer; opacity: 0.85; border-color: #e0a63a; color: #a0701c; background: #fff6e0; }
+.mk-out:hover { opacity: 1; background: #ffeec2; }
+.bp-c > .bp-foot { cursor: pointer; }

@@ -170,7 +170,7 @@ export function makePuzzle(pz, api) {
   const same = (a, b) => a && b && a.si === b.si && a.path.join() === b.path.join();
   function draw() {
     asm.innerHTML = '';
-    if (!scripts.length) asm.append(el('div', 'bp-tip', '👈 블록을 눌러 쌓아요. 첫 블록을 누르면 ▶ 시작 블록이 저절로 생겨요.<br>블록 안의 <b class="bv">하얀 값</b>을 누르면 바꿀 수 있어요.<br>🔁 반복하기·❓ 만약을 누르면 그 <b>안</b>에 쌓여요. 밖으로 나오려면 초록 시작 블록을 눌러요.'));
+    if (!scripts.length) asm.append(el('div', 'bp-tip', '👈 블록을 눌러 쌓아요. 첫 블록을 누르면 ▶ 시작 블록이 저절로 생겨요.<br>블록 안의 <b class="bv">하얀 값</b>을 누르면 바꿀 수 있어요.<br>🔁 반복하기·❓ 만약을 누르면 그 <b>안</b>에 쌓여요. 밖으로 나오려면 그 아래 <b>⬇ 밖에 쌓아요</b> 칸을 눌러요.'));
     scripts.forEach((sc, si) => {
       const col = el('div', 'bp-script mk-script');
       col.append(blk(sc.hat, { si, path: [] }, null, si), list(sc.body, { si, path: [] }));
@@ -188,11 +188,20 @@ export function makePuzzle(pz, api) {
         const inner = { si: at.si, path: [...at.path, i] };
         const c = el('div', `bp-c c-${DEF[b.t].k}`);
         c.append(blk(b, inner, blocks));
-        const inWrap = el('div', 'bp-in'); inWrap.append(list(b.body, inner)); c.append(inWrap, el('div', `bp-foot k-${DEF[b.t].k}`));
+        const inWrap = el('div', 'bp-in'); inWrap.append(list(b.body, inner)); const foot = el('div', `bp-foot k-${DEF[b.t].k}`);
+        foot.addEventListener('click', () => { if (!busy) { tgt = at; sel = null; draw(); } }); // 반복·만약의 아래 테두리를 누르면 밖으로
+        c.append(inWrap, foot);
         box.append(c);
       } else box.append(blk(b, at, blocks));
     });
     if (same(at, tgt)) box.append(el('div', 'bp-slot', '＋ 다음 블록은 여기에'));
+    else if (tgt && tgt.si === at.si && tgt.path.length === at.path.length + 1 && tgt.path.join().startsWith(at.path.join())) {
+      // 지금 반복·만약 안에 쌓고 있으면, 그 바로 아래에 '밖으로 나가기' 자리를 보여 준다
+      const name = blocks[tgt.path.at(-1)]?.t === 'if' ? '❓ 만약' : '🔁 반복하기';
+      const out = el('div', 'bp-slot dim mk-out', `⬇ 여기를 누르면 ${name} <b>밖</b>(아래)에 쌓아요`);
+      out.addEventListener('click', () => { if (!busy) { tgt = at; sel = null; beep(520, 0.04, 'square', 0.05); draw(); } });
+      box.append(out);
+    }
     return box;
   }
   function blk(b, at, owner, hatOf = null) {
