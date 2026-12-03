@@ -84,8 +84,8 @@ function buildKart(type, color, mat, solid) {
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export class Race {
-  constructor(world, { getQuestions, topics, band, grade, look, host, sfx, beep, speak, onEnd, together = false, kart = 'kart', topic = 'all', onPick = null }) {
-    this.world = world; this.getQuestions = getQuestions; this.topics = topics; this.qs = []; this.look = look; this.kartType = kart; this.topic = topic; this.onPick = onPick; this.lv = LEVEL[band]; this.grade = grade; this.sfx = sfx; this.beep = beep; this.speak = speak; this.onEnd = onEnd;
+  constructor(world, { getQuestions, topics, band, grade, look, host, sfx, beep, speak, onEnd, together = false, kart = 'kart', topic = 'all', onPick = null, hello = '' }) {
+    this.world = world; this.getQuestions = getQuestions; this.topics = topics; this.qs = []; this.look = look; this.kartType = kart; this.topic = topic; this.onPick = onPick; this.hello = hello; this.lv = LEVEL[band]; this.grade = grade; this.sfx = sfx; this.beep = beep; this.speak = speak; this.onEnd = onEnd;
     this.S = this.lv.v * this.lv.T; // 문 사이 거리
     this.gateZ = Array.from({ length: N }, (_, i) => -(30 + i * this.S));
     this.finishZ = this.gateZ[N - 1] - this.S * 0.45;
@@ -175,7 +175,7 @@ export class Race {
   // ---------- 고르기 화면: 탈 것 + 퀴즈 ----------
   buildPick() {
     const el = this.el.pick = document.createElement('div'); el.className = 'rh-pick';
-    el.innerHTML = `<h3>🚗 탈 것 고르기</h3><div class="rp-karts">${KARTS.map((k) => `<button type="button" data-k="${k.id}"><i>${k.emoji}</i>${esc(k.name)}</button>`).join('')}</div>
+    el.innerHTML = `${this.hello ? `<p class="rp-hello">${esc(this.hello)}</p>` : ''}<h3>🚗 탈 것 고르기</h3><div class="rp-karts">${KARTS.map((k) => `<button type="button" data-k="${k.id}"><i>${k.emoji}</i>${esc(k.name)}</button>`).join('')}</div>
       <h3>❓ 퀴즈 고르기</h3><div class="rp-topics">${this.topics.map((t) => `<button type="button" data-t="${t.id}"><i>${t.emoji}</i>${esc(t.name)}<small>${t.n}문제</small></button>`).join('')}</div>
       <button type="button" class="rp-go">🏁 ${this.together ? '출발선으로!' : '출발!'}</button>`;
     this.hud.append(el); this.hud.classList.add('waiting');
