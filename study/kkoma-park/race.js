@@ -87,7 +87,8 @@ export class Race {
   constructor(world, { getQuestions, topics, band, grade, look, host, sfx, beep, speak, onEnd, together = false, kart = 'kart', topic = 'all', onPick = null, hello = '' }) {
     this.world = world; this.getQuestions = getQuestions; this.topics = topics; this.qs = []; this.look = look; this.kartType = kart; this.topic = topic; this.onPick = onPick; this.hello = hello; this.lv = LEVEL[band]; this.grade = grade; this.sfx = sfx; this.beep = beep; this.speak = speak; this.onEnd = onEnd;
     this.S = this.lv.v * this.lv.T; // 문 사이 거리
-    this.gateZ = Array.from({ length: N }, (_, i) => -(30 + i * this.S));
+    // 첫 문이 너무 가까우면 첫 문제를 읽을 틈이 없다: 출발선에서 첫 문까지도 다른 문 사이와 같은 거리(같은 시간)
+    this.gateZ = Array.from({ length: N }, (_, i) => -((i + 1) * this.S));
     this.finishZ = this.gateZ[N - 1] - this.S * 0.45;
     this.z = 0; this.x = 0; this.lane = 1; this.speedK = 1; this.boostT = 0; this.slowT = 0; this.wob = 0;
     this.qi = -1; this.right = 0; this.wrong = 0; this.time = 0; this.state = 'count'; this.countT = 3.5; this.missed = [];

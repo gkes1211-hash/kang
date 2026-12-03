@@ -470,13 +470,19 @@ function startRace() {
   world.external = race;
   speak(SUBJECT.race.hello);
 }
-function endRace(res) {
-  if (!race) return;
-  world.external = null; race.dispose(); race = null;
+// 경주 화면을 정리한다. toPlaza 이면 마을(경주장 문 앞)으로 나간다
+function leaveRace(toPlaza = true) {
+  if (race) { world.external = null; race.dispose(); race = null; }
   $('screen-game').classList.remove('racing');
   world.paused = false;
-  world.goTo('plaza', world.plazaSpotFor('race'));
-  if (res.quit) { toast('🏁 경주를 그만뒀어요. 언제든 다시 도전해 봐요!'); return; }
+  if (toPlaza) world.goTo('plaza', world.plazaSpotFor('race'));
+}
+const raceAgain = () => { leaveRace(false); startRace(); };
+// 경주가 끝나도 경주장에 그대로 있고, 결과·열쇠를 본 뒤 "한 판 더" 또는 "마을로"를 고른다
+const RACE_NEXT = [['🏁 한 판 더 달리기', raceAgain, 'ok'], ['🏡 마을로 나가기', () => leaveRace(true), 'ghost']];
+function endRace(res) {
+  if (!race) return;
+  if (res.quit) { leaveRace(true); toast('🏁 경주를 그만뒀어요. 언제든 다시 도전해 봐요!'); return; }
   for (let i = 0; i < res.right; i++) sendEv({ kind: 'solve' });
   for (let i = 0; i < res.wrong; i++) sendEv({ kind: 'wrong' });
   const learned = res.missed.length ? `<h3 class="book-h">📒 오늘 새로 배운 것</h3><ul class="race-learn">${res.missed.map((q) => `<li><b>${esc(q.a)}</b>${q.ex ? ` · ${esc(q.ex)}` : ''}</li>`).join('')}</ul>` : '<p>🎯 하나도 안 틀렸어요! 퍼펙트!</p>';
@@ -485,11 +491,11 @@ function endRace(res) {
     // 8개 모두 = 별 3, 6~7개 = 별 2, 5개 = 별 1 (takeKey 의 별 셈법에 맞춘다)
     zones.race = { taken: false, solved: [true, true, true], wrong: res.right === RACE_N ? 0 : 3, hints: res.right <= RACE_PASS ? 2 : 0 };
     sfx.win();
-    modal(`<div class="m-emoji">🏁</div><h2>완주! ${res.right}문제를 맞혔어요!</h2>${head}${learned}`, [['🗝️ 열쇠 받기!', () => takeKey('race'), 'ok']]);
+    modal(`<div class="m-emoji">🏁</div><h2>완주! ${res.right}문제를 맞혔어요!</h2>${head}${learned}`, [['🗝️ 열쇠 받기!', () => takeKey('race', RACE_NEXT), 'ok']]);
   } else {
     sfx.fail();
     const why = res.right + (RACE_N - res.right - res.wrong) < RACE_PASS ? `${RACE_PASS}문제를 맞히면 열쇠를 받아요.` : '';
-    modal(`<div class="m-emoji">💪</div><h2>아쉬워요! 다시 달려 볼까요?</h2>${head}<p>${why}</p>${learned}`, [['🔄 다시 달리기', startRace, 'ok'], ['🏡 마을로', null, 'ghost']]);
+    modal(`<div class="m-emoji">💪</div><h2>아쉬워요! 다시 달려 볼까요?</h2>${head}<p>${why}</p>${learned}`, [['🔄 다시 달리기', raceAgain, 'ok'], ['🏡 마을로 나가기', () => leaveRace(true), 'ghost']]);
   }
 }
 function interact(it) {
@@ -582,7 +588,7 @@ function openStation(area, i) {
   });
 }
 
-function takeKey(subj) {
+function takeKey(subj, buttons = null) {
   const z = zones[subj];
   if (!z || z.taken || z.solved.some((x) => !x)) return;
   z.taken = true;
@@ -611,9 +617,9 @@ function takeKey(subj) {
     <div class="m-emoji">🗝️</div>
     <h2>${first ? `${esc(s.name)} 도장 쾅! 📒` : '열쇠를 하나 더 얻었어요!'}</h2>
     <p class="m-stars">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</p>
-    <p>🗝️ 가진 열쇠 <b>${wallet()}</b>개 · 📒 도장 <b>${n}</b>/${STAMPS_TO_FLY}<br>${first ? next : '이 건물에 다시 들어오면 새 문제가 나와요.'}</p>
+    <p>🗝️ 가진 열쇠 <b>${wallet()}</b>개 · 📒 도장 <b>${n}</b>/${STAMPS_TO_FLY}<br>${first ? next : subj === 'race' ? '한 판 더 달리면 새 문제가 나와요.' : '이 건물에 다시 들어오면 새 문제가 나와요.'}</p>
     ${cheap ? `<p class="book-next">🛍️ 지금 열쇠로 살 수 있는 꾸미기가 <b>${cheap}</b>개 있어요! 👕 꾸미기에서 사 보세요.</p>` : ''}
-  `, [['🏡 마을로 나가기', () => { world.goTo('plaza', world.plazaSpotFor(subj)); after(); }, 'ok'], ['여기 더 있기', after, 'ghost']]);
+  `, buttons || [['🏡 마을로 나가기', () => { world.goTo('plaza', world.plazaSpotFor(subj)); after(); }, 'ok'], ['여기 더 있기', after, 'ghost']]);
 }
 
 function showJobUnlock(j, then) {
