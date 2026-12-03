@@ -598,3 +598,4 @@ button.pill { pointer-events: auto; }
 .text-in.need { border-color: #e8574d; background: #fff0ee; animation: nameShake 0.4s; }
 .text-in.need::placeholder { color: #e8574d; }
 @keyframes nameShake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+.grades.need { border-radius: 18px; outline: 4px solid #e8574d; outline-offset: 4px; background: #fff0ee; animation: nameShake 0.4s; }
