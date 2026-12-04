@@ -8,10 +8,11 @@ import { drawChar, loadChars, charsReady, cleanLook, jobEmoji, drawPet, CW, CH }
 import { buildBuilding, texMat, windowAt, doorAt, emblem } from './buildings.js';
 import { SUBJECTS, SUBJECT, STAMPS_TO_FLY } from './content.js';
 import { ISLANDS, ISLAND, BRIDGES, SLOTS, LOTS, PLAYGROUND, ROADS, walkable, islandAt, shoreR, shorePoints } from './islands.js';
+import { buildCoaster, nearTrack } from './coaster.js';
 
 // ---------- 장소 ----------
 export const AREAS = {
-  plaza: { cx: 0, cz: 0, hw: 132, hd: 100, cam: [0, 21, 21], spec: [0, 64, 56], follow: 1, ahead: 3 },
+  plaza: { cx: 0, cz: 0, hw: 152, hd: 120, cam: [0, 21, 21], spec: [0, 64, 56], follow: 1, ahead: 3 },
   balloon: { cx: -900, cz: 0, hw: 13, hd: 9, cam: [0, 16, 15], spec: [0, 21, 19], follow: 0.45 },
 };
 SUBJECTS.forEach((s, i) => { AREAS[`zone:${s.id}`] = { cx: 900 + i * 80, cz: 0, hw: 12, hd: 8, cam: [0, 15, 15], spec: [0, 19, 18], follow: 0.35, subj: s.id }; });
@@ -737,7 +738,7 @@ export class World {
   // ---------- 만남의 분수 광장 ----------
   // ---------- 섬 마을의 땅: 섬(잔디·모래톱)과 길만 그리고, 바다는 비워 둔다 ----------
   villageGround() {
-    const S = 276; const TEX = LIGHT ? 1024 : 2048; const k = TEX / S; const rand = seeded(11);
+    const S = 312; const TEX = LIGHT ? 1024 : 2048; const k = TEX / S; const rand = seeded(11);
     const c = document.createElement('canvas'); c.width = c.height = TEX; const g = c.getContext('2d');
     const P2 = (x, z) => [(x + S / 2) * k, (z + S / 2) * k];
     const poly = (pts) => { g.beginPath(); pts.forEach(([x, z], i) => { const [px, pz] = P2(x, z); if (i) g.lineTo(px, pz); else g.moveTo(px, pz); }); g.closePath(); };
@@ -852,7 +853,7 @@ export class World {
 
   // ---------- 작은 지도 (마을에서만) ----------
   // 지도 한 칸 = 마을 108m 네모. 바탕은 땅 그림을 줄여 쓰고, 건물은 그림 글자로.
-  static MAP_R = 136;
+  static MAP_R = 152;
   mapXY(x, z, W) { const R = World.MAP_R; return [((x + R) / (2 * R)) * W, ((z + R) / (2 * R)) * W]; }
   mapBase(W) {
     if (this._mapBase?.width === W) return this._mapBase;
@@ -995,23 +996,27 @@ export class World {
     }
 
     // 나무다리 (가운데 섬 ↔ 바깥 섬)
-    for (const { box: [x0, z0, x1, z1] } of BRIDGES) {
+    const RAINBOW = ['#ff5a5a', '#ff9f43', '#ffd23f', '#5cd65c', '#48b4e8', '#5b6cff', '#b06cf0'];
+    for (const { box: [x0, z0, x1, z1], rainbow } of BRIDGES) {
       const alongZ = (z1 - z0) > (x1 - x0); const len = alongZ ? z1 - z0 : x1 - x0; const wid = alongZ ? x1 - x0 : z1 - z0;
       const mx = (x0 + x1) / 2; const mz = (z0 + z1) / 2;
       const grp = new THREE.Group(); grp.position.set(mx, 0, mz); if (!alongZ) grp.rotation.y = Math.PI / 2; this.add(grp);
-      for (let i = 0; i < Math.floor(len / 0.7); i++) grp.add(at(part(box(wid + 0.6, 0.22, 0.6), i % 2 ? '#c98a52' : '#b97a44', { t: 0.015 }), 0, -0.09, -len / 2 + 0.35 + i * 0.7));
+      for (let i = 0; i < Math.floor(len / 0.7); i++) grp.add(at(part(box(wid + 0.6, 0.22, 0.6), rainbow ? RAINBOW[Math.floor(i / 3) % 7] : i % 2 ? '#c98a52' : '#b97a44', { t: 0.015 }), 0, -0.09, -len / 2 + 0.35 + i * 0.7));
       for (const s of [-1, 1]) {
         for (let zz = -len / 2; zz <= len / 2 + 0.01; zz += len / Math.round(len / 3)) { grp.add(at(part(box(0.3, 1.2, 0.3), '#7a4a24', { t: 0.02 }), s * (wid / 2 + 0.25), 0.5, zz)); grp.add(at(part(cyl(0.22, 0.22, 1.6, 8), '#6b4226', { t: 0.02 }), s * (wid / 2 + 0.25), -0.9, zz)); }
-        grp.add(at(part(box(0.18, 0.18, len), '#a8743e', { t: 0.015 }), s * (wid / 2 + 0.25), 1.05, 0));
+        grp.add(at(part(box(0.18, 0.18, len), rainbow ? '#ffffff' : '#a8743e', { t: 0.015 }), s * (wid / 2 + 0.25), 1.05, 0));
       }
+      // 무지개 다리: 머리 위로 무지개 아치 세 개
+      if (rainbow) for (const zz of [-len / 2 + 3, 0, len / 2 - 3]) RAINBOW.forEach((c, k) => { const r = 4.6 - k * 0.28; const arc = new THREE.Mesh(new THREE.TorusGeometry(r, 0.15, 6, 24, Math.PI), toon(c)); arc.position.set(0, 0.2, zz); grp.add(arc); });
     }
     // 섬 입구 문과 섬 이름 (다리가 닿는 곳)
     this.islandLabels = {};
     for (const isl of ISLANDS) {
       if (isl.id === 'hub') continue;
       const br = BRIDGES.find((b) => b.to === isl.id); const [x0, z0, x1, z1] = br.box;
-      const gx = isl.cx === 0 ? 0 : (isl.cx < 0 ? x0 + 1.5 : x1 - 1.5); const gz = isl.cx !== 0 ? 0 : (isl.cz < 0 ? z0 + 1.5 : z1 - 1.5);
-      const across = isl.cx === 0; // 다리가 남북이면 문 기둥은 동서로
+      const across = (z1 - z0) > (x1 - x0); // 다리가 남북이면 문 기둥은 동서로
+      const mx = (x0 + x1) / 2; const mz = (z0 + z1) / 2;
+      const gx = across ? mx : (isl.cx < mx ? x0 + 1.5 : x1 - 1.5); const gz = !across ? mz : (isl.cz < mz ? z0 + 1.5 : z1 - 1.5);
       for (const s of [-1, 1]) { const px = across ? gx + s * 3.6 : gx; const pz = across ? gz : gz + s * 3.6; this.P(box(0.5, 4.2, 0.5), '#8d5a34', px, 2.1, pz, { t: 0.03 }); this.P(sph(0.42, 10, 8), isl.color, px, 4.4, pz); this.addObstacle(area, { x: px, z: pz, r: 0.5 }); }
       const beam = this.P(box(across ? 8 : 0.4, 0.45, across ? 0.4 : 8), '#a8743e', gx, 3.9, gz, { t: 0.03 }); void beam;
       const gs = makeSprite([`${isl.emoji} ${isl.name}`], 1.5, { size: 64, bg: isl.color, fg: '#fff' }); gs.position.set(gx, 5.2, gz); this.add(gs);
@@ -1062,9 +1067,12 @@ export class World {
     this.vBench(-75, 31, 0); this.vBench(75, 31, 0); this.vBench(-8, -48, Math.PI); this.vBench(8, 80, 0);
     for (const [x, z, s2] of [[-100, 10, 1.2], [100, -18, 1.1], [-60, -84, 1], [62, 86, 1.1], [-14, 88, 0.9], [96, 22, 0.8]]) { if (!walkable(x, z)) continue; this.P(new THREE.DodecahedronGeometry(0.9 * s2, 0), '#b8b1a4', x, 0.5 * s2, z, { t: 0.04 }); this.addObstacle(area, { x, z, r: 0.8 * s2 }); }
 
+    // 🎡 놀이동산 섬: 번개 롤러코스터·매표소
+    this.coasterBuilt = buildCoaster(this, area, (x, z) => !!islandAt(x, z, 0.03));
     // 나무: 섬 안쪽, 길·건물·광장·빈 땅을 피해서
     const free = (x, z, pad = 2.6) => {
       const isl = islandAt(x, z, 0.1); if (!isl) return false;
+      if (isl.id === 'fun' && (islandAt(x, z, 0.22)?.id === 'fun' || nearTrack(x, z, 4))) return false; // 놀이동산은 놀이기구 자리
       if (Math.hypot(x / 10, z / 9) < 1) return false;
       if (Math.hypot(x - BALLOON_HILL.x, z - BALLOON_HILL.z) < 8.5) return false;
       for (const [id, b] of Object.entries(blds)) { const [bx, bz] = SLOTS[id]; const w2 = b.userData.w / 2 + 1.8; if (Math.abs(x - bx) < w2 && z - bz > -b.userData.d / 2 - 2 && z - bz < Math.max(b.userData.door[1] + 2.5, b.userData.front + 1.5)) return false; }
@@ -1082,8 +1090,8 @@ export class World {
     }
     this.butterflies(area, 12);
     // 하늘의 구름과 바다의 작은 배
-    for (let i = 0; i < 9; i++) { const cl = new THREE.Group(); for (let k = 0; k < 4; k++) { const s2 = at(part(sph(1.4 + rand() * 0.8, 12, 9), '#ffffff', { t: 0.06 }), k * 1.6 - 2.4, rand() * 0.5, 0); s2.scale.y = 0.7; cl.add(s2); } cl.position.set(-110 + i * 27, 18 + rand() * 5, -100 + rand() * 40); cl.userData.keep = true; cl.traverse((m) => { m.userData.flat = true; }); this.add(cl); this.clouds.push({ g: cl, x0: cl.position.x, sp: 0.3 + rand() * 0.4, area }); }
-    for (const [x, z, ry, c] of [[-40, -30, 0.6, '#ff6b8b'], [44, 34, -0.4, '#48b4e8'], [-44, 38, 2.2, '#ffd23f'], [112, -40, 1.1, '#ff9f43']]) { const bt = new THREE.Group(); bt.add(at(part(box(1.6, 0.6, 3.4), '#ffffff', { t: 0.03 }), 0, 0, 0)); bt.add(at(part(cyl(0.06, 0.06, 2.6, 6), '#7a4a24'), 0, 1.4, 0)); const sail = at(part(new THREE.ConeGeometry(1.0, 2.2, 3), c, { t: 0.02 }), 0.1, 1.6, 0.3); sail.scale.z = 0.25; bt.add(sail); bt.position.set(x, -0.5, z); bt.rotation.y = ry; this.add(bt); this.bob(bt, 0.12, 1.3); }
+    for (let i = 0; i < 9; i++) { const cl = new THREE.Group(); for (let k = 0; k < 4; k++) { const s2 = at(part(sph(1.4 + rand() * 0.8, 12, 9), '#ffffff', { t: 0.06 }), k * 1.6 - 2.4, rand() * 0.5, 0); s2.scale.y = 0.7; cl.add(s2); } cl.position.set(-110 + i * 24, 18 + rand() * 5, -100 + rand() * 40); cl.userData.keep = true; cl.traverse((m) => { m.userData.flat = true; }); this.add(cl); this.clouds.push({ g: cl, x0: cl.position.x, sp: 0.3 + rand() * 0.4, area }); }
+    for (const [x, z, ry, c] of [[-40, -30, 0.6, '#ff6b8b'], [44, 34, -0.4, '#48b4e8'], [-44, 38, 2.2, '#ffd23f'], [132, -48, 1.1, '#ff9f43']]) { const bt = new THREE.Group(); bt.add(at(part(box(1.6, 0.6, 3.4), '#ffffff', { t: 0.03 }), 0, 0, 0)); bt.add(at(part(cyl(0.06, 0.06, 2.6, 6), '#7a4a24'), 0, 1.4, 0)); const sail = at(part(new THREE.ConeGeometry(1.0, 2.2, 3), c, { t: 0.02 }), 0.1, 1.6, 0.3); sail.scale.z = 0.25; bt.add(sail); bt.position.set(x, -0.5, z); bt.rotation.y = ry; this.add(bt); this.bob(bt, 0.12, 1.3); }
   }
 
   // ---------- 🛝 놀이터: 그네·시소·미끄럼틀·회전 놀이·트램펄린 (문제 없이 그냥 타며 논다) ----------
@@ -1468,6 +1476,8 @@ export class World {
     this.snapCamera = true;
     this.onArea(area);
   }
+  // 내 캐릭터 그림을 앞모습/뒷모습으로 (롤러코스터 기념사진 등)
+  paperView(v) { if (this.player?.userData.body) setPaperView(this.player.userData.body, v); }
   // 땅 위 한 점이 화면(캔버스)의 어디에 보이는지
   project(x, y, z) {
     const v = new THREE.Vector3(x, y, z).project(this.camera);

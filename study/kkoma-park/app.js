@@ -2,6 +2,7 @@
 import { World, AREAS } from './world.js';
 import { SUBJECTS, SUBJECT, STAMPS_TO_FLY, puzzlesFor, stagesFor, finalPuzzles, JOBS, JOB, jobPuzzles, raceQuestions, raceBand, raceTopicCount, RACE_TOPICS } from './content.js';
 import { Race, RACE_N, RACE_PASS } from './race.js';
+import { CoasterRide, COASTER_EXIT } from './coaster.js';
 import { ISLANDS } from './islands.js';
 import { openPuzzle } from './puzzles.js';
 import { Host, Client, EMOTES, cleanName } from './net.js';
@@ -56,7 +57,7 @@ function loadProg() {
     const p = JSON.parse(store.get(progKey(), '{}'));
     const keys = Math.max(0, p.keys | 0);
     const owned = Array.isArray(p.owned) ? p.owned.filter((x) => typeof x === 'string') : migrateOwned(keys);
-    return { keys, spent: Math.min(keys, Math.max(0, p.spent | 0)), owned, stamps: p.stamps && typeof p.stamps === 'object' ? p.stamps : {}, stars: p.stars || {}, flights: p.flights | 0, right: p.right | 0, stage: p.stage && typeof p.stage === 'object' ? p.stage : {}, jobs: p.jobs && typeof p.jobs === 'object' ? p.jobs : {} };
+    return { keys, spent: Math.min(keys, Math.max(0, p.spent | 0)), owned, stamps: p.stamps && typeof p.stamps === 'object' ? p.stamps : {}, stars: p.stars || {}, flights: p.flights | 0, right: p.right | 0, stage: p.stage && typeof p.stage === 'object' ? p.stage : {}, jobs: p.jobs && typeof p.jobs === 'object' ? p.jobs : {}, pass: typeof p.pass === 'string' ? p.pass : '', rides: p.rides && typeof p.rides === 'object' ? p.rides : {} };
   } catch { return { keys: 0, spent: 0, owned: [], stamps: {}, stars: {}, flights: 0, right: 0, stage: {}, jobs: {} }; }
 }
 const saveProg = () => store.set(progKey(), JSON.stringify(prog));
@@ -288,13 +289,13 @@ function showIsleCards(on) {
     if (isl.id !== 'hub') { t.title = `${isl.name} 크게 보기`; t.addEventListener('click', () => { sfx.pop(); world.setView(isl.id); }); }
     else t.addEventListener('click', () => { sfx.pop(); world.setView('normal'); });
     const list = document.createElement('div'); list.className = 'isle-blds';
-    const items = isl.id === 'hub' ? [{ id: 'balloon', emoji: '🎈', name: '열기구 탈출장' }] : SUBJECTS.filter((s) => s.island === isl.id);
+    const items = isl.id === 'hub' ? [{ id: 'balloon', emoji: '🎈', name: '열기구 탈출장' }] : isl.id === 'fun' ? [{ id: 'coaster', emoji: '🎢', name: '번개 롤러코스터' }] : SUBJECTS.filter((s) => s.island === isl.id);
     for (const s of items) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'isle-bld';
       const done = prog.stamps[s.id] > 0;
       b.innerHTML = `<i>${s.emoji}</i><span>${esc(s.name)}</span>${done ? '<em>✅</em>' : ''}`;
       b.title = `${s.name} 앞으로 바로 가기`;
-      b.addEventListener('click', () => { sfx.pop(); world.quickTravel(s.id); });
+      b.addEventListener('click', () => { sfx.pop(); if (s.id === 'coaster') { world.goTo('plaza', COASTER_EXIT); toast('🎢 번개 롤러코스터 타는 곳에 왔어요!', 2600); } else world.quickTravel(s.id); });
       list.append(b);
     }
     card.append(t, list); host.append(card);
@@ -512,8 +513,68 @@ function interact(it) {
     case 'ride': sfx.pop?.(); return world.ride(it.data);
     case 'unride': return world.stopRide();
     case 'coin': return tossCoin();
+    case 'coaster': return askCoaster();
+    case 'ticket': return openTicket();
     default: return null;
   }
+}
+
+// ---------------- 🎡 놀이동산: 놀이기구는 탈 때마다 열쇠 1개, 자유이용권(열쇠 10개)이면 오늘 하루 무료 ----------------
+const PASS_PRICE = 10;
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const hasPass = () => prog.pass === today();
+let coaster = null;
+function openTicket() {
+  sfx.pop?.();
+  if (hasPass()) { modal('<div class="m-emoji">🎟️</div><h2>오늘은 자유이용권이 있어요!</h2><p>오늘 하루 놀이기구를 열쇠 없이 마음껏 탈 수 있어요.</p>', [['신난다!', null, 'ok']]); return; }
+  const w = wallet();
+  modal(`<div class="m-emoji">🎟️</div><h2>놀이동산 매표소</h2>
+    <p>놀이기구는 한 번 탈 때마다 <b>🗝️ 열쇠 1개</b>예요.</p>
+    <p><b>자유이용권</b>은 🗝️ 열쇠 ${PASS_PRICE}개! 오늘 하루 모든 놀이기구를 열쇠 없이 마음껏 타요.</p>
+    <p>🗝️ 가진 열쇠: <b>${w}</b>개</p>`,
+  w >= PASS_PRICE ? [[`🎟️ 자유이용권 사기 (🗝️ ${PASS_PRICE})`, () => { prog.spent = (prog.spent | 0) + PASS_PRICE; prog.pass = today(); saveProg(); refreshHud(); sfx.win?.(); toast('🎟️ 자유이용권을 샀어요! 오늘 하루 마음껏 타요!', 3200); }, 'ok'], ['다음에 살래요', null, 'ghost']]
+    : [[`열쇠가 ${PASS_PRICE - w}개 더 있어야 해요`, null, 'ok']]);
+}
+function askCoaster() {
+  if (coaster || world.external) return;
+  sfx.pop?.();
+  const free = hasPass(); const w = wallet();
+  if (!free && w < 1) { modal('<div class="m-emoji">🗝️</div><h2>열쇠가 없어요!</h2><p>건물에 들어가 보물 상자 문제를 풀고 열쇠를 모아 오면 탈 수 있어요.</p>', [['열쇠 모으러 갈래요', null, 'ok']]); return; }
+  const cost = free ? '🎟️ 자유이용권' : '🗝️ 1';
+  modal(`<div class="m-emoji">🎢</div><h2>번개 롤러코스터</h2>
+    <p>딸깍딸깍 오르막 → 뚝 떨어지기 → 360° 돌기 → 보석 동굴 → 첨벙!</p>
+    <p>${free ? '오늘은 자유이용권으로 <b>무료</b>!' : `한 번 타는 데 <b>🗝️ 열쇠 1개</b> (가진 열쇠 ${w}개)`}</p>
+    <p class="m-small">어지러운 게 무섭다면 🐢 살살 모드로 타요. 뒤에서 따라가며 천천히 보여 줘요.</p>`,
+  [[`⚡ 씽씽 모드 (${cost})`, () => startCoaster('fast'), 'ok'], [`🐢 살살 모드 (${cost})`, () => startCoaster('slow'), 'ok'], ['다음에 탈래요', null, 'ghost']]);
+}
+function startCoaster(mode) {
+  if (coaster || !world.coasterBuilt) return;
+  if (!hasPass()) { if (wallet() < 1) return; prog.spent = (prog.spent | 0) + 1; }
+  prog.rides.coaster = (prog.rides.coaster | 0) + 1; saveProg(); refreshHud();
+  world.paused = true; prompt(null);
+  $('screen-game').classList.add('racing');
+  bgm.duck?.(0.25);
+  coaster = new CoasterRide(world, world.coasterBuilt, { mode, onEnd: endCoaster });
+  world.external = coaster;
+}
+function leaveCoaster() {
+  if (coaster) { world.external = null; coaster.dispose(); coaster = null; }
+  $('screen-game').classList.remove('racing');
+  bgm.duck?.(1);
+  world.paused = false;
+  world.goTo('plaza', COASTER_EXIT);
+}
+function endCoaster(res) {
+  const mode = coaster?.mode || 'fast';
+  leaveCoaster();
+  if (res.early) { toast('🎢 롤러코스터에서 내렸어요.', 2200); return; }
+  const again = hasPass() ? '🔄 한 번 더 (🎟️ 무료)' : `🔄 한 번 더 (🗝️ 1 · 가진 열쇠 ${wallet()})`;
+  const photo = res.photo ? `<img class="cst-photo" src="${res.photo}" alt="롤러코스터 기념사진">` : '';
+  modal(`<div class="m-emoji">🎢</div><h2>번개 롤러코스터 완주!</h2>${photo}
+    <p>🚀 가장 빠를 때 <b>${res.maxV}km/h</b> · ⬆️ 가장 높이 <b>${res.maxH}m</b> · 💎 보석 <b>${res.gems}/3</b>${res.gems === 3 ? ' 🎉 모두 찾았어요!' : ''}</p>
+    <p class="m-small">지금까지 ${prog.rides.coaster}번 탔어요.</p>`,
+  [...(res.photo ? [['📸 사진 저장', () => { const a = document.createElement('a'); a.href = res.photo; a.download = `롤러코스터-${me.name}.jpg`; a.click(); }, 'ghost']] : []),
+    ...(hasPass() || wallet() >= 1 ? [[again, () => startCoaster(mode), 'ok']] : []), ['🚶 내리기', null, hasPass() || wallet() >= 1 ? 'ghost' : 'ok']]);
 }
 
 // 🏢 직업 체험관: 문 앞에서 직업 카드를 고른다

@@ -651,3 +651,25 @@ button.pill { pointer-events: auto; }
 .stage-card[disabled] { border-color: #c9c0b4; box-shadow: 0 5px 0 #c9c0b4; background: #f2eee8; color: #a69a8c; cursor: not-allowed; }
 .stage-card[disabled] b { color: #a69a8c; }
 .stage-card:not([disabled]):active { transform: translateY(3px); box-shadow: 0 2px 0 var(--c, #e8574d); }
+
+/* 🎡 놀이동산 섬 카드 (섬 전체 보기) */
+.isle-fun { position: absolute; top: 70px; right: 12px; }
+@media (max-width: 760px) { .isle-fun { position: static; grid-column: 1 / -1; justify-self: end; } }
+.m-small { font-size: 0.85em; opacity: 0.8; }
+/* 🎢 롤러코스터 타는 화면 */
+.cst-ui { position: absolute; inset: 0; pointer-events: none; z-index: 6; font-family: inherit; }
+.cst-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cst-top > * { background: rgba(255, 248, 234, 0.92); border: 3px solid var(--brown, #5b3a1e); border-radius: 999px; padding: 5px 14px; font-size: clamp(14px, 1.8vw, 19px); color: var(--brown, #5b3a1e); }
+.cst-title { background: #ff3b5c !important; color: #fff !important; }
+.cst-stop { margin-left: auto; pointer-events: auto; cursor: pointer; font: inherit; }
+.cst-cap { position: absolute; left: 50%; top: 22%; transform: translate(-50%, -50%) scale(0.8); opacity: 0; transition: opacity 0.25s, transform 0.25s; font-size: clamp(24px, 4.5vw, 46px); color: #fff; text-shadow: 0 3px 0 #5b3a1e, 0 0 12px rgba(0, 0, 0, 0.5); white-space: nowrap; }
+.cst-cap.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.cst-cap.big { font-size: clamp(36px, 8vw, 84px); color: #ffe14a; }
+.cst-gembtn { position: absolute; pointer-events: auto; width: 92px; height: 92px; border-radius: 50%; border: 4px solid #fff; background: radial-gradient(circle, rgba(120, 230, 255, 0.9), rgba(160, 80, 255, 0.6)); font-size: 50px; cursor: pointer; animation: gemPop 0.6s ease-in-out infinite alternate; box-shadow: 0 0 24px #7fe7ff; }
+@keyframes gemPop { from { transform: scale(0.92); } to { transform: scale(1.1); } }
+.cst-flash { position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity 0.3s; }
+.cst-flash.show { opacity: 0.85; transition: none; }
+.cst-drops { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s; }
+.cst-drops.show { opacity: 1; transition: none; }
+.cst-drops i { position: absolute; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.9), rgba(160, 220, 255, 0.35) 45%, rgba(160, 220, 255, 0.1)); border: 2px solid rgba(255, 255, 255, 0.6); }
+.cst-photo { display: block; width: min(100%, 360px); margin: 6px auto 10px; border-radius: 14px; border: 6px solid #fff; box-shadow: 0 4px 0 rgba(91, 58, 30, 0.35); transform: rotate(-2deg); }
