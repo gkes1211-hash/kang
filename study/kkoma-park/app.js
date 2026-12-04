@@ -5,6 +5,7 @@ import { Race, RACE_N, RACE_PASS } from './race.js';
 import { CoasterRide, COASTER_EXIT, COASTER_STATION, GIFT_SHOP, GEM_SPOT } from './coaster.js';
 import { VikingRide, VIKING_EXIT, VIKING_STATION, VIKING_GEM_SPOT } from './viking.js';
 import { WheelRide, WHEEL_EXIT, WHEEL_STATION, WHEEL_GEM_SPOT } from './wheel.js';
+import { BumperRide, BUMPER_EXIT, BUMPER_STATION, BUMPER_GEM_SPOT } from './bumper.js';
 import { GIFTS, GIFT, GIFT_CATS, cleanGift } from './gifts.js';
 import { ISLANDS, islandAt } from './islands.js';
 import { openPuzzle } from './puzzles.js';
@@ -521,6 +522,7 @@ function interact(it) {
     case 'coaster': return askRide('coaster');
     case 'viking': return askRide('viking');
     case 'wheel': return askRide('wheel');
+    case 'bumper': return askRide('bumper');
     case 'ticket': return openTicket();
     case 'giftshop': return openShop();
     default: return null;
@@ -554,6 +556,14 @@ const RIDES = {
     modes: { fast: '🔭 내 눈으로 보기', slow: '🎥 밖에서 보기' },
     note: '🔭 내 눈으로 보기는 곤돌라 안에서 화면을 끌어 둘러봐요. 🎥 밖에서 보기는 곤돌라를 따라가며 보여 줘요.',
     stat: (r) => `⬆️ 가장 높이 <b>${r.maxH}m</b> · 🎡 한 바퀴`,
+  },
+  bumper: {
+    emoji: '🚗', name: '범퍼카', unit: '범퍼카', spot: BUMPER_GEM_SPOT, Cls: BumperRide, built: () => world.bumperBuilt, station: BUMPER_STATION, exit: BUMPER_EXIT,
+    desc: '부릉부릉! 범퍼카를 직접 운전해서 친구 차·동물 친구 차와 쿵! 부딪혀요. (1분)',
+    gemHow: '바닥에 반짝 나타나는 보석 위로 차를 몰고 달려가서 주워요.',
+    modes: { fast: '🎮 뒤에서 운전', slow: '🗺️ 위에서 운전' },
+    note: '🎮 뒤에서 운전: 조이스틱 ⬆️ 앞으로 · ⬇️ 뒤로 · ⬅️➡️ 핸들. 🗺️ 위에서 운전: 가고 싶은 쪽으로 조이스틱을 밀면 돼서 더 쉬워요.',
+    stat: (r) => `💥 쿵! <b>${r.bumps}번</b> · 🚀 가장 빠를 때 <b>${r.maxV}km/h</b>`,
   },
 };
 const MODES = { fast: '⚡ 씽씽 모드', slow: '🐢 살살 모드' };
@@ -727,7 +737,7 @@ function openShop(cat = shopCat) {
     <p>놀이기구에서 모은 보석으로 사요. 칸마다 하나씩 켤 수 있고, 친구 화면에도 보여요!</p>
     <p class="gs-have">💎 가진 보석 <b>${w}</b>개</p>
     <div class="gs-tabs">${tabs}</div><div class="gs-grid">${cards}</div>
-    <p class="m-small">보석은 🎢 롤러코스터 💎 ${GEM_SPOT}, 🏴‍☠️ 바이킹 💎 ${VIKING_GEM_SPOT}, 🎡 관람차 💎 ${WHEEL_GEM_SPOT}에서 모아요. 3개를 다 잡으면 보너스 +1!</p>`, [['닫기', null, 'ghost']]);
+    <p class="m-small">보석은 🎢 롤러코스터 💎 ${GEM_SPOT}, 🏴‍☠️ 바이킹 💎 ${VIKING_GEM_SPOT}, 🎡 관람차 💎 ${WHEEL_GEM_SPOT}, 🚗 범퍼카 💎 ${BUMPER_GEM_SPOT}에서 모아요. 3개를 다 잡으면 보너스 +1!</p>`, [['닫기', null, 'ghost']]);
   const m = $('modal');
   m.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => openShop(b.dataset.cat)));
   m.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => {

@@ -9,7 +9,7 @@ export const ISLANDS = [
   { id: 'study', name: '공부 섬', emoji: '📚', color: '#4f9a3e', sub: '국어 · 영어 · 수학 · 사회 · 과학', cx: 0, cz: -66, rx: 79, rz: 25, wob: 2 },
   { id: 'play', name: '놀이 섬', emoji: '🎨', color: '#e2558f', sub: '음악 · 미술 · 체육', cx: -87, cz: 0, rx: 42, rz: 34, wob: 3 },
   { id: 'life', name: '생활 섬', emoji: '🏘️', color: '#e08a1e', sub: '안전 · 경제 · 마음 · 직업', cx: 87, cz: 0, rx: 42, rz: 34, wob: 4 },
-  { id: 'fun', name: '놀이동산 섬', emoji: '🎡', color: '#ff4f7b', sub: '롤러코스터 · 바이킹 · 관람차 (열쇠 1개)', cx: 118, cz: -92, rx: 30, rz: 23, wob: 6 },
+  { id: 'fun', name: '놀이동산 섬', emoji: '🎡', color: '#ff4f7b', sub: '롤러코스터 · 바이킹 · 관람차 · 범퍼카 (열쇠 1개)', cx: 118, cz: -92, rx: 30, rz: 23, wob: 6 },
   { id: 'coding', name: '코딩 섬', emoji: '💻', color: '#6a5ae0', sub: '순서 · 반복 · 조건 · 신호 · 변수 · 리스트', cx: 0, cz: 68, rx: 79, rz: 26, wob: 5 },
 ];
 export const ISLAND = Object.fromEntries(ISLANDS.map((i) => [i.id, i]));
