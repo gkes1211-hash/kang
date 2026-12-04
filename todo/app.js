@@ -340,7 +340,6 @@
   const dow = (s) => parse(s).getDay();
   const isWeekend = (s) => !!s && (dow(s) === 0 || dow(s) === 6);
   const monday = (s) => addDays(s, -((dow(s) + 6) % 7));
-  const endMs = (s) => parse(addDays(s, 1)).getTime();
   const isBookText = (t) => /책\s*읽|독서/.test(t);
   const rand = (a) => a[Math.floor(Math.random() * a.length)];
   const animalName = (e) => (ANIMALS.find((a) => a[0] === e) || [e, '스티커'])[1];
@@ -351,7 +350,7 @@
   function dayComplete(d) {
     if (fun.passes[d]) return false;
     const its = items.filter((x) => x.date === d);
-    return its.length > 0 && its.every((x) => x.done && x.doneAt < endMs(d));
+    return its.length > 0 && its.every((x) => x.done); // 늦게 체크해도 인정
   }
   function pickAnimal() {
     const have = new Set(Object.values(fun.stickers));
@@ -359,12 +358,13 @@
     return (fresh.length && Math.random() < 0.6 ? rand(fresh) : rand(ANIMALS))[0];
   }
   // 오늘과 앞날만 다시 계산한다. 지난 날 스티커는 빼지 않는다 (받은 건 안 사라짐).
-  // 지난 날이라도 그날 안에 다 끝냈는데 스티커가 빠져 있으면 (스티커 기능이 꺼져 있었을 때 등) 채워 준다.
+  // 지난 날도 다 끝냈으면 (늦게 체크했어도) 스티커를 채워 준다.
   function syncStickers() {
     const t = today(), earned = [];
     new Set(items.map((x) => x.date).filter((d) => d && d < t && d >= fun.since)).forEach((d) => {
-      if (!fun.stickers[d] && dayComplete(d)) fun.stickers[d] = pickAnimal();
+      if (!fun.stickers[d] && dayComplete(d)) { fun.stickers[d] = pickAnimal(); earned.push(d); }
     });
+    fun.books.forEach((b) => { if (b.date && b.date < t && !fun.bstick[b.date]) fun.bstick[b.date] = rand(BOOKS); });
     new Set([...items.map((x) => x.date), ...Object.keys(fun.stickers)].filter((d) => d && d >= t)).forEach((d) => {
       const c = dayComplete(d);
       if (c && !fun.stickers[d]) { fun.stickers[d] = pickAnimal(); earned.push(d); }
@@ -450,10 +450,8 @@
     } else if (fun.on && sel && dayState(sel) === 'no' && !isWeekend(sel)) {
       // 지난 날 ❌ 이유를 알려 준다.
       const its = items.filter((x) => x.date === sel);
-      const late = its.filter((x) => x.done && x.doneAt >= endMs(sel)).length;
       const left = its.filter((x) => !x.done).length;
-      const why = !its.length ? '이날은 적힌 할 일이 없었어요'
-        : [left ? `안 끝낸 일이 ${left}개 있어요` : '', late ? `다음 날이 돼서 체크한 일이 ${late}개 있어요` : ''].filter(Boolean).join(' · ');
+      const why = !its.length ? '이날은 적힌 할 일이 없었어요' : `안 끝낸 일이 ${left}개 있어요 · 다 하면 지금 체크해도 받아요`;
       h = `<div class="passed nogo"><span>❌ 스티커를 못 받은 날 · ${why}</span></div>`;
     }
     $('passArea').innerHTML = h;
