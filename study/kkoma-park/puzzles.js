@@ -96,7 +96,7 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
     if (done) return;
     hintLevel += 1;
     stats.hints += 1;
-    if (hintLevel === 1) say(`💡 ${pz.hint || '천천히 다시 읽어 봐요. 2번 누르면 더 큰 힌트!'}`, 'hint');
+    if (hintLevel === 1) say(`💡 ${pz.hint || '천천히 다시 읽어 봐요.'}${pz.hint2 || api.onHint2 ? '\n💡를 한 번 더 누르면 더 쉬운 힌트!' : ''}`, 'hint');
     else if (api.onHint2) { api.onHint2(); }
     else say(`💡 ${pz.hint || '천천히 다시 읽어 봐요.'}`, 'hint');
   }
@@ -223,7 +223,7 @@ const RENDER = {
     };
     window.addEventListener('keydown', onKey);
     api.setCleanup(() => window.removeEventListener('keydown', onKey));
-    api.onHint2 = () => api.say(`💡 답은 ${pz.a.length}자리 수이고, 첫 숫자는 ${pz.a[0]}이에요.`, 'hint');
+    api.onHint2 = () => api.say(pz.hint2 ? `💡 ${pz.hint2}` : `💡 답은 ${pz.a.length}자리 수이고, 첫 숫자는 ${pz.a[0]}이에요.`, 'hint');
   },
 
   // 순서 맞추기 (글자 카드 포함)
