@@ -210,7 +210,7 @@ function placeTrain(train, s) {
 
 // ---------- 타기 ----------
 // 바람 소리 (빠를수록 크게)
-function windSound() {
+export function windSound() {
   const ac = unlockAudio(); if (!ac || !sound.sfx) return null;
   const len = ac.sampleRate * 2; const buf = ac.createBuffer(1, len, ac.sampleRate); const d = buf.getChannelData(0);
   let last = 0; for (let i = 0; i < len; i++) { last = last * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = last * 6; }

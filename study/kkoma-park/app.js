@@ -3,6 +3,8 @@ import { World, AREAS } from './world.js';
 import { SUBJECTS, SUBJECT, STAMPS_TO_FLY, puzzlesFor, stagesFor, finalPuzzles, JOBS, JOB, jobPuzzles, raceQuestions, raceBand, raceTopicCount, RACE_TOPICS } from './content.js';
 import { Race, RACE_N, RACE_PASS } from './race.js';
 import { CoasterRide, COASTER_EXIT, COASTER_STATION, GIFT_SHOP, GEM_SPOT } from './coaster.js';
+import { VikingRide, VIKING_EXIT, VIKING_STATION, VIKING_GEM_SPOT } from './viking.js';
+import { WheelRide, WHEEL_EXIT, WHEEL_STATION, WHEEL_GEM_SPOT } from './wheel.js';
 import { GIFTS, GIFT, GIFT_CATS, cleanGift } from './gifts.js';
 import { ISLANDS, islandAt } from './islands.js';
 import { openPuzzle } from './puzzles.js';
@@ -291,13 +293,13 @@ function showIsleCards(on) {
     if (isl.id !== 'hub') { t.title = `${isl.name} 크게 보기`; t.addEventListener('click', () => { sfx.pop(); world.setView(isl.id); }); }
     else t.addEventListener('click', () => { sfx.pop(); world.setView('normal'); });
     const list = document.createElement('div'); list.className = 'isle-blds';
-    const items = isl.id === 'hub' ? [{ id: 'balloon', emoji: '🎈', name: '열기구 탈출장' }] : isl.id === 'fun' ? [{ id: 'coaster', emoji: '🎢', name: '번개 롤러코스터' }] : SUBJECTS.filter((s) => s.island === isl.id);
+    const items = isl.id === 'hub' ? [{ id: 'balloon', emoji: '🎈', name: '열기구 탈출장' }] : isl.id === 'fun' ? Object.entries(RIDES).map(([id, r]) => ({ id, emoji: r.emoji, name: r.name })) : SUBJECTS.filter((s) => s.island === isl.id);
     for (const s of items) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'isle-bld';
       const done = prog.stamps[s.id] > 0;
       b.innerHTML = `<i>${s.emoji}</i><span>${esc(s.name)}</span>${done ? '<em>✅</em>' : ''}`;
       b.title = `${s.name} 앞으로 바로 가기`;
-      b.addEventListener('click', () => { sfx.pop(); if (s.id === 'coaster') { world.goTo('plaza', COASTER_EXIT); toast('🎢 번개 롤러코스터 타는 곳에 왔어요!', 2600); } else world.quickTravel(s.id); });
+      b.addEventListener('click', () => { sfx.pop(); if (RIDES[s.id]) { const r = RIDES[s.id]; world.goTo('plaza', r.exit); toast(`${r.emoji} ${r.name} 타는 곳에 왔어요!`, 2600); } else world.quickTravel(s.id); });
       list.append(b);
     }
     card.append(t, list); host.append(card);
@@ -516,7 +518,9 @@ function interact(it) {
     case 'ride': sfx.pop?.(); return world.ride(it.data);
     case 'unride': return world.stopRide();
     case 'coin': return tossCoin();
-    case 'coaster': return askCoaster();
+    case 'coaster': return askRide('coaster');
+    case 'viking': return askRide('viking');
+    case 'wheel': return askRide('wheel');
     case 'ticket': return openTicket();
     case 'giftshop': return openShop();
     default: return null;
@@ -527,7 +531,34 @@ function interact(it) {
 const PASS_PRICE = 10;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 const hasPass = () => prog.pass === today();
-let coaster = null;
+let coaster = null; // 지금 타고 있는 놀이기구 (롤러코스터·바이킹)
+let rideKind = 'coaster';
+// 🎡 놀이기구 표 (새 놀이기구가 생기면 여기에 더한다)
+const RIDES = {
+  coaster: {
+    emoji: '🎢', name: '번개 롤러코스터', unit: '열차', spot: GEM_SPOT, Cls: CoasterRide, built: () => world.coasterBuilt, station: COASTER_STATION, exit: COASTER_EXIT,
+    desc: '딸깍딸깍 오르막 → 뚝 떨어지기 → 360° 돌기 → 🐫 낙타 언덕 → 🌀 회오리 → 🌊 바다 한 바퀴 → 🌙 별 터널 → 💎 보석 동굴 → 첨벙! (씽씽 약 50초 · 살살 약 1분 10초)',
+    gemHow: '동굴에서 반짝이는 보석을 눌러 모아요.', slow: '뒤에서 따라가며 천천히 보여 줘요.',
+    stat: (r) => `🚀 가장 빠를 때 <b>${r.maxV}km/h</b> · ⬆️ 가장 높이 <b>${r.maxH}m</b>`,
+  },
+  viking: {
+    emoji: '🏴‍☠️', name: '해적선 바이킹', unit: '해적선', spot: VIKING_GEM_SPOT, Cls: VikingRide, built: () => world.vikingBuilt, station: VIKING_STATION, exit: VIKING_EXIT,
+    desc: '출렁~ 출렁~ 점점 높이! 해적선이 하늘 꼭대기까지 왔다 갔다 해요. (약 45초)',
+    gemHow: '배 끝이 하늘 꼭대기로 올라갈 때 나타나는 보석을 눌러 모아요.', slow: '옆에서 보며 조금만 흔들어요.',
+    stat: (r) => `↕️ 가장 크게 <b>${r.maxA}°</b> · ⬆️ 가장 높이 <b>${r.maxH}m</b>`,
+  },
+  wheel: {
+    emoji: '🎡', name: '무지개 관람차', unit: '관람차', spot: WHEEL_GEM_SPOT, Cls: WheelRide, built: () => world.wheelBuilt, station: WHEEL_STATION, exit: WHEEL_EXIT,
+    desc: '천천히 빙~ 한 바퀴! 꼭대기에서 잠깐 멈춰 놀이동산과 섬들을 내려다봐요. (약 55초)',
+    gemHow: '올라갈 때·꼭대기·내려갈 때 곤돌라 앞에 떠오르는 보석을 눌러 모아요.',
+    modes: { fast: '🔭 내 눈으로 보기', slow: '🎥 밖에서 보기' },
+    note: '🔭 내 눈으로 보기는 곤돌라 안에서 화면을 끌어 둘러봐요. 🎥 밖에서 보기는 곤돌라를 따라가며 보여 줘요.',
+    stat: (r) => `⬆️ 가장 높이 <b>${r.maxH}m</b> · 🎡 한 바퀴`,
+  },
+};
+const MODES = { fast: '⚡ 씽씽 모드', slow: '🐢 살살 모드' };
+const modeName = (R, m) => (R.modes || MODES)[m] || m;
+const rideOf = (k) => RIDES[k] || RIDES.coaster;
 function openTicket() {
   sfx.pop?.();
   if (hasPass()) { modal('<div class="m-emoji">🎟️</div><h2>오늘은 자유이용권이 있어요!</h2><p>오늘 하루 놀이기구를 열쇠 없이 마음껏 탈 수 있어요.</p>', [['신난다!', null, 'ok']]); return; }
@@ -539,25 +570,24 @@ function openTicket() {
   w >= PASS_PRICE ? [[`🎟️ 자유이용권 사기 (🗝️ ${PASS_PRICE})`, () => { prog.spent = (prog.spent | 0) + PASS_PRICE; prog.pass = today(); saveProg(); refreshHud(); sfx.win?.(); toast('🎟️ 자유이용권을 샀어요! 오늘 하루 마음껏 타요!', 3200); }, 'ok'], ['다음에 살래요', null, 'ghost']]
     : [[`열쇠가 ${PASS_PRICE - w}개 더 있어야 해요`, null, 'ok']]);
 }
-function askCoaster() {
+function askRide(kind) {
   if (coaster || world.external) return;
+  const R = rideOf(kind);
   sfx.pop?.();
   const free = hasPass(); const w = wallet();
   if (!free && w < 1) { modal('<div class="m-emoji">🗝️</div><h2>열쇠가 없어요!</h2><p>건물에 들어가 보물 상자 문제를 풀고 열쇠를 모아 오면 탈 수 있어요.</p>', [['열쇠 모으러 갈래요', null, 'ok']]); return; }
   const cost = free ? '🎟️ 자유이용권' : '🗝️ 1';
-  const g = openTrain();
-  const joinBtn = g ? [[`🧑‍🤝‍🧑 ${g.name} 열차에 같이 타기 (${g.mode === 'fast' ? '⚡ 씽씽' : '🐢 살살'} · ${cost})`, () => joinTrain(g.lead), 'ok']] : [];
-  modal(`<div class="m-emoji">🎢</div><h2>번개 롤러코스터</h2>${g ? `<p class="gem-bonus">🧑‍🤝‍🧑 ${esc(g.name)} 친구가 열차에서 기다리고 있어요! (${g.riders.length}/${TRAIN_SEATS}명)</p>` : ''}
-    <p>딸깍딸깍 오르막 → 뚝 떨어지기 → 360° 돌기 → 🐫 낙타 언덕 → 🌀 회오리 → 🌊 바다 한 바퀴 → 🌙 별 터널 → 💎 보석 동굴 → 첨벙! (씽씽 약 50초 · 살살 약 1분 10초)</p>
-    <p class="gem-tip">💎 <b>${GEM_SPOT}</b>에 보석이 있어요! 동굴에서 반짝이는 보석을 눌러 모아요. (3개 다 잡으면 +1)</p>
+  const g = openTrain(kind);
+  const joinBtn = g ? [[`🧑‍🤝‍🧑 ${g.name} ${R.unit}에 같이 타기 (${modeName(R, g.mode)} · ${cost})`, () => joinTrain(g.lead), 'ok']] : [];
+  modal(`<div class="m-emoji">${R.emoji}</div><h2>${R.name}</h2>${g ? `<p class="gem-bonus">🧑‍🤝‍🧑 ${esc(g.name)} 친구가 ${R.unit}에서 기다리고 있어요! (${g.riders.length}/${TRAIN_SEATS}명)</p>` : ''}
+    <p>${R.desc}</p>
+    <p class="gem-tip">💎 <b>${R.spot}</b>에 보석이 있어요! ${R.gemHow} (3개 다 잡으면 +1)</p>
     <p>${free ? '오늘은 자유이용권으로 <b>무료</b>!' : `한 번 타는 데 <b>🗝️ 열쇠 1개</b> (가진 열쇠 ${w}개)`}</p>
-    <p class="m-small">어지러운 게 무섭다면 🐢 살살 모드로 타요. 뒤에서 따라가며 천천히 보여 줘요.</p>`,
-  [...joinBtn, [`⚡ 씽씽 모드 (${cost})`, () => startCoaster('fast'), g ? 'ghost' : 'ok'], [`🐢 살살 모드 (${cost})`, () => startCoaster('slow'), g ? 'ghost' : 'ok'], ['다음에 탈래요', null, 'ghost']]);
+    <p class="m-small">${R.note || `어지러운 게 무섭다면 🐢 살살 모드로 타요. ${R.slow}`}</p>`,
+  [...joinBtn, [`${modeName(R, 'fast')} (${cost})`, () => startRide(kind, 'fast'), g ? 'ghost' : 'ok'], [`${modeName(R, 'slow')} (${cost})`, () => startRide(kind, 'slow'), g ? 'ghost' : 'ok'], ['다음에 탈래요', null, 'ghost']]);
 }
 
 // ---------------- 💎 놀이동산 섬에 처음 오면 보석 모으기를 한 번 알려 준다 ----------------
-// 놀이기구마다 보석이 있는 곳 (새 놀이기구가 생기면 여기에 더한다)
-const RIDE_GEMS = [{ emoji: '🎢', name: '번개 롤러코스터', spot: GEM_SPOT, n: 3 }];
 let funTipShown = false;
 setInterval(() => {
   if (funTipShown || !world || world.external || world.paused || world.area !== 'plaza' || !$('screen-game').classList.contains('active')) return;
@@ -566,18 +596,18 @@ setInterval(() => {
   funTipShown = true; sfx.win?.();
   modal(`<div class="m-emoji">🎡</div><h2>놀이동산 섬에 왔어요!</h2>
     <p>놀이기구를 타는 동안 <b>💎 반짝이는 보석</b>이 나타나요. 놓치지 말고 <b>눌러서</b> 모아요!</p>
-    <ul class="gem-list">${RIDE_GEMS.map((r) => `<li>${r.emoji} <b>${r.name}</b> → 💎 <b>${r.spot}</b>에 보석 ${r.n}개 (다 잡으면 +1)</li>`).join('')}</ul>
+    <ul class="gem-list">${Object.values(RIDES).map((r) => `<li>${r.emoji} <b>${r.name}</b> → 💎 <b>${r.spot}</b>에 보석 3개 (다 잡으면 +1)</li>`).join('')}</ul>
     <p>모은 보석으로 <b>💎 기념품 가게</b>에서 특별한 꾸미기를 살 수 있어요.</p>`, [['알겠어요! 💎', null, 'ok']]);
   speak('놀이동산 섬에 왔어요! 놀이기구를 타는 동안 반짝이는 보석을 눌러서 모아요!');
 }, 600);
 
 // ---------------- 🧑‍🤝‍🧑 같이 타기 (같이 놀기에서만): 먼저 탄 친구가 10초 기다리는 동안 근처 친구가 함께 탄다 ----------------
 const TRAIN_SEATS = 8; const TRAIN_WAIT = 10;
-const trains = new Map(); // 먼저 탄 친구 아이디 → { lead, name, mode, riders: [아이디…], until(ms), gone }
+const trains = new Map(); // 먼저 탄 친구 아이디 → { lead, name, ride, mode, riders: [아이디…], until(ms), gone }
 const crewOf = (lead) => ({ list: () => trains.get(lead)?.riders || [lead], me: myId, getAv: (id) => world.remotes.get(id)?.av || null });
-function openTrain() {
+function openTrain(kind) {
   const now = performance.now();
-  for (const g of trains.values()) if (!g.gone && g.until > now && g.lead !== myId && g.riders.length < TRAIN_SEATS) return g;
+  for (const g of trains.values()) if (!g.gone && g.ride === kind && g.until > now && g.lead !== myId && g.riders.length < TRAIN_SEATS) return g;
   return null;
 }
 function payRide() {
@@ -586,31 +616,32 @@ function payRide() {
   prog.spent = (prog.spent | 0) + 1; return true;
 }
 function joinTrain(lead) {
-  const g = trains.get(lead);
-  if (coaster || !world.coasterBuilt || !g || g.gone || g.riders.length >= TRAIN_SEATS) { toast('🎢 열차가 벌써 출발했어요. 다음에 같이 타요!', 2600); return; }
+  const g = trains.get(lead); const R = rideOf(g?.ride);
+  if (coaster || !g || !R.built() || g.gone || g.riders.length >= TRAIN_SEATS) { toast(`${R.emoji} ${R.unit}이 벌써 출발했어요. 다음에 같이 타요!`, 2600); return; }
   if (!payRide()) { toast('🗝️ 열쇠가 있어야 탈 수 있어요.', 2400); return; }
   hideInvite();
   client?.send({ t: 'cst', op: 'join', lead });
-  beginRide(g.mode, { crew: crewOf(lead), hold: true, leadName: g.name });
+  beginRide(g.ride, g.mode, { crew: crewOf(lead), hold: true, leadName: g.name });
 }
-function beginRide(mode, extra = {}) {
-  prog.rides.coaster = (prog.rides.coaster | 0) + 1; saveProg(); refreshHud();
+function beginRide(kind, mode, extra = {}) {
+  const R = rideOf(kind); rideKind = kind;
+  prog.rides[kind] = (prog.rides[kind] | 0) + 1; saveProg(); refreshHud();
   world.paused = true; prompt(null);
   $('screen-game').classList.add('racing');
   bgm.duck?.(0.25);
-  coaster = new CoasterRide(world, world.coasterBuilt, { mode, onEnd: endCoaster, ...extra });
+  coaster = new R.Cls(world, R.built(), { mode, onEnd: endRide, ...extra });
   world.external = coaster;
 }
-// 친구 알림: 롤러코스터 근처에서 놀고 있는 친구에게만
-function nearStation() { return world && world.area === 'plaza' && !world.external && Math.hypot(world.pos.x - COASTER_STATION.x, world.pos.z - COASTER_STATION.z) < 32; }
+// 친구 알림: 그 놀이기구 근처에서 놀고 있는 친구에게만
+function nearStation(kind) { const st = rideOf(kind).station; return world && world.area === 'plaza' && !world.external && Math.hypot(world.pos.x - st.x, world.pos.z - st.z) < 32; }
 function showInvite(g) {
-  const el = $('cst-invite');
-  if (!el || !nearStation() || !$('modal').hidden || !$('puzzle').hidden) return;
+  const el = $('cst-invite'); const R = rideOf(g.ride);
+  if (!el || !nearStation(g.ride) || !$('modal').hidden || !$('puzzle').hidden) return;
   el.dataset.lead = g.lead; el.hidden = false; sfx.pop?.();
   const tick = () => {
     const left = Math.ceil((g.until - performance.now()) / 1000);
     if (g.gone || left <= 0 || el.dataset.lead !== g.lead || coaster) { if (el.dataset.lead === g.lead) hideInvite(); return; }
-    el.querySelector('.ci-t').textContent = `🎢 ${g.name} 친구가 롤러코스터 출발 ${left}초 전! (${g.riders.length}/${TRAIN_SEATS}명)`;
+    el.querySelector('.ci-t').textContent = `${R.emoji} ${g.name} 친구가 ${R.name} 출발 ${left}초 전! (${g.riders.length}/${TRAIN_SEATS}명)`;
     clearTimeout(showInvite.t); showInvite.t = setTimeout(tick, 250);
   };
   tick();
@@ -621,7 +652,7 @@ $('cst-invite')?.querySelector('.ci-no').addEventListener('click', hideInvite);
 function onTrainMsg(m) {
   const now = performance.now();
   if (m.op === 'open') {
-    trains.set(m.id, { lead: m.id, name: m.name, mode: m.mode, riders: [m.id], until: now + m.left * 1000, gone: false });
+    trains.set(m.id, { lead: m.id, name: m.name, ride: RIDES[m.ride] ? m.ride : 'coaster', mode: m.mode, riders: [m.id], until: now + m.left * 1000, gone: false });
     if (m.id !== myId) showInvite(trains.get(m.id));
   } else if (m.op === 'join') {
     const g = trains.get(m.lead); if (g && !g.riders.includes(m.id) && g.riders.length < TRAIN_SEATS) g.riders.push(m.id);
@@ -633,42 +664,42 @@ function onTrainMsg(m) {
     setTimeout(() => { if (trains.get(m.id) === g) trains.delete(m.id); }, 120000);
   }
 }
-function startCoaster(mode) {
-  if (coaster || !world.coasterBuilt) return;
+function startRide(kind, mode) {
+  if (coaster || !rideOf(kind).built()) return;
   if (!payRide()) return;
   // 같이 놀기: 10초 동안 친구를 기다린다 (바로 출발 단추로 혼자 출발할 수도 있다)
   if (gameMode() === 'online' && myId) {
-    trains.set(myId, { lead: myId, name: me.name, mode, riders: [myId], until: performance.now() + TRAIN_WAIT * 1000, gone: false });
-    client?.send({ t: 'cst', op: 'open', mode, left: TRAIN_WAIT });
-    beginRide(mode, { crew: crewOf(myId), waitFor: TRAIN_WAIT, onDepart: () => { const g = trains.get(myId); if (g) g.gone = true; client?.send({ t: 'cst', op: 'go' }); } });
+    trains.set(myId, { lead: myId, name: me.name, ride: kind, mode, riders: [myId], until: performance.now() + TRAIN_WAIT * 1000, gone: false });
+    client?.send({ t: 'cst', op: 'open', ride: kind, mode, left: TRAIN_WAIT });
+    beginRide(kind, mode, { crew: crewOf(myId), waitFor: TRAIN_WAIT, onDepart: () => { const g = trains.get(myId); if (g) g.gone = true; client?.send({ t: 'cst', op: 'go' }); } });
     return;
   }
-  beginRide(mode);
+  beginRide(kind, mode);
 }
 function gameMode() { return mode; }
-function leaveCoaster() {
+function leaveRide() {
   if (coaster?.phase === 'board' && coaster.onDepart) { const g = trains.get(myId); if (g) g.gone = true; client?.send({ t: 'cst', op: 'leave' }); }
   if (coaster) { world.external = null; coaster.dispose(); coaster = null; }
   $('screen-game').classList.remove('racing');
   bgm.duck?.(1);
   world.paused = false;
-  world.goTo('plaza', COASTER_EXIT);
+  world.goTo('plaza', rideOf(rideKind).exit);
 }
-function endCoaster(res) {
-  const mode = coaster?.mode || 'fast';
-  leaveCoaster();
+function endRide(res) {
+  const mode = coaster?.mode || 'fast'; const kind = rideKind; const R = rideOf(kind);
+  leaveRide();
   const bonus = !res.early && res.gems === 3 ? 1 : 0; const got = (res.gems | 0) + bonus;
   if (got) { prog.gems = (prog.gems | 0) + got; saveProg(); refreshHud(); }
-  if (res.early) { toast(got ? `🎢 롤러코스터에서 내렸어요. 💎 보석 ${got}개는 챙겼어요!` : '🎢 롤러코스터에서 내렸어요.', 2600); return; }
+  if (res.early) { toast(got ? `${R.emoji} ${R.name}에서 내렸어요. 💎 보석 ${got}개는 챙겼어요!` : `${R.emoji} ${R.name}에서 내렸어요.`, 2600); return; }
   const again = hasPass() ? '🔄 한 번 더 (🎟️ 무료)' : `🔄 한 번 더 (🗝️ 1 · 가진 열쇠 ${wallet()})`;
-  const photo = res.photo ? `<img class="cst-photo" src="${res.photo}" alt="롤러코스터 기념사진">` : '';
-  modal(`<div class="m-emoji">🎢</div><h2>번개 롤러코스터 완주!</h2>${photo}
-    <p>🚀 가장 빠를 때 <b>${res.maxV}km/h</b> · ⬆️ 가장 높이 <b>${res.maxH}m</b> · 💎 보석 <b>${res.gems}/3</b></p>
+  const photo = res.photo ? `<img class="cst-photo" src="${res.photo}" alt="${R.name} 기념사진">` : '';
+  modal(`<div class="m-emoji">${R.emoji}</div><h2>${R.name} 완주!</h2>${photo}
+    <p>${R.stat(res)} · 💎 보석 <b>${res.gems}/3</b></p>
     ${bonus ? '<p class="gem-bonus">💎 3/3 완벽해요! 보너스 +1 → 보석 4개 받았어요!</p>' : got ? `<p>💎 보석 ${got}개를 받았어요!</p>` : ''}
     <p class="m-small">💎 가진 보석 ${gemWallet()}개 · 놀이동산 기념품 가게에서 꾸미기를 살 수 있어요.</p>
-    <p class="m-small">지금까지 ${prog.rides.coaster}번 탔어요.</p>`,
-  [...(res.photo ? [['📸 사진 저장', () => { const a = document.createElement('a'); a.href = res.photo; a.download = `롤러코스터-${me.name}.jpg`; a.click(); }, 'ghost']] : []),
-    ...(hasPass() || wallet() >= 1 ? [[again, () => startCoaster(mode), 'ok']] : []), ['🛍️ 기념품 가게 가기', goShop, 'ghost'], ['🚶 내리기', null, 'ghost']]);
+    <p class="m-small">지금까지 ${prog.rides[kind]}번 탔어요.</p>`,
+  [...(res.photo ? [['📸 사진 저장', () => { const a = document.createElement('a'); a.href = res.photo; a.download = `${R.name.replace(/ /g, '')}-${me.name}.jpg`; a.click(); }, 'ghost']] : []),
+    ...(hasPass() || wallet() >= 1 ? [[again, () => startRide(kind, mode), 'ok']] : []), ['🛍️ 기념품 가게 가기', goShop, 'ghost'], ['🚶 내리기', null, 'ghost']]);
 }
 
 // ---------------- 💎 기념품 가게: 보석으로만 사는 꾸미기. 칸(머리 위·발자국…)마다 하나씩 켠다 ----------------
@@ -693,10 +724,10 @@ function openShop(cat = shopCat) {
     return `<div class="gs-card${isOn ? ' on' : ''}"><div class="gs-ic">${g.emoji}</div><b>${g.name}</b><p>${g.desc}</p><span class="gs-price">💎 ${g.price}</span>${btn}</div>`;
   }).join('');
   modal(`<div class="m-emoji">💎</div><h2>놀이동산 기념품 가게</h2>
-    <p>롤러코스터에서 모은 보석으로 사요. 칸마다 하나씩 켤 수 있고, 친구 화면에도 보여요!</p>
+    <p>놀이기구에서 모은 보석으로 사요. 칸마다 하나씩 켤 수 있고, 친구 화면에도 보여요!</p>
     <p class="gs-have">💎 가진 보석 <b>${w}</b>개</p>
     <div class="gs-tabs">${tabs}</div><div class="gs-grid">${cards}</div>
-    <p class="m-small">보석은 롤러코스터 💎 보석 동굴에서 모아요. 3개를 다 잡으면 보너스 +1!</p>`, [['닫기', null, 'ghost']]);
+    <p class="m-small">보석은 🎢 롤러코스터 💎 ${GEM_SPOT}, 🏴‍☠️ 바이킹 💎 ${VIKING_GEM_SPOT}, 🎡 관람차 💎 ${WHEEL_GEM_SPOT}에서 모아요. 3개를 다 잡으면 보너스 +1!</p>`, [['닫기', null, 'ghost']]);
   const m = $('modal');
   m.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => openShop(b.dataset.cat)));
   m.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => {
