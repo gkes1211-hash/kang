@@ -358,9 +358,13 @@
     const fresh = ANIMALS.filter((a) => !have.has(a[0]));
     return (fresh.length && Math.random() < 0.6 ? rand(fresh) : rand(ANIMALS))[0];
   }
-  // 오늘과 앞날만 다시 계산한다. 지난 날 스티커는 그대로 둔다 (늦게 끝내도 못 받고, 받은 건 안 사라짐).
+  // 오늘과 앞날만 다시 계산한다. 지난 날 스티커는 빼지 않는다 (받은 건 안 사라짐).
+  // 지난 날이라도 그날 안에 다 끝냈는데 스티커가 빠져 있으면 (스티커 기능이 꺼져 있었을 때 등) 채워 준다.
   function syncStickers() {
     const t = today(), earned = [];
+    new Set(items.map((x) => x.date).filter((d) => d && d < t && d >= fun.since)).forEach((d) => {
+      if (!fun.stickers[d] && dayComplete(d)) fun.stickers[d] = pickAnimal();
+    });
     new Set([...items.map((x) => x.date), ...Object.keys(fun.stickers)].filter((d) => d && d >= t)).forEach((d) => {
       const c = dayComplete(d);
       if (c && !fun.stickers[d]) { fun.stickers[d] = pickAnimal(); earned.push(d); }
@@ -443,6 +447,14 @@
       h = `<div class="passed"><span>⏸ 패스한 날이에요 · ${esc(fun.passes[sel])}</span>${sel >= today() ? '<button type="button" data-act="unpass">패스 취소</button>' : ''}</div>`;
     } else if (fun.on && sel && !isWeekend(sel) && sel >= today()) {
       h = '<button type="button" class="passbtn" data-act="pass">⏸ 이날은 패스 (공휴일·아픈 날)</button>';
+    } else if (fun.on && sel && dayState(sel) === 'no' && !isWeekend(sel)) {
+      // 지난 날 ❌ 이유를 알려 준다.
+      const its = items.filter((x) => x.date === sel);
+      const late = its.filter((x) => x.done && x.doneAt >= endMs(sel)).length;
+      const left = its.filter((x) => !x.done).length;
+      const why = !its.length ? '이날은 적힌 할 일이 없었어요'
+        : [left ? `안 끝낸 일이 ${left}개 있어요` : '', late ? `다음 날이 돼서 체크한 일이 ${late}개 있어요` : ''].filter(Boolean).join(' · ');
+      h = `<div class="passed nogo"><span>❌ 스티커를 못 받은 날 · ${why}</span></div>`;
     }
     $('passArea').innerHTML = h;
   }
@@ -775,6 +787,7 @@
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
+  if (fun.on) syncStickers();
   applyFun();
   render();
 })();
