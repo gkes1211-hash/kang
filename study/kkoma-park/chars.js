@@ -179,6 +179,37 @@ function bodyWithFace(skin, face) {
   }
   const p = { c, x: b.x, y: b.y }; partCache.set(key, p); return p;
 }
+// 뒷모습 옷·신발: 앞모습 그림에서 앞쪽 무늬(리본·단추·옷깃·신발 앞코)를 지운다.
+// 가장자리 테두리는 그대로 두고, 안쪽은 많이 쓰인 색(25% 넘는 색: 줄무늬 같은 큰 무늬)만 남겨 가장 가까운 색으로 채운다
+function backCloth(p, key) {
+  if (!p) return p;
+  const k = `bk|${key}`; if (partCache.has(k)) return partCache.get(k);
+  const w = p.c.width; const h = p.c.height;
+  const c = mk(w, h); const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(p.c, 0, 0);
+  const im = g.getImageData(0, 0, w, h); const d = im.data;
+  const A = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : d[(y * w + x) * 4 + 3]);
+  const edge = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) + Math.abs(dy) <= 2 && A(x + dx, y + dy) < 128) return true; return false; };
+  // 안쪽 색 세기 (비슷한 색끼리 묶어서)
+  const q = (i) => ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+  const count = new Map(); const sum = new Map(); let total = 0; const inner = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4; if (d[i + 3] < 128 || edge(x, y)) continue;
+    const l = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]; inner.push(i);
+    if (l < 60) continue; // 안쪽 검은 선은 세지 않는다
+    const key2 = q(i); count.set(key2, (count.get(key2) || 0) + 1); total += 1;
+    const sm = sum.get(key2) || [0, 0, 0]; sm[0] += d[i]; sm[1] += d[i + 1]; sm[2] += d[i + 2]; sum.set(key2, sm);
+  }
+  if (!total) { const r = { c, x: p.x, y: p.y }; partCache.set(k, r); return r; }
+  const sorted = [...count.entries()].sort((a, b) => b[1] - a[1]);
+  const keep = sorted.filter(([, n], j) => j === 0 || n / total >= 0.25).map(([key2, n]) => sum.get(key2).map((v) => v / n));
+  for (const i of inner) {
+    let best = keep[0]; let bd = Infinity;
+    for (const col of keep) { const dd = (col[0] - d[i]) ** 2 + (col[1] - d[i + 1]) ** 2 + (col[2] - d[i + 2]) ** 2; if (dd < bd) { bd = dd; best = col; } }
+    d[i] = best[0]; d[i + 1] = best[1]; d[i + 2] = best[2];
+  }
+  g.putImageData(im, 0, 0);
+  const r = { c, x: p.x, y: p.y }; partCache.set(k, r); return r;
+}
 // 뒷모습 머리: 머리 모양(목 위)을 머리카락 색으로 칠한다 (뒷머리 그림이 덮지 못한 틈 메우기)
 function backHead(skin, hairColor) {
   const key = `bh|${skin}|${hairColor}`;
@@ -230,7 +261,10 @@ export function drawChar(look, view = 'front') {
     acc('eye'); acc('hat'); acc('pin'); acc('hand');
   } else {
     put(part(`body${L.skin}`));
-    cloth();
+    // 옷은 뒷모습용으로 (앞 무늬를 지운 그림)
+    put(part(`bot${L.bot}`, 'cloth', colorOf('bot', L.bot)));
+    put(backCloth(part(`shoe${L.shoe}`, 'cloth', colorOf('shoe', L.shoe)), `shoe${L.shoe}|${colorOf('shoe', L.shoe)}`));
+    put(backCloth(part(`top${L.top}`, 'cloth', colorOf('top', L.top)), `top${L.top}|${colorOf('top', L.top)}`));
     acc('neck');
     acc('back');
     put(backHead(L.skin, hc || '#7a4a36'));
