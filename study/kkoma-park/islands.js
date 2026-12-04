@@ -9,7 +9,7 @@ export const ISLANDS = [
   { id: 'study', name: '공부 섬', emoji: '📚', color: '#4f9a3e', sub: '국어 · 영어 · 수학 · 사회 · 과학', cx: 0, cz: -66, rx: 79, rz: 25, wob: 2 },
   { id: 'play', name: '놀이 섬', emoji: '🎨', color: '#e2558f', sub: '음악 · 미술 · 체육', cx: -87, cz: 0, rx: 42, rz: 34, wob: 3 },
   { id: 'life', name: '생활 섬', emoji: '🏘️', color: '#e08a1e', sub: '안전 · 경제 · 마음 · 직업', cx: 87, cz: 0, rx: 42, rz: 34, wob: 4 },
-  { id: 'fun', name: '놀이동산 섬', emoji: '🎡', color: '#ff4f7b', sub: '번개 롤러코스터 · 놀이기구 (열쇠 1개)', cx: 118, cz: -92, rx: 30, rz: 23, wob: 6 },
+  { id: 'fun', name: '놀이동산 섬', emoji: '🎡', color: '#ff4f7b', sub: '번개 롤러코스터 · 해적선 바이킹 (열쇠 1개)', cx: 118, cz: -92, rx: 30, rz: 23, wob: 6 },
   { id: 'coding', name: '코딩 섬', emoji: '💻', color: '#6a5ae0', sub: '순서 · 반복 · 조건 · 신호 · 변수 · 리스트', cx: 0, cz: 68, rx: 79, rz: 26, wob: 5 },
 ];
 export const ISLAND = Object.fromEntries(ISLANDS.map((i) => [i.id, i]));
@@ -39,7 +39,6 @@ export const SLOTS = {
 };
 // 빈 땅 (나중에 건물이 들어올 자리). soon 이 있으면 "곧 열려요" 공사장
 export const LOTS = [
-  { island: 'fun', x: 96, z: -95, road: -82, soon: ['🏴‍☠️', '해적선 바이킹'] },
   { island: 'fun', x: 107, z: -101, road: -82, soon: ['🎡', '무지개 관람차'] },
   { island: 'coding', x: 11, z: 61, road: 73, soon: ['🔀', '조건 미로 탑'] },
   { island: 'coding', x: 33, z: 58, road: 73, soon: ['🧠', 'AI 학교'] },

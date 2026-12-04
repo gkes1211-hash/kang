@@ -713,3 +713,4 @@ button.pill { pointer-events: auto; }
 @keyframes ci-pop { from { transform: translateX(-50%) scale(0.8); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
 .gem-tip { background: #efe9ff; border: 3px solid #7a5cff; border-radius: 14px; padding: 8px 12px; color: #4a2fc0; }
 .gem-list { text-align: left; margin: 6px auto; padding-left: 1.2em; max-width: 30em; line-height: 1.6; }
+.vk-ui .cst-title { background: #1d1d2b !important; color: #ffd23f !important; }
