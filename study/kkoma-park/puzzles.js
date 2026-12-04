@@ -623,17 +623,27 @@ class RepCounter {
       if (!down && this.depth < 0.35) this.state = 'down';
       return null;
     }
-    if (![11, 12, 15, 16].every((i) => vis(pts, i))) { this.depth = 0; this.tip = '두 팔이 보이게 서요 🙆'; return null; }
+    // 팔 벌려 뛰기: 손(안 보이면 팔꿈치)이 어깨 위로 올라가면 '팔 위', 다리는 서 있을 때보다 조금만 벌어져도 된다
+    const seen = (k) => pts[k] && pts[k].visibility > 0.3;
+    if (!seen(11) || !seen(12)) { this.depth = 0; this.tip = '어깨와 두 팔이 보이게 서요 🙆'; return null; }
     const shY = (pts[11].y + pts[12].y) / 2;
-    const wristY = this.smooth('wrist', Math.max(pts[15].y, pts[16].y));
-    const arms = c01((shY + 0.6 * S - wristY) / (1.1 * S));
-    const legsSeen = vis(pts, 27) && vis(pts, 28);
-    const spread = legsSeen ? this.smooth('spread', Math.abs(pts[27].x - pts[28].x) / S) : null;
-    const legs = legsSeen ? c01((spread - 0.55) / 0.4) : 1;
-    this.depth = Math.min(arms, legs);
+    const wr = [15, 16].filter(seen).map((k) => pts[k].y); const el2 = [13, 14].filter(seen).map((k) => pts[k].y);
+    const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+    let arms = null;
+    if (wr.length) arms = c01((shY + 0.5 * S - this.smooth('wrist', avg(wr))) / (0.7 * S)); // 손이 어깨보다 조금 위면 1
+    if (el2.length) { const e = c01((shY + 0.3 * S - this.smooth('elbow', avg(el2))) / (0.5 * S)); arms = arms == null ? e : Math.max(arms, e); }
+    if (arms == null) arms = this.state === 'open' ? 1 : 0; // 손이 화면 위로 나가면 올린 채로 본다
+    let legs = 1;
+    if (seen(27) && seen(28)) {
+      const sp = this.smooth('spread', Math.abs(pts[27].x - pts[28].x) / S);
+      if (this.legBase == null) this.legBase = sp;
+      else if (this.state !== 'open') this.legBase = sp < this.legBase ? this.legBase + (sp - this.legBase) * 0.3 : this.legBase + (sp - this.legBase) * 0.1 * dt;
+      legs = c01((sp - this.legBase) / 0.3); // 발 사이가 몸통 길이의 0.3만큼 넓어지면 1 (0.5면 충분)
+    }
+    this.depth = Math.min(arms, Math.min(1, legs * 2));
     this.tip = this.state === 'open' ? '⬇️ 팔 내리고 다리 모아요!' : '🙆 팔은 위로, 다리는 옆으로!';
-    if (this.state !== 'open') { if (arms >= 1 && legs >= 1) { this.state = 'open'; sfx.pop(); } }
-    else if (arms < 0.2) { this.state = 'closed'; return 'rep'; }
+    if (this.state !== 'open') { if (arms >= 1 && legs >= 0.5) { this.state = 'open'; sfx.pop(); } }
+    else if (arms < 0.25) { this.state = 'closed'; return 'rep'; }
     return null;
   }
 }
