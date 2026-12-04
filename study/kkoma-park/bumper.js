@@ -12,14 +12,16 @@ export const BUMPER = { x: 129, z: -95, w: 18, d: 14 }; // 경기장 가운데 �
 export const BUMPER_STATION = { x: 118.4, z: -95 }; // 타러 가는 자리 (경기장 서쪽 문 앞)
 export const BUMPER_EXIT = { x: 117.4, z: -95 };
 export const BUMPER_GEM_SPOT = '경기장 바닥';
-const CARS = 8; const CAR_R = 0.95; const SEAT_K = 0.5;
+const CARS = 6; const CAR_R = 0.95; const SEAT_K = 0.5; // 경기장 차 6대 (너무 붐비지 않게)
+export const BUMPER_SEATS = CARS;
+const MOVING = 4; // 혼자 타도 4대가 움직이게 빈 차는 동물 친구가 운전
 const COLORS = ['#ff4b6e', '#38a6ff', '#ffd23f', '#5cd65c', '#b06cf0', '#ff9f43', '#2ed1c4', '#ff7ac8'];
 const BOTS = ['🐻', '🐰', '🐱', '🐶', '🐸', '🐼', '🦊', '🐯'];
 const PLAY = 60; // 운전하는 시간 (초)
 const X0 = BUMPER.x - BUMPER.w / 2 + CAR_R; const X1 = BUMPER.x + BUMPER.w / 2 - CAR_R;
 const Z0 = BUMPER.z - BUMPER.d / 2 + CAR_R; const Z1 = BUMPER.z + BUMPER.d / 2 - CAR_R;
 // 처음 세워 두는 자리: 서쪽 4대 · 동쪽 4대 (서로 마주 본다)
-const SLOT = Array.from({ length: CARS }, (_, k) => { const w = k % 2 === 0; const row = k >> 1; return { x: BUMPER.x + (w ? -5.5 : 5.5), z: BUMPER.z - 4.5 + row * 3, yaw: w ? Math.PI / 2 : -Math.PI / 2 }; });
+const SLOT = Array.from({ length: CARS }, (_, k) => { const w = k % 2 === 0; const row = k >> 1; return { x: BUMPER.x + (w ? -5.5 : 5.5), z: BUMPER.z - 3.5 + row * 3.5, yaw: w ? Math.PI / 2 : -Math.PI / 2 }; });
 
 function makeCar(color) {
   const g = new THREE.Group(); g.userData.keep = true;
@@ -63,9 +65,9 @@ export function buildBumper(W, area) {
   const hit = new THREE.Group(); hit.position.set(xa - 0.3, 0, cz); W.add(hit); hit.add(at(part(box(0.6, 3, 2.6), '#ff4b6e'), 0, 1.5, 0)); hit.children[0].visible = false;
   W.addInteract({ id: 'bumper', kind: 'bumper', area, x: BUMPER_STATION.x, z: BUMPER_STATION.z, r: 1.6, label: '🚗 범퍼카 타기 (🗝️ 1)', data: {}, mesh: hit });
   // 차 8대 (늘 세워 둔 자리)
-  const cars = COLORS.map((c) => { const g = makeCar(c); W.add(g); return g; });
+  const cars = COLORS.slice(0, CARS).map((c) => { const g = makeCar(c); W.add(g); return g; });
   // 컴퓨터 동물 운전사 (탈 때만 보인다)
-  const bots = BOTS.map((e) => { const s = makeSprite([e], 0.8, { size: 72, bg: '#ffffff' }); s.visible = false; W.add(s); return s; });
+  const bots = BOTS.slice(0, CARS).map((e) => { const s = makeSprite([e], 0.8, { size: 72, bg: '#ffffff' }); s.visible = false; W.add(s); return s; });
   const gems = [0, 1, 2].map((k) => {
     const g = new THREE.Group(); g.visible = false; g.userData.keep = true;
     g.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.5), new THREE.MeshBasicMaterial({ color: ['#38e8ff', '#ff5ad8', '#ffe94a'][k] })));
@@ -93,8 +95,8 @@ export class BumperRide {
     const me = this.myIndex(); const n = this.riders();
     this.cars = built.cars.map((g, k) => ({ k, g, x: SLOT[k].x, z: SLOT[k].z, yaw: SLOT[k].yaw, v: 0, kx: 0, kz: 0, spin: 0, kind: k === me ? 'me' : k < n ? 'friend' : 'off', aiT: 0, tx: BUMPER.x, tz: BUMPER.z, hitT: 0 }));
     this.me = this.cars[me];
-    // 빈 차 중 5대까지 컴퓨터 친구가 운전 (너무 붐비지 않게)
-    let bots = 0; for (const c of this.cars) if (c.kind === 'off' && bots < 5 && bots < CARS - n) { c.kind = 'bot'; c.bot = built.bots[c.k]; bots += 1; }
+    // 같이 탄 사람이 4명보다 적으면 남는 자리는 컴퓨터 동물 친구가 운전
+    let bots = 0; for (const c of this.cars) if (c.kind === 'off' && n + bots < MOVING) { c.kind = 'bot'; c.bot = built.bots[c.k]; bots += 1; }
     const ui = this.ui = document.createElement('div'); ui.className = 'cst-ui bp-ui';
     ui.innerHTML = `<div class="cst-top"><span class="cst-title">🚗 범퍼카 · ${mode === 'fast' ? '🎮 뒤에서' : '🗺️ 위에서'}</span><span class="cst-meter">⏱ <b class="bp-time">${PLAY}</b>초 · 💥 <b class="bp-bump">0</b></span><span class="cst-gem">💎 <b>0</b>/3</span><button type="button" class="cst-stop">⏹ 내리기</button></div>
       <div class="cst-cap"></div><div class="cst-flash"></div>
