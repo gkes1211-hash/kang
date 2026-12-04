@@ -36,6 +36,7 @@ const PTS = [
 export const COASTER_STATION = { x: 121.5, z: -72.6 }; // 타러 가는 자리 (타는 곳 앞)
 export const COASTER_EXIT = { x: 119, z: -71.6 };
 export const TICKET_BOOTH = { x: 102, z: -87.5 };
+export const GEM_SPOT = '보석 동굴'; // 이 놀이기구에서 보석이 나오는 곳
 export const GIFT_SHOP = { x: 109, z: -87 }; // 기념품 가게 (문 앞은 z+3)
 const N = 5600;
 const TUN_V = 9; const HELIX_V = 11; // 살살 모드: 별 터널·회오리에서 가장 빠른 속도 (구경할 수 있게)
@@ -243,7 +244,8 @@ export class CoasterRide {
     this.capEl = ui.querySelector('.cst-cap'); this.vEl = ui.querySelector('.cst-v'); this.hEl = ui.querySelector('.cst-h');
     this.onKey = (e) => { if (e.key === ' ' || e.key === 'Enter') { const btn = ui.querySelector('.cst-gembtn'); if (btn) { e.preventDefault(); btn.click(); } } if (e.key === 'Escape') this.finish(true); };
     addEventListener('keydown', this.onKey);
-    this.caption('딸깍! 안전바 내려요 ✔️', 2.2);
+    this.caption('딸깍! 안전바 내려요 ✔️', 1.3);
+    this.tipT = setTimeout(() => { if (this.phase === 'board') this.caption(`💎 ${GEM_SPOT}에서 반짝이는 보석을 눌러 모아요!`, 2.6); }, 1400);
     beep(320, 0.08, 'square', 0.12); beep(240, 0.1, 'square', 0.12, 0.12);
     this.wind = windSound();
     this.clackT = 0;
@@ -295,7 +297,7 @@ export class CoasterRide {
     let v = Math.sqrt(Math.max(0, 1.5 ** 2 + 2 * 9.8 * (yc - T.p[i].y)));
     const fast = this.mode === 'fast';
     if (fast && i < T.iSplash) v = Math.max(v, FAST_MIN); // 씽씽: 떨어진 뒤로는 끝까지 빠르게
-    if (i > T.iCave0 - 40 && i < T.iCave1 + 5) v = Math.min(v, fast ? 6 : 4.2); // 동굴에선 조금 천천히 (보석 잡기)
+    if (i > T.iCave0 - 40 && i < T.iCave1 + 5) v = Math.min(v, fast ? 4.8 : 4.2); // 동굴에선 조금 천천히 (보석 잡기)
     if (!fast) {
       if (i > T.iTun0 - 20 && i < T.iTun1) v = Math.min(v, TUN_V); // 별 터널: 별을 볼 수 있게 조금 천천히
       if (i > T.iHelix0 && i < T.iHelix1) v = Math.min(v, HELIX_V);
@@ -424,7 +426,7 @@ export class CoasterRide {
     setTimeout(() => this.onEnd({ early, gems: this.gems, photo: this.photo, maxV: Math.round(this.maxV * 3.6 * (this.mode === 'fast' ? 1.6 : 1.3)), maxH: Math.round(this.maxH * 1.6) }), early ? 0 : 900);
   }
   dispose() {
-    this.done = true; this.wind?.stop(); removeEventListener('keydown', this.onKey); clearTimeout(this.capT);
+    this.done = true; this.wind?.stop(); removeEventListener('keydown', this.onKey); clearTimeout(this.capT); clearTimeout(this.tipT);
     this.ui.remove(); for (const m of this.spray) this.W.scene.remove(m); this.spray = [];
     placeTrain(this.built.train, 0);
     for (const g of this.built.gems) { g.visible = true; g.userData.btn = null; g.userData.missed = false; }
