@@ -673,3 +673,6 @@ button.pill { pointer-events: auto; }
 .cst-drops.show { opacity: 1; transition: none; }
 .cst-drops i { position: absolute; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.9), rgba(160, 220, 255, 0.35) 45%, rgba(160, 220, 255, 0.1)); border: 2px solid rgba(255, 255, 255, 0.6); }
 .cst-photo { display: block; width: min(100%, 360px); margin: 6px auto 10px; border-radius: 14px; border: 6px solid #fff; box-shadow: 0 4px 0 rgba(91, 58, 30, 0.35); transform: rotate(-2deg); }
+/* 빠를 때 화면 가장자리에 바람 줄 (흔들림 대신 빠르기 느낌) */
+.cst-lines { position: absolute; inset: 0; opacity: 0; background: repeating-conic-gradient(from 0deg at 50% 45%, rgba(255, 255, 255, 0.4) 0deg 0.6deg, transparent 0.6deg 11deg); -webkit-mask-image: radial-gradient(ellipse at 50% 45%, transparent 55%, #000 95%); mask-image: radial-gradient(ellipse at 50% 45%, transparent 55%, #000 95%); animation: cstLines 0.25s steps(3) infinite; }
+@keyframes cstLines { 0% { transform: rotate(0deg); } 100% { transform: rotate(3deg); } }
