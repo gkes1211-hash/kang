@@ -638,13 +638,16 @@ button.pill { pointer-events: auto; }
 .pz-make.mk-dragging, .pz-make.mk-dragging * { cursor: grabbing !important; }
 /* 🧩 단계 고르기 판 */
 .stage-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 10px 0 4px; }
-.stage-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 18px; border: 4px solid #e8574d; background: #fff; box-shadow: 0 5px 0 #e8574d; font: inherit; font-size: 18px; color: var(--brown); cursor: pointer; }
-.stage-card b { font-size: 22px; color: #e8574d; }
+.stage-grid.three { grid-template-columns: repeat(3, 1fr); }
+.stage-grid.three .stage-card { font-size: 15px; word-break: keep-all; }
+@media (max-width: 560px) { .stage-grid.three { grid-template-columns: 1fr; } }
+.stage-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 18px; border: 4px solid var(--c, #e8574d); background: #fff; box-shadow: 0 5px 0 var(--c, #e8574d); font: inherit; font-size: 18px; color: var(--brown); cursor: pointer; }
+.stage-card b { font-size: 22px; color: var(--c, #e8574d); }
 .stage-card small { font-size: 14px; }
 .stage-card.done { background: #fff8d6; }
 .stage-card.done small { color: #2f8f5a; }
-.stage-card.next { background: #ffeceb; animation: stagePulse 1.4s ease-in-out infinite; }
+.stage-card.next { background: color-mix(in srgb, var(--c, #e8574d) 12%, #fff); animation: stagePulse 1.4s ease-in-out infinite; }
 @keyframes stagePulse { 50% { transform: scale(1.04); } }
 .stage-card[disabled] { border-color: #c9c0b4; box-shadow: 0 5px 0 #c9c0b4; background: #f2eee8; color: #a69a8c; cursor: not-allowed; }
 .stage-card[disabled] b { color: #a69a8c; }
-.stage-card:not([disabled]):active { transform: translateY(3px); box-shadow: 0 2px 0 #e8574d; }
+.stage-card:not([disabled]):active { transform: translateY(3px); box-shadow: 0 2px 0 var(--c, #e8574d); }
