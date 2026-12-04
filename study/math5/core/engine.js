@@ -174,6 +174,12 @@
       const level = state.levels[lvKey];
       let cand = pool.filter((t) => t.levels[0] <= level);
       if (!cand.length) cand = pool;
+      // 📘 기본·응용·심화: 단계마다 다른 문제 종류 (틀의 tiers: [1]=기본, [2]=응용, [3]=심화)
+      if (mode === 'basic') {
+        const tier = Math.min(level, 3);
+        const c = pool.filter((t) => !t.tiers || t.tiers.includes(tier));
+        if (c.length) cand = c;
+      }
       // 최근에 낸 문제밖에 만들 수 없었던 틀은 이번에는 빼기
       if (skip && skip.size) {
         const c = cand.filter((t) => !skip.has(t.id));
