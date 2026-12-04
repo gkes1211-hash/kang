@@ -5,7 +5,7 @@ import { Race, RACE_N, RACE_PASS } from './race.js';
 import { CoasterRide, COASTER_EXIT, COASTER_STATION, GIFT_SHOP, GEM_SPOT } from './coaster.js';
 import { VikingRide, VIKING_EXIT, VIKING_STATION, VIKING_GEM_SPOT } from './viking.js';
 import { WheelRide, WHEEL_EXIT, WHEEL_STATION, WHEEL_GEM_SPOT } from './wheel.js';
-import { BumperRide, BUMPER_EXIT, BUMPER_STATION, BUMPER_GEM_SPOT } from './bumper.js';
+import { BumperRide, BUMPER_EXIT, BUMPER_STATION, BUMPER_GEM_SPOT, BUMPER_SEATS } from './bumper.js';
 import { GIFTS, GIFT, GIFT_CATS, cleanGift } from './gifts.js';
 import { ISLANDS, islandAt } from './islands.js';
 import { openPuzzle } from './puzzles.js';
@@ -558,7 +558,7 @@ const RIDES = {
     stat: (r) => `⬆️ 가장 높이 <b>${r.maxH}m</b> · 🎡 한 바퀴`,
   },
   bumper: {
-    emoji: '🚗', name: '범퍼카', unit: '범퍼카', spot: BUMPER_GEM_SPOT, Cls: BumperRide, built: () => world.bumperBuilt, station: BUMPER_STATION, exit: BUMPER_EXIT,
+    emoji: '🚗', name: '범퍼카', unit: '범퍼카', seats: BUMPER_SEATS, spot: BUMPER_GEM_SPOT, Cls: BumperRide, built: () => world.bumperBuilt, station: BUMPER_STATION, exit: BUMPER_EXIT,
     desc: '부릉부릉! 범퍼카를 직접 운전해서 친구 차·동물 친구 차와 쿵! 부딪혀요. (1분)',
     gemHow: '바닥에 반짝 나타나는 보석 위로 차를 몰고 달려가서 주워요.',
     modes: { fast: '🎮 뒤에서 운전', slow: '🗺️ 위에서 운전' },
@@ -589,7 +589,7 @@ function askRide(kind) {
   const cost = free ? '🎟️ 자유이용권' : '🗝️ 1';
   const g = openTrain(kind);
   const joinBtn = g ? [[`🧑‍🤝‍🧑 ${g.name} ${R.unit}에 같이 타기 (${modeName(R, g.mode)} · ${cost})`, () => joinTrain(g.lead), 'ok']] : [];
-  modal(`<div class="m-emoji">${R.emoji}</div><h2>${R.name}</h2>${g ? `<p class="gem-bonus">🧑‍🤝‍🧑 ${esc(g.name)} 친구가 ${R.unit}에서 기다리고 있어요! (${g.riders.length}/${TRAIN_SEATS}명)</p>` : ''}
+  modal(`<div class="m-emoji">${R.emoji}</div><h2>${R.name}</h2>${g ? `<p class="gem-bonus">🧑‍🤝‍🧑 ${esc(g.name)} 친구가 ${R.unit}에서 기다리고 있어요! (${g.riders.length}/${seatsOf(kind)}명)</p>` : ''}
     <p>${R.desc}</p>
     <p class="gem-tip">💎 <b>${R.spot}</b>에 보석이 있어요! ${R.gemHow} (3개 다 잡으면 +1)</p>
     <p>${free ? '오늘은 자유이용권으로 <b>무료</b>!' : `한 번 타는 데 <b>🗝️ 열쇠 1개</b> (가진 열쇠 ${w}개)`}</p>
@@ -613,11 +613,12 @@ setInterval(() => {
 
 // ---------------- 🧑‍🤝‍🧑 같이 타기 (같이 놀기에서만): 먼저 탄 친구가 10초 기다리는 동안 근처 친구가 함께 탄다 ----------------
 const TRAIN_SEATS = 8; const TRAIN_WAIT = 10;
+const seatsOf = (kind) => rideOf(kind).seats || TRAIN_SEATS; // 놀이기구마다 같이 탈 수 있는 사람 수
 const trains = new Map(); // 먼저 탄 친구 아이디 → { lead, name, ride, mode, riders: [아이디…], until(ms), gone }
 const crewOf = (lead) => ({ list: () => trains.get(lead)?.riders || [lead], me: myId, getAv: (id) => world.remotes.get(id)?.av || null });
 function openTrain(kind) {
   const now = performance.now();
-  for (const g of trains.values()) if (!g.gone && g.ride === kind && g.until > now && g.lead !== myId && g.riders.length < TRAIN_SEATS) return g;
+  for (const g of trains.values()) if (!g.gone && g.ride === kind && g.until > now && g.lead !== myId && g.riders.length < seatsOf(kind)) return g;
   return null;
 }
 function payRide() {
@@ -627,7 +628,7 @@ function payRide() {
 }
 function joinTrain(lead) {
   const g = trains.get(lead); const R = rideOf(g?.ride);
-  if (coaster || !g || !R.built() || g.gone || g.riders.length >= TRAIN_SEATS) { toast(`${R.emoji} ${R.unit}이 벌써 출발했어요. 다음에 같이 타요!`, 2600); return; }
+  if (coaster || !g || !R.built() || g.gone || g.riders.length >= seatsOf(g.ride)) { toast(`${R.emoji} ${R.unit}이 벌써 출발했어요. 다음에 같이 타요!`, 2600); return; }
   if (!payRide()) { toast('🗝️ 열쇠가 있어야 탈 수 있어요.', 2400); return; }
   hideInvite();
   client?.send({ t: 'cst', op: 'join', lead });
@@ -651,7 +652,7 @@ function showInvite(g) {
   const tick = () => {
     const left = Math.ceil((g.until - performance.now()) / 1000);
     if (g.gone || left <= 0 || el.dataset.lead !== g.lead || coaster) { if (el.dataset.lead === g.lead) hideInvite(); return; }
-    el.querySelector('.ci-t').textContent = `${R.emoji} ${g.name} 친구가 ${R.name} 출발 ${left}초 전! (${g.riders.length}/${TRAIN_SEATS}명)`;
+    el.querySelector('.ci-t').textContent = `${R.emoji} ${g.name} 친구가 ${R.name} 출발 ${left}초 전! (${g.riders.length}/${seatsOf(g.ride)}명)`;
     clearTimeout(showInvite.t); showInvite.t = setTimeout(tick, 250);
   };
   tick();
@@ -665,7 +666,7 @@ function onTrainMsg(m) {
     trains.set(m.id, { lead: m.id, name: m.name, ride: RIDES[m.ride] ? m.ride : 'coaster', mode: m.mode, riders: [m.id], until: now + m.left * 1000, gone: false });
     if (m.id !== myId) showInvite(trains.get(m.id));
   } else if (m.op === 'join') {
-    const g = trains.get(m.lead); if (g && !g.riders.includes(m.id) && g.riders.length < TRAIN_SEATS) g.riders.push(m.id);
+    const g = trains.get(m.lead); if (g && !g.riders.includes(m.id) && g.riders.length < seatsOf(g.ride)) g.riders.push(m.id);
     if (g && m.lead === myId && m.id !== myId) toast(`🧑‍🤝‍🧑 ${m.name} 친구가 같이 타요!`, 1800);
   } else if (m.op === 'go' || m.op === 'leave') {
     const g = trains.get(m.id); if (g) g.gone = true;
