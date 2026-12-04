@@ -2,7 +2,8 @@
 import { World, AREAS } from './world.js';
 import { SUBJECTS, SUBJECT, STAMPS_TO_FLY, puzzlesFor, stagesFor, finalPuzzles, JOBS, JOB, jobPuzzles, raceQuestions, raceBand, raceTopicCount, RACE_TOPICS } from './content.js';
 import { Race, RACE_N, RACE_PASS } from './race.js';
-import { CoasterRide, COASTER_EXIT } from './coaster.js';
+import { CoasterRide, COASTER_EXIT, GIFT_SHOP } from './coaster.js';
+import { GIFTS, GIFT, GIFT_CATS, cleanGift } from './gifts.js';
 import { ISLANDS } from './islands.js';
 import { openPuzzle } from './puzzles.js';
 import { Host, Client, EMOTES, cleanName } from './net.js';
@@ -51,17 +52,18 @@ function homeError(text) { $('home-msg').textContent = text; $('home-msg').hidde
 // ---------------- 기록 (이름+학년마다) ----------------
 // keys: 모은 열쇠 수(지금까지 모두), spent: 꾸미기에 쓴 열쇠, owned: 산 꾸미기 ['top:11', 'pet:chick' …], stamps: {구역: 깬 횟수}, stars: {구역: 가장 많이 받은 별}, flights: 열기구 탄 횟수
 const progKey = () => `prog2.${me.grade}.${me.name}`;
-let prog = { keys: 0, spent: 0, owned: [], stamps: {}, stars: {}, flights: 0, right: 0, stage: {}, jobs: {} };
+let prog = { keys: 0, spent: 0, owned: [], stamps: {}, stars: {}, flights: 0, right: 0, stage: {}, jobs: {}, pass: '', rides: {}, gems: 0, gemSpent: 0 };
 function loadProg() {
   try {
     const p = JSON.parse(store.get(progKey(), '{}'));
     const keys = Math.max(0, p.keys | 0);
     const owned = Array.isArray(p.owned) ? p.owned.filter((x) => typeof x === 'string') : migrateOwned(keys);
-    return { keys, spent: Math.min(keys, Math.max(0, p.spent | 0)), owned, stamps: p.stamps && typeof p.stamps === 'object' ? p.stamps : {}, stars: p.stars || {}, flights: p.flights | 0, right: p.right | 0, stage: p.stage && typeof p.stage === 'object' ? p.stage : {}, jobs: p.jobs && typeof p.jobs === 'object' ? p.jobs : {}, pass: typeof p.pass === 'string' ? p.pass : '', rides: p.rides && typeof p.rides === 'object' ? p.rides : {} };
-  } catch { return { keys: 0, spent: 0, owned: [], stamps: {}, stars: {}, flights: 0, right: 0, stage: {}, jobs: {} }; }
+    return { keys, spent: Math.min(keys, Math.max(0, p.spent | 0)), owned, stamps: p.stamps && typeof p.stamps === 'object' ? p.stamps : {}, stars: p.stars || {}, flights: p.flights | 0, right: p.right | 0, stage: p.stage && typeof p.stage === 'object' ? p.stage : {}, jobs: p.jobs && typeof p.jobs === 'object' ? p.jobs : {}, pass: typeof p.pass === 'string' ? p.pass : '', rides: p.rides && typeof p.rides === 'object' ? p.rides : {}, gems: Math.max(0, p.gems | 0), gemSpent: Math.max(0, p.gemSpent | 0) };
+  } catch { return { keys: 0, spent: 0, owned: [], stamps: {}, stars: {}, flights: 0, right: 0, stage: {}, jobs: {}, pass: '', rides: {}, gems: 0, gemSpent: 0 }; }
 }
 const saveProg = () => store.set(progKey(), JSON.stringify(prog));
 const wallet = () => Math.max(0, prog.keys - (prog.spent | 0)); // 지금 쓸 수 있는 열쇠
+const gemWallet = () => Math.max(0, (prog.gems | 0) - (prog.gemSpent | 0)); // 💎 롤러코스터에서 모은 보석 (기념품 가게에서만 쓴다)
 const stampList = () => SUBJECTS.filter((s) => prog.stamps[s.id] > 0).map((s) => s.id);
 const jobList = () => Object.keys(prog.jobs || {}).filter((k) => prog.jobs[k]);
 function loadLook() { try { const l = JSON.parse(store.get(`look.${me.name}`, 'null')); return l ? cleanLook(l, prog.owned, jobList()) : randomLook(prog.owned); } catch { return randomLook(prog.owned); } }
@@ -214,7 +216,7 @@ function togglePet(id) {
   sfx.pop(); renderDresser();
 }
 function flashKeys(text) { const k = $('av-keys'); const old = k.innerHTML; k.innerHTML = text; k.style.background = '#ffe0d9'; setTimeout(() => { k.style.background = ''; renderDresser(); void old; }, 2200); }
-$('av-random').addEventListener('click', () => { me.look = randomLook(prog.owned); sfx.good(3); renderDresser(); refreshPreview(); });
+$('av-random').addEventListener('click', () => { me.look = { ...randomLook(prog.owned), gift: me.look?.gift }; sfx.good(3); renderDresser(); refreshPreview(); });
 $('av-back').addEventListener('click', () => { if (dresser.mode === 'edit') { show('screen-game'); world?.resize(); } else show('screen-home'); });
 $('av-go').addEventListener('click', () => { unlockAudio(); me.look = cleanLook(me.look, prog.owned, jobList()); saveLook(); const f = dresser.onDone; dresser.onDone = null; f?.(); });
 function openDresser(mode, onDone) {
@@ -324,6 +326,7 @@ function toast(text, ms = 2800) {
 function refreshHud() {
   const n = stampList().length;
   $('keys').textContent = `🗝️ ${wallet()}`;
+  $('gems').textContent = `💎 ${gemWallet()}`; $('gems').hidden = !(prog.gems > 0);
   $('stamps').innerHTML = SUBJECTS.map((s) => `<span class="${prog.stamps[s.id] ? 'got' : ''}" title="${s.name}">${s.emoji}</span>`).join('');
   SUBJECTS.forEach((s) => world.setGateStamp(s.id, prog.stamps[s.id] > 0, prog.stamps[s.id] | 0));
   world.setBalloonOpen(n >= STAMPS_TO_FLY, n);
@@ -515,6 +518,7 @@ function interact(it) {
     case 'coin': return tossCoin();
     case 'coaster': return askCoaster();
     case 'ticket': return openTicket();
+    case 'giftshop': return openShop();
     default: return null;
   }
 }
@@ -567,14 +571,56 @@ function leaveCoaster() {
 function endCoaster(res) {
   const mode = coaster?.mode || 'fast';
   leaveCoaster();
-  if (res.early) { toast('🎢 롤러코스터에서 내렸어요.', 2200); return; }
+  const bonus = !res.early && res.gems === 3 ? 1 : 0; const got = (res.gems | 0) + bonus;
+  if (got) { prog.gems = (prog.gems | 0) + got; saveProg(); refreshHud(); }
+  if (res.early) { toast(got ? `🎢 롤러코스터에서 내렸어요. 💎 보석 ${got}개는 챙겼어요!` : '🎢 롤러코스터에서 내렸어요.', 2600); return; }
   const again = hasPass() ? '🔄 한 번 더 (🎟️ 무료)' : `🔄 한 번 더 (🗝️ 1 · 가진 열쇠 ${wallet()})`;
   const photo = res.photo ? `<img class="cst-photo" src="${res.photo}" alt="롤러코스터 기념사진">` : '';
   modal(`<div class="m-emoji">🎢</div><h2>번개 롤러코스터 완주!</h2>${photo}
-    <p>🚀 가장 빠를 때 <b>${res.maxV}km/h</b> · ⬆️ 가장 높이 <b>${res.maxH}m</b> · 💎 보석 <b>${res.gems}/3</b>${res.gems === 3 ? ' 🎉 모두 찾았어요!' : ''}</p>
+    <p>🚀 가장 빠를 때 <b>${res.maxV}km/h</b> · ⬆️ 가장 높이 <b>${res.maxH}m</b> · 💎 보석 <b>${res.gems}/3</b></p>
+    ${bonus ? '<p class="gem-bonus">💎 3/3 완벽해요! 보너스 +1 → 보석 4개 받았어요!</p>' : got ? `<p>💎 보석 ${got}개를 받았어요!</p>` : ''}
+    <p class="m-small">💎 가진 보석 ${gemWallet()}개 · 놀이동산 기념품 가게에서 꾸미기를 살 수 있어요.</p>
     <p class="m-small">지금까지 ${prog.rides.coaster}번 탔어요.</p>`,
   [...(res.photo ? [['📸 사진 저장', () => { const a = document.createElement('a'); a.href = res.photo; a.download = `롤러코스터-${me.name}.jpg`; a.click(); }, 'ghost']] : []),
-    ...(hasPass() || wallet() >= 1 ? [[again, () => startCoaster(mode), 'ok']] : []), ['🚶 내리기', null, hasPass() || wallet() >= 1 ? 'ghost' : 'ok']]);
+    ...(hasPass() || wallet() >= 1 ? [[again, () => startCoaster(mode), 'ok']] : []), ['🛍️ 기념품 가게 가기', goShop, 'ghost'], ['🚶 내리기', null, 'ghost']]);
+}
+
+// ---------------- 💎 기념품 가게: 보석으로만 사는 꾸미기. 칸(머리 위·발자국…)마다 하나씩 켠다 ----------------
+let shopCat = 'head';
+function goShop() { world.goTo('plaza', { x: GIFT_SHOP.x, z: GIFT_SHOP.z + 3.6 }); openShop(); }
+function setGift(cat, id) {
+  const g = { ...(me.look.gift || {}) };
+  if (id) g[cat] = id; else delete g[cat];
+  me.look.gift = cleanGift(g, prog.owned);
+  saveLook();
+  world.setPlayer(me.name, me.look, prog.keys, prog.flights);
+  sendEv({ kind: 'look', look: me.look });
+}
+function openShop(cat = shopCat) {
+  shopCat = cat; sfx.pop?.();
+  const w = gemWallet(); const on = me.look.gift || {};
+  const tabs = GIFT_CATS.map((c) => `<button type="button" class="gs-tab" data-cat="${c.id}" aria-pressed="${c.id === cat}">${c.emoji} ${c.name}</button>`).join('');
+  const cards = GIFTS.filter((g) => g.cat === cat).map((g) => {
+    const own = prog.owned.includes(`gift:${g.id}`); const isOn = on[g.cat] === g.id;
+    const btn = !own ? (w >= g.price ? `<button type="button" class="ok" data-buy="${g.id}">💎 ${g.price} 사기</button>` : `<button type="button" class="ghost" disabled>💎 ${g.price - w}개 더 모아요</button>`)
+      : isOn ? `<button type="button" class="ghost" data-off="${g.id}">✅ 쓰는 중 · 끄기</button>` : `<button type="button" class="ok" data-on="${g.id}">켜기</button>`;
+    return `<div class="gs-card${isOn ? ' on' : ''}"><div class="gs-ic">${g.emoji}</div><b>${g.name}</b><p>${g.desc}</p><span class="gs-price">💎 ${g.price}</span>${btn}</div>`;
+  }).join('');
+  modal(`<div class="m-emoji">💎</div><h2>놀이동산 기념품 가게</h2>
+    <p>롤러코스터에서 모은 보석으로 사요. 칸마다 하나씩 켤 수 있고, 친구 화면에도 보여요!</p>
+    <p class="gs-have">💎 가진 보석 <b>${w}</b>개</p>
+    <div class="gs-tabs">${tabs}</div><div class="gs-grid">${cards}</div>
+    <p class="m-small">보석은 롤러코스터 💎 보석 동굴에서 모아요. 3개를 다 잡으면 보너스 +1!</p>`, [['닫기', null, 'ghost']]);
+  const m = $('modal');
+  m.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => openShop(b.dataset.cat)));
+  m.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => {
+    const g = GIFT[b.dataset.buy]; if (!g || gemWallet() < g.price || prog.owned.includes(`gift:${g.id}`)) return;
+    prog.gemSpent = (prog.gemSpent | 0) + g.price; prog.owned.push(`gift:${g.id}`); saveProg(); refreshHud();
+    setGift(g.cat, g.id); sfx.win?.(); speak(`${g.name}을 샀어요!`); toast(`${g.emoji} ${g.name}을(를) 샀어요! 바로 켜 두었어요.`, 2800);
+    openShop(g.cat);
+  }));
+  m.querySelectorAll('[data-on]').forEach((b) => b.addEventListener('click', () => { const g = GIFT[b.dataset.on]; setGift(g.cat, g.id); openShop(g.cat); }));
+  m.querySelectorAll('[data-off]').forEach((b) => b.addEventListener('click', () => { const g = GIFT[b.dataset.off]; setGift(g.cat, null); openShop(g.cat); }));
 }
 
 // 🏢 직업 체험관: 문 앞에서 직업 카드를 고른다
@@ -800,6 +846,7 @@ function openBook() {
 }
 $('book-btn').addEventListener('click', openBook);
 $('keys').addEventListener('click', openBook);
+$('gems').addEventListener('click', () => toast(`💎 보석 ${gemWallet()}개! 놀이동산 💎 기념품 가게에서 특별한 꾸미기를 살 수 있어요.`, 3200));
 $('dress-btn').addEventListener('click', () => openDresser('edit', afterDress));
 
 // ---------------- 알림 창 ----------------
@@ -1087,7 +1134,7 @@ $('t-end').addEventListener('click', () => {
 // 시험용 손잡이 (?debug)
 if (Q.has('debug')) {
   window.__ys = {
-    get world() { return world; }, interact, zones, get final() { return final; }, get prog() { return prog; }, set prog(p) { prog = p; },
+    get world() { return world; }, interact, zones, dress: (g) => { for (const [c, id] of Object.entries(g)) setGift(c, id); }, get final() { return final; }, get prog() { return prog; }, set prog(p) { prog = p; },
     get host() { return host; }, me, refreshHud, saveProg,
   };
 }

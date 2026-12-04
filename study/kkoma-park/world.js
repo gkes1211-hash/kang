@@ -9,6 +9,7 @@ import { buildBuilding, texMat, windowAt, doorAt, emblem } from './buildings.js'
 import { SUBJECTS, SUBJECT, STAMPS_TO_FLY } from './content.js';
 import { ISLANDS, ISLAND, BRIDGES, SLOTS, LOTS, PLAYGROUND, ROADS, walkable, islandAt, shoreR, shorePoints } from './islands.js';
 import { buildCoaster, nearTrack } from './coaster.js';
+import { giftFx, attachGifts, tickGifts, giftEmote, buildMiniCoaster } from './giftfx.js';
 
 // ---------- 장소 ----------
 export const AREAS = {
@@ -321,14 +322,15 @@ function setBadge(av, keys, flights = 0) {
   if (!keys && !flights) return;
   const lines = [flights ? `🎈 열기구 ${flights}회 탈출` : '', keys ? `🗝️${keys}` : ''].filter(Boolean);
   u.badge = makeSprite(lines, 0.36 * lines.length, { size: 44, bg: flights ? '#ffe0ec' : '#ffd36b', border: flights ? '#e2558f' : undefined, pad: 8, radius: 14 });
-  u.badge.position.y = CHAR_H + 0.72 + 0.18 * lines.length;
+  u.badge.position.y = CHAR_H + 0.72 + 0.18 * lines.length + (u.lift || 0);
   av.add(u.badge);
 }
 export function emoteOn(av, emoji) {
   const u = av.userData;
   if (u.bubble) av.remove(u.bubble);
   u.bubble = makeSprite([emoji], 0.8, { size: 80, pad: 10, radius: 30 });
-  u.bubble.position.y = CHAR_H + 1.2;
+  u.bubble.position.y = CHAR_H + 1.2 + (u.lift || 0);
+  giftEmote(av);
   u.bubbleT = 2.6;
   av.add(u.bubble);
 }
@@ -396,6 +398,7 @@ function makeCharacter(look, name, me) {
   lb.position.y = CHAR_H + 0.36;
   root.add(lb);
   root.userData = { body, label: lb, petIds: body.userData.look.pets || [], pets: [], bubble: null, bubbleT: 0 };
+  attachGifts(root, body.userData.look.gift, je ? `${je} ${name}` : name, CHAR_H);
   return root;
 }
 // 그림은 바라보는 방향과 상관없이 늘 똑바로 (Sprite 는 부모의 돌기를 따르지 않는다)
@@ -423,6 +426,7 @@ export class World {
     canvas.addEventListener('webglcontextrestored', () => clearTimeout(this.lostT));
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
+    giftFx.bind(this.scene);
     this.scene.background = canvasTex((x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#7cc8ff'); g.addColorStop(0.7, '#d4f0ff'); g.addColorStop(1, '#eafaff'); x.fillStyle = g; x.fillRect(0, 0, w, h); }, 4, 256);
     this.scene.fog = new THREE.Fog('#d9f2ff', 110, 260);
     this.camera = new THREE.PerspectiveCamera(48, 1, 0.5, 400);
@@ -1453,6 +1457,11 @@ export class World {
       pet.userData.slot = i;
       this.add(pet); return pet;
     }).filter(Boolean);
+    // 💎 꼬마 코스터: 같이 다니는 친구 줄 맨 뒤에
+    if (av.userData.gift?.follow === 'minicoaster') {
+      const mc = buildMiniCoaster(); mc.userData.slot = av.userData.pets.length;
+      mc.position.copy(av.position).add(new THREE.Vector3(0, 0, 1.2)); this.add(mc); av.userData.pets.push(mc);
+    }
   }
   // 같이 다니는 친구들을 한꺼번에 (지우기·옮기기·보이기)
   eachPet(av, f) { for (const p of av?.userData.pets || []) f(p); }
@@ -1887,7 +1896,7 @@ export class World {
     }
     if (this.player) {
       const u = this.player.userData;
-      if (u.bubble) { u.bubbleT -= dt; u.bubble.position.y = 3.1 + Math.sin(T * 5) * 0.05; if (u.bubbleT <= 0) { this.player.remove(u.bubble); u.bubble = null; } }
+      if (u.bubble) { u.bubbleT -= dt; u.bubble.position.y = 3.1 + (u.lift || 0) + Math.sin(T * 5) * 0.05; if (u.bubbleT <= 0) { this.player.remove(u.bubble); u.bubble = null; } }
     }
 
     // 열기구 날아오르기
@@ -1903,6 +1912,8 @@ export class World {
     }
 
     this.tickGuide(dt, T);
+    if (this.player) tickGifts(this.player, dt, T, !!this.moving, this.camYaw || 0, CHAR_H);
+    giftFx.update(dt);
 
     // 친구들
     for (const r of this.remotes.values()) {
@@ -1915,6 +1926,7 @@ export class World {
       animatePaper(r.av.userData.body, r.av, mv, dt, T, this.camYaw || 0);
       r.av.visible = r.seen && r.area !== 'zone:race'; // 경주 중인 친구는 경주 화면에만
       this.followPet(r.av, dt, mv);
+      tickGifts(r.av, dt, T, mv, this.camYaw || 0, CHAR_H);
       const u = r.av.userData;
       if (u.bubble) { u.bubbleT -= dt; if (u.bubbleT <= 0) { r.av.remove(u.bubble); u.bubble = null; } }
     }

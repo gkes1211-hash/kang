@@ -21,6 +21,7 @@ const PTS = [
 export const COASTER_STATION = { x: 121.5, z: -72.6 }; // 타러 가는 자리 (타는 곳 앞)
 export const COASTER_EXIT = { x: 119, z: -71.6 };
 export const TICKET_BOOTH = { x: 102, z: -87.5 };
+export const GIFT_SHOP = { x: 109, z: -87 }; // 기념품 가게 (문 앞은 z+3)
 const N = 1600; // 레일을 이만큼 잘게 나눠 계산한다
 
 // 레일 모양 계산 (한 번만): 점·앞쪽·위쪽·옆쪽, 그리고 구간 표시
@@ -112,6 +113,19 @@ export function buildCoaster(W, area, isLand) {
   W.addObstacle(area, { box: [bx - 2, bz - 1.4, bx + 2, bz + 1.5] });
   W.addInteract({ id: 'ticket', kind: 'ticket', area, x: bx, z: bz + 2.6, r: 1.5, label: '🎟️ 매표소 (자유이용권 🗝️10)', data: {}, mesh: tb });
 
+  // 💎 기념품 가게 (보석으로 사는 꾸미기)
+  const gx = GIFT_SHOP.x; const gz = GIFT_SHOP.z; const gs = new THREE.Group(); gs.position.set(gx, 0, gz); W.add(gs);
+  gs.add(at(part(box(4.6, 2.4, 3.0), '#ffe9c8'), 0, 1.2, 0));
+  gs.add(at(part(box(3.4, 1.0, 0.1), '#ffffff'), 0, 1.75, 1.52));
+  gs.add(at(part(box(4.2, 0.2, 0.7), '#c98a52'), 0, 1.05, 1.75));
+  for (let i = 0; i < 6; i++) { const st = at(part(box(0.82, 0.22, 3.8), i % 2 ? '#ffffff' : '#7a5cff'), -2.05 + i * 0.82, 2.75, 0.35); st.rotation.x = -0.18; gs.add(st); }
+  ['#ff4b6e', '#ffd23f', '#38a6ff'].forEach((c, i) => { const b = at(part(new THREE.SphereGeometry(0.32, 14, 10), c), -1.2 + i * 1.2, 1.75, 1.62); gs.add(b); });
+  const gsign = makeSprite(['💎 기념품 가게', '보석으로 사요'], 1.35, { size: 52, bg: '#7a5cff', fg: '#fff' }); gsign.position.set(gx, 4.6, gz); W.add(gsign);
+  W.addObstacle(area, { box: [gx - 2.5, gz - 1.7, gx + 2.5, gz + 2.0] });
+  const gring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.2, 32), new THREE.MeshBasicMaterial({ color: '#7a5cff', transparent: true, opacity: 0.6, depthWrite: false }));
+  gring.rotation.x = -Math.PI / 2; gring.position.set(gx, 0.05, gz + 3.0); gring.userData = { flat: true, keep: true }; W.add(gring); W.pulsers.push(gring);
+  W.addInteract({ id: 'giftshop', kind: 'giftshop', area, x: gx, z: gz + 3.0, r: 1.6, label: '💎 기념품 가게 (보석으로 사요)', data: {}, mesh: gs });
+
   return { train, gems };
 }
 
@@ -131,13 +145,19 @@ function makeTrain() {
   return g;
 }
 const _m = new THREE.Matrix4();
-// 열차를 레일 위 s(앞에서부터 거리) 자리에 놓는다
+// 레일 위 s(앞에서부터 거리) 자리의 점·방향을 두 칸 사이에서 매끄럽게 섞어 구한다 (칸에 딱딱 맞추면 화면이 떨린다)
+export function frameAt(s) {
+  const T = track(); const f = (((s / T.ds) % N) + N) % N; const i = Math.floor(f); const j = (i + 1) % N; const a = f - i;
+  const p = T.p[i].clone().lerp(T.p[j], a); const t = T.t[i].clone().lerp(T.t[j], a).normalize();
+  const n = T.n[i].clone().lerp(T.n[j], a); n.sub(t.clone().multiplyScalar(t.dot(n))).normalize();
+  const b = t.clone().cross(n).normalize();
+  return { p, t, n, b, m: new THREE.Matrix4().makeBasis(b, n, t.clone().negate()).setPosition(p) };
+}
+// 열차를 레일 위 s 자리에 놓는다
 function placeTrain(train, s) {
-  const T = track(); const k = ((Math.round(s / T.ds) % N) + N) % N;
-  const back = ((k - Math.round(2.3 / T.ds)) % N + N) % N;
   train.children.forEach((car, c) => {
-    const i = c === 0 ? k : back; car.position.set(0, 0, 0);
-    _m.makeBasis(T.b[i], T.n[i], T.t[i].clone().negate()).setPosition(T.p[i].clone().addScaledVector(T.n[i], 0.05));
+    const f = frameAt(c === 0 ? s : s - 2.3); car.position.set(0, 0, 0);
+    _m.copy(f.m).setPosition(f.p.addScaledVector(f.n, 0.05));
     car.matrixAutoUpdate = false; car.matrix.copy(_m);
   });
   train.position.set(0, 0, 0);
@@ -167,7 +187,7 @@ export class CoasterRide {
     // 화면 위 글자·단추
     const ui = this.ui = document.createElement('div'); ui.className = 'cst-ui';
     ui.innerHTML = `<div class="cst-top"><span class="cst-title">🎢 번개 롤러코스터 · ${mode === 'fast' ? '⚡ 씽씽' : '🐢 살살'}</span><span class="cst-meter">🚀 <b class="cst-v">0</b> km/h · ⬆️ <b class="cst-h">0</b> m</span><span class="cst-gem" hidden>💎 <b>0</b>/3</span><button type="button" class="cst-stop">⏹ 내리기</button></div>
-      <div class="cst-cap"></div><div class="cst-gembtns"></div><div class="cst-flash"></div><div class="cst-drops"></div>`;
+      <div class="cst-lines"></div><div class="cst-cap"></div><div class="cst-gembtns"></div><div class="cst-flash"></div><div class="cst-drops"></div>`;
     world.canvas.parentElement.append(ui);
     ui.querySelector('.cst-stop').addEventListener('click', () => this.finish(true));
     this.capEl = ui.querySelector('.cst-cap'); this.vEl = ui.querySelector('.cst-v'); this.hEl = ui.querySelector('.cst-h');
@@ -207,6 +227,7 @@ export class CoasterRide {
     this.maxV = Math.max(this.maxV, this.v); this.maxH = Math.max(this.maxH, p.y);
     this.vEl.textContent = Math.round(this.v * 3.6 * (this.mode === 'fast' ? 1.6 : 1.3)); this.hEl.textContent = Math.max(0, Math.round(p.y * 1.6));
     this.wind?.set(this.v);
+    if (this.mode === 'fast') { const o = Math.max(0, Math.min(0.6, (this.v - 8) / 18)); if (Math.abs(o - (this.lineO || 0)) > 0.02) { this.lineO = o; this.ui.querySelector('.cst-lines').style.opacity = o; } }
     // 2) 구간마다 소리·글자
     if (i >= T.iLift && i < T.iCrest - 6) { this.clackT -= dt; if (this.clackT <= 0) { this.clackT = 0.22; beep(170, 0.03, 'square', 0.07); } if (!this.saidLift) { this.saidLift = true; this.caption('딸깍… 딸깍… 올라가요 ⬆️', 2.5); } }
     if (i >= T.iCrest - 6 && !this.saidTop) { this.saidTop = true; this.caption('두근두근… 😳', 1.4); }
@@ -222,19 +243,20 @@ export class CoasterRide {
     if (Math.abs(cam.aspect - asp) > 0.001) { cam.aspect = asp; cam.updateProjectionMatrix(); }
     const pl = W.player;
     if (this.mode === 'fast') {
-      const eye = p.clone().addScaledVector(n, 1.6).addScaledVector(t, 0.35);
-      if (this.v > 9) eye.add(new THREE.Vector3((Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5)).multiplyScalar(0.012 * (this.v - 9)));
-      cam.position.copy(eye); cam.up.copy(n);
-      const ahead = T.p[Math.min(N - 1, i + 40)].clone().addScaledVector(T.n[Math.min(N - 1, i + 40)], 1.1);
-      cam.lookAt(this.phase === 'board' ? p.clone().addScaledVector(t, 10).add(new THREE.Vector3(0, 1.2, 0)) : ahead.lerp(eye.clone().addScaledVector(t, 10), 0.4));
-      const fov = 70 + Math.min(18, this.v * 0.9); if (Math.abs(cam.fov - fov) > 0.3) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 3); cam.updateProjectionMatrix(); }
+      // 내 눈은 앞칸에 딱 붙어 있다 → 열차 앞모습이 화면에서 흔들리지 않는다
+      const f = frameAt(this.s);
+      cam.position.copy(f.p).addScaledVector(f.n, 1.6).addScaledVector(f.t, 0.35);
+      cam.quaternion.setFromRotationMatrix(f.m); cam.rotateX(-0.06); cam.up.copy(f.n);
+      const fov = 72 + Math.min(8, this.v * 0.4); if (Math.abs(cam.fov - fov) > 0.3) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 1.5); cam.updateProjectionMatrix(); }
       if (pl) pl.visible = false;
     } else {
       // 살살: 뒤에서 따라가는 카메라 (늘 하늘이 위)
-      const flat = new THREE.Vector3(t.x, 0, t.z); if (flat.lengthSq() < 0.05) flat.copy(this.lastFlat || new THREE.Vector3(0, 0, -1)); flat.normalize(); this.lastFlat = flat;
-      const want = p.clone().addScaledVector(flat, -8).add(new THREE.Vector3(0, 4.5, 0));
-      cam.position.lerp(want, this.t < 0.1 ? 1 : Math.min(1, dt * 3)); cam.up.set(0, 1, 0); cam.lookAt(p.clone().add(new THREE.Vector3(0, 1, 0)));
-      if (pl) this.seatPlayer(pl, i);
+      const f = frameAt(this.s);
+      const flat = new THREE.Vector3(f.t.x, 0, f.t.z); if (flat.lengthSq() < 0.05) flat.copy(this.lastFlat || new THREE.Vector3(0, 0, -1)); flat.normalize(); this.lastFlat = flat;
+      this.flat = this.flat ? this.flat.lerp(flat, Math.min(1, dt * 2)).normalize() : flat.clone();
+      const want = f.p.clone().addScaledVector(this.flat, -8).add(new THREE.Vector3(0, 4.5, 0));
+      cam.position.lerp(want, this.t < 0.1 ? 1 : Math.min(1, dt * 3)); cam.up.set(0, 1, 0); cam.lookAt(f.p.clone().add(new THREE.Vector3(0, 1, 0)));
+      if (pl) this.seatPlayer(pl, i, f);
     }
     W.sun.position.set(p.x + 14, p.y + 32, p.z + 16); W.sun.target.position.set(p.x, 0, p.z);
     // 친구 화면에도 내가 레일 위로 보이게
@@ -242,7 +264,7 @@ export class CoasterRide {
     for (const g of this.gemsLeft) if (g.visible) g.rotation.y += dt * 2.5;
     W.renderer.render(W.scene, cam);
   }
-  seatPlayer(pl, i) { const T = this.T; pl.visible = true; if (!this.viewSet) { this.viewSet = true; this.W.paperView('back'); } pl.position.copy(T.p[i]).addScaledVector(T.n[i], 0.45); pl.rotation.y = Math.atan2(-T.t[i].x, -T.t[i].z); }
+  seatPlayer(pl, i, f = null) { const T = this.T; const p = f ? f.p : T.p[i]; const n = f ? f.n : T.n[i]; const t = f ? f.t : T.t[i]; pl.visible = true; if (!this.viewSet) { this.viewSet = true; this.W.paperView('back'); } pl.position.copy(p).addScaledVector(n, 0.45); pl.rotation.y = Math.atan2(-t.x, -t.z); }
   // 동굴 안: 보석이 가까워지면 화면에 누를 수 있는 보석 단추
   gemButtons(i) {
     const host = this.ui.querySelector('.cst-gembtns');
