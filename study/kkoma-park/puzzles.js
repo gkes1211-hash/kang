@@ -543,6 +543,7 @@ function movePuzzle(pz, api) {
 
   camBtn.addEventListener('click', async () => {
     camBtn.disabled = true; camBtn.textContent = '⏳ 카메라 켜는 중…';
+    running = true;
     try {
       const cam = await import('../../pe/common/camera.js');
       stream = await cam.startCamera(video);
@@ -563,7 +564,13 @@ function movePuzzle(pz, api) {
         const r = cam.videoRect(video, W, H);
         if (!r) return;
         cam.drawMirrored(ctx, video, r);
-        const lm = sensor.detect(now)[0];
+        let lm = null;
+        try { lm = sensor.detect(now)[0]; } catch {
+          stop(); stage.hidden = true;
+          camBtn.disabled = false; camBtn.textContent = '📷 카메라 다시 켜기'; btnRow.append(camBtn);
+          api.say('📷 몸 인식이 잠깐 멈췄어요. 카메라 버튼을 다시 눌러 봐요. (세던 횟수는 그대로예요)', 'bad');
+          return;
+        }
         const pts = lm ? cam.toPixels(lm, r) : null;
         if (pts) cam.drawSkeleton(ctx, pts, { width: Math.max(4, W / 160), color: 'rgba(255,255,255,0.9)' });
         const res = counter.update(pts, dt);
@@ -578,7 +585,10 @@ function movePuzzle(pz, api) {
     } catch (err) {
       camBtn.disabled = false; camBtn.textContent = '📷 카메라로 하기';
       stage.hidden = true;
-      api.say(`📷 ${err.message || '카메라를 켤 수 없어요.'}\n카메라 사용을 허락했는지 확인하고 다시 눌러 봐요.`, 'bad');
+      // 몸 인식 엔진 안쪽의 영어 오류는 아이에게 보여 주지 않는다
+      const msg = /[a-z]{4,}/i.test(err.message || '') ? '' : err.message;
+      btnRow.append(camBtn);
+      api.say(`📷 ${msg || '카메라나 몸 인식을 켤 수 없어요.'}\n카메라 사용을 허락했는지 확인하고 다시 눌러 봐요.`, 'bad');
     }
   });
 }
