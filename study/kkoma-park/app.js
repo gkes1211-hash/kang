@@ -2,9 +2,9 @@
 import { World, AREAS } from './world.js';
 import { SUBJECTS, SUBJECT, STAMPS_TO_FLY, puzzlesFor, stagesFor, finalPuzzles, JOBS, JOB, jobPuzzles, raceQuestions, raceBand, raceTopicCount, RACE_TOPICS } from './content.js';
 import { Race, RACE_N, RACE_PASS } from './race.js';
-import { CoasterRide, COASTER_EXIT, COASTER_STATION, GIFT_SHOP } from './coaster.js';
+import { CoasterRide, COASTER_EXIT, COASTER_STATION, GIFT_SHOP, GEM_SPOT } from './coaster.js';
 import { GIFTS, GIFT, GIFT_CATS, cleanGift } from './gifts.js';
-import { ISLANDS } from './islands.js';
+import { ISLANDS, islandAt } from './islands.js';
 import { openPuzzle } from './puzzles.js';
 import { Host, Client, EMOTES, cleanName } from './net.js';
 import { randomLook, cleanLook, CATS, MAX_PETS, loadChars, charsReady, drawChar, charBox, drawThumb, drawPet, SKINS, FACES, HAIRS, TOPS, BOTTOMS, SHOES, ACCS, PART_KINDS, partPrice, partOpen, partName, shopOrder, SHOP, migrateOwned } from './chars.js';
@@ -549,10 +549,27 @@ function askCoaster() {
   const joinBtn = g ? [[`🧑‍🤝‍🧑 ${g.name} 열차에 같이 타기 (${g.mode === 'fast' ? '⚡ 씽씽' : '🐢 살살'} · ${cost})`, () => joinTrain(g.lead), 'ok']] : [];
   modal(`<div class="m-emoji">🎢</div><h2>번개 롤러코스터</h2>${g ? `<p class="gem-bonus">🧑‍🤝‍🧑 ${esc(g.name)} 친구가 열차에서 기다리고 있어요! (${g.riders.length}/${TRAIN_SEATS}명)</p>` : ''}
     <p>딸깍딸깍 오르막 → 뚝 떨어지기 → 360° 돌기 → 🐫 낙타 언덕 → 🌀 회오리 → 🌊 바다 한 바퀴 → 🌙 별 터널 → 💎 보석 동굴 → 첨벙! (씽씽 약 50초 · 살살 약 1분 10초)</p>
+    <p class="gem-tip">💎 <b>${GEM_SPOT}</b>에 보석이 있어요! 동굴에서 반짝이는 보석을 눌러 모아요. (3개 다 잡으면 +1)</p>
     <p>${free ? '오늘은 자유이용권으로 <b>무료</b>!' : `한 번 타는 데 <b>🗝️ 열쇠 1개</b> (가진 열쇠 ${w}개)`}</p>
     <p class="m-small">어지러운 게 무섭다면 🐢 살살 모드로 타요. 뒤에서 따라가며 천천히 보여 줘요.</p>`,
   [...joinBtn, [`⚡ 씽씽 모드 (${cost})`, () => startCoaster('fast'), g ? 'ghost' : 'ok'], [`🐢 살살 모드 (${cost})`, () => startCoaster('slow'), g ? 'ghost' : 'ok'], ['다음에 탈래요', null, 'ghost']]);
 }
+
+// ---------------- 💎 놀이동산 섬에 처음 오면 보석 모으기를 한 번 알려 준다 ----------------
+// 놀이기구마다 보석이 있는 곳 (새 놀이기구가 생기면 여기에 더한다)
+const RIDE_GEMS = [{ emoji: '🎢', name: '번개 롤러코스터', spot: GEM_SPOT, n: 3 }];
+let funTipShown = false;
+setInterval(() => {
+  if (funTipShown || !world || world.external || world.paused || world.area !== 'plaza' || !$('screen-game').classList.contains('active')) return;
+  if (!$('modal').hidden || !$('puzzle').hidden) return;
+  if (islandAt(world.pos.x, world.pos.z, 0.08)?.id !== 'fun') return;
+  funTipShown = true; sfx.win?.();
+  modal(`<div class="m-emoji">🎡</div><h2>놀이동산 섬에 왔어요!</h2>
+    <p>놀이기구를 타는 동안 <b>💎 반짝이는 보석</b>이 나타나요. 놓치지 말고 <b>눌러서</b> 모아요!</p>
+    <ul class="gem-list">${RIDE_GEMS.map((r) => `<li>${r.emoji} <b>${r.name}</b> → 💎 <b>${r.spot}</b>에 보석 ${r.n}개 (다 잡으면 +1)</li>`).join('')}</ul>
+    <p>모은 보석으로 <b>💎 기념품 가게</b>에서 특별한 꾸미기를 살 수 있어요.</p>`, [['알겠어요! 💎', null, 'ok']]);
+  speak('놀이동산 섬에 왔어요! 놀이기구를 타는 동안 반짝이는 보석을 눌러서 모아요!');
+}, 600);
 
 // ---------------- 🧑‍🤝‍🧑 같이 타기 (같이 놀기에서만): 먼저 탄 친구가 10초 기다리는 동안 근처 친구가 함께 탄다 ----------------
 const TRAIN_SEATS = 8; const TRAIN_WAIT = 10;
