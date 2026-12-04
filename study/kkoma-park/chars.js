@@ -3,6 +3,7 @@
 // chars/parts.json: rects[이름] = [그림 x, y, 너비, 높이, 틀 안 x, 틀 안 y], fw·fh = 캐릭터 틀 크기
 // 표정은 "몸 색에 더할 값(+128)"으로 저장돼 있어 어떤 피부에도 맞는다.
 // 옷·머리 색은 그림의 밝기를 살려 고른 색으로 바꾼다. 마을에서는 걷는 방향에 따라 앞·뒤·옆(뒤집기) 모습이 된다.
+import { cleanGift } from './gifts.js';
 
 export const SKINS = ['아주 밝은 피부', '밝은 피부', '살구빛 피부', '갈색 피부', '진한 갈색 피부'];
 export const FACES = ['활짝 웃음', '방긋 미소', '윙크', '반짝 눈', '하트 눈', '깜짝', '심드렁', '메롱', '동글 안경', '부끄부끄',
@@ -108,6 +109,7 @@ export function cleanLook(l = {}, owned = null, jobs = null) {
     top: part('top', base.top), bot: part('bot', base.bot), shoe: part('shoe', base.shoe), pet, pets, job,
   };
   for (const s of SLOTS) { const a = int(base[s], ACCS.length, -1); L[s] = a >= 0 && ACCS[a][1] === s && partOpen('acc', a, owned) ? a : -1; }
+  const gift = cleanGift(l.gift, owned); if (Object.keys(gift).length) L.gift = gift;
   return L;
 }
 export const lookColor = (L) => (L && colorOf('top', L.top)) || '#8cc8ff';

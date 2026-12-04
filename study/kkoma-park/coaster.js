@@ -21,6 +21,7 @@ const PTS = [
 export const COASTER_STATION = { x: 121.5, z: -72.6 }; // 타러 가는 자리 (타는 곳 앞)
 export const COASTER_EXIT = { x: 119, z: -71.6 };
 export const TICKET_BOOTH = { x: 102, z: -87.5 };
+export const GIFT_SHOP = { x: 109, z: -87 }; // 기념품 가게 (문 앞은 z+3)
 const N = 1600; // 레일을 이만큼 잘게 나눠 계산한다
 
 // 레일 모양 계산 (한 번만): 점·앞쪽·위쪽·옆쪽, 그리고 구간 표시
@@ -111,6 +112,19 @@ export function buildCoaster(W, area, isLand) {
   const ts = makeSprite(['🎟️ 매표소', '자유이용권'], 1.3, { size: 52, bg: '#ffffff' }); ts.position.set(bx, 5.0, bz); W.add(ts);
   W.addObstacle(area, { box: [bx - 2, bz - 1.4, bx + 2, bz + 1.5] });
   W.addInteract({ id: 'ticket', kind: 'ticket', area, x: bx, z: bz + 2.6, r: 1.5, label: '🎟️ 매표소 (자유이용권 🗝️10)', data: {}, mesh: tb });
+
+  // 💎 기념품 가게 (보석으로 사는 꾸미기)
+  const gx = GIFT_SHOP.x; const gz = GIFT_SHOP.z; const gs = new THREE.Group(); gs.position.set(gx, 0, gz); W.add(gs);
+  gs.add(at(part(box(4.6, 2.4, 3.0), '#ffe9c8'), 0, 1.2, 0));
+  gs.add(at(part(box(3.4, 1.0, 0.1), '#ffffff'), 0, 1.75, 1.52));
+  gs.add(at(part(box(4.2, 0.2, 0.7), '#c98a52'), 0, 1.05, 1.75));
+  for (let i = 0; i < 6; i++) { const st = at(part(box(0.82, 0.22, 3.8), i % 2 ? '#ffffff' : '#7a5cff'), -2.05 + i * 0.82, 2.75, 0.35); st.rotation.x = -0.18; gs.add(st); }
+  ['#ff4b6e', '#ffd23f', '#38a6ff'].forEach((c, i) => { const b = at(part(new THREE.SphereGeometry(0.32, 14, 10), c), -1.2 + i * 1.2, 1.75, 1.62); gs.add(b); });
+  const gsign = makeSprite(['💎 기념품 가게', '보석으로 사요'], 1.35, { size: 52, bg: '#7a5cff', fg: '#fff' }); gsign.position.set(gx, 4.6, gz); W.add(gsign);
+  W.addObstacle(area, { box: [gx - 2.5, gz - 1.7, gx + 2.5, gz + 2.0] });
+  const gring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.2, 32), new THREE.MeshBasicMaterial({ color: '#7a5cff', transparent: true, opacity: 0.6, depthWrite: false }));
+  gring.rotation.x = -Math.PI / 2; gring.position.set(gx, 0.05, gz + 3.0); gring.userData = { flat: true, keep: true }; W.add(gring); W.pulsers.push(gring);
+  W.addInteract({ id: 'giftshop', kind: 'giftshop', area, x: gx, z: gz + 3.0, r: 1.6, label: '💎 기념품 가게 (보석으로 사요)', data: {}, mesh: gs });
 
   return { train, gems };
 }
