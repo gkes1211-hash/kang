@@ -4,6 +4,18 @@
 import { shuffle, PAINTS } from './content.js';
 import { unlockAudio, beep, note, sfx, speakNow, hush } from './audio.js';
 import { makePuzzle } from './blockplay.js';
+import OX_HINTS from './content/hints.js';
+
+// 고르기·O/X 문제의 힌트: 문제에 힌트가 없으면 O/X 힌트표 → 풀이(정답 글자는 □로 가린다) 순서로 찾는다
+function clueOf(pz) {
+  if (OX_HINTS[pz.q]) return OX_HINTS[pz.q];
+  if (!pz.ex) return '';
+  if (pz.type === 'ox') return pz.ex;
+  const ans = String(pz.opts[pz.a]); const core = ans.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+  let t = pz.ex.split(ans).join('□');
+  if (core.length >= 2) t = t.split(core).join('□');
+  return t.replace(/□/g, '').replace(/[\s.,!?→=+\-×÷()]/g, '').length >= 4 ? t : '';
+}
 
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -35,6 +47,7 @@ function playNote(n, when = 0, dur = 0.38) { note(NOTE_HZ[n], dur, 'triangle', 0
 export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSolved, onWrong = () => {}, onClose, solvedBefore = false, voice = true, look = null }) {
   unlockAudio();
   hush();
+  if ((pz.type === 'choice' || pz.type === 'ox') && !pz.hint) { const c = clueOf(pz); if (c) pz = { ...pz, hint: c }; }
   host.innerHTML = '';
   host.hidden = false;
   host.style.setProperty('--pz', color);
@@ -83,10 +96,11 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
       sfx.fail();
       shake();
       onWrong();
-      if (stats.wrong >= 2 && pz.hint && hintLevel === 0) showHint();
+      if (stats.wrong >= 2 && (pz.hint || api.onHint1) && hintLevel === 0) showHint();
       else say(`🤔 ${text}`, 'bad');
     },
     hintLevel: () => hintLevel,
+    onHint1: null, // 첫 힌트 때 더 할 일(퍼즐마다). 덧붙일 말을 돌려준다
     onHint2: null, // 두 번째 힌트(퍼즐마다 다르게)
     setCleanup(f) { cleanup = f; },
   };
@@ -96,7 +110,10 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
     if (done) return;
     hintLevel += 1;
     stats.hints += 1;
-    if (hintLevel === 1) say(`💡 ${pz.hint || '천천히 다시 읽어 봐요.'}${pz.hint2 || api.onHint2 ? '\n💡를 한 번 더 누르면 더 쉬운 힌트!' : ''}`, 'hint');
+    if (hintLevel === 1) {
+      const extra = api.onHint1?.();
+      say(`${pz.hint ? `💡 ${pz.hint}` : extra ? '' : '💡 천천히 다시 읽어 봐요.'}${extra ? `${pz.hint ? '\n' : ''}${extra}` : ''}${pz.hint2 || api.onHint2 ? '\n💡를 한 번 더 누르면 더 쉬운 힌트!' : ''}`, 'hint');
+    }
     else if (api.onHint2) { api.onHint2(); }
     else say(`💡 ${pz.hint || '천천히 다시 읽어 봐요.'}`, 'hint');
   }
@@ -163,10 +180,12 @@ const RENDER = {
       return { b, o };
     });
     api.body.append(grid);
+    const strike = (keep) => { const wrong = btns.filter((x) => !x.o.ok && !x.b.disabled); const out = shuffle(wrong).slice(0, Math.max(0, wrong.length - keep)); out.forEach((x) => { x.b.disabled = true; x.b.classList.add('nope'); }); return out.length; };
+    // 💡 한 번: 틀린 답 하나 지우기(보기가 3개 이상 남았을 때), 두 번: 둘만 남기기
+    api.onHint1 = () => (btns.filter((x) => !x.o.ok && !x.b.disabled).length >= 2 && strike(btns.filter((x) => !x.o.ok && !x.b.disabled).length - 1) ? '❌ 틀린 답 하나를 지웠어요.' : '');
     api.onHint2 = () => {
-      const wrong = btns.filter((x) => !x.o.ok && !x.b.disabled);
-      shuffle(wrong).slice(0, Math.max(0, wrong.length - 1)).forEach((x) => { x.b.disabled = true; x.b.classList.add('nope'); });
-      api.say('💡 틀린 답을 지웠어요. 남은 것 중에서 골라요!', 'hint');
+      const n = strike(1);
+      api.say(`💡 ${n ? '틀린 답을 더 지웠어요. ' : ''}남은 것 중에서 골라요!${pz.hint ? `\n💡 ${pz.hint}` : ''}`, 'hint');
     };
   },
 
@@ -316,7 +335,7 @@ const RENDER = {
       row.append(b);
     });
     api.body.append(row);
-    api.onHint2 = () => api.say(`💡 ${pz.ex || pz.hint || '천천히 다시 읽어 봐요.'}`, 'hint');
+    api.onHint2 = () => api.say(`💡 문장을 한 부분씩 힌트와 견주어 봐요. 틀린 부분이 하나라도 있으면 "아니에요"예요!${pz.hint || pz.ex ? `\n💡 ${pz.ex && pz.ex !== pz.hint ? pz.ex : pz.hint}` : ''}`, 'hint');
   },
 
   // 짝 맞추기: 왼쪽 하나 → 오른쪽 하나
@@ -524,6 +543,7 @@ function movePuzzle(pz, api) {
 
   camBtn.addEventListener('click', async () => {
     camBtn.disabled = true; camBtn.textContent = '⏳ 카메라 켜는 중…';
+    running = true;
     try {
       const cam = await import('../../pe/common/camera.js');
       stream = await cam.startCamera(video);
@@ -544,7 +564,13 @@ function movePuzzle(pz, api) {
         const r = cam.videoRect(video, W, H);
         if (!r) return;
         cam.drawMirrored(ctx, video, r);
-        const lm = sensor.detect(now)[0];
+        let lm = null;
+        try { lm = sensor.detect(now)[0]; } catch {
+          stop(); stage.hidden = true;
+          camBtn.disabled = false; camBtn.textContent = '📷 카메라 다시 켜기'; btnRow.append(camBtn);
+          api.say('📷 몸 인식이 잠깐 멈췄어요. 카메라 버튼을 다시 눌러 봐요. (세던 횟수는 그대로예요)', 'bad');
+          return;
+        }
         const pts = lm ? cam.toPixels(lm, r) : null;
         if (pts) cam.drawSkeleton(ctx, pts, { width: Math.max(4, W / 160), color: 'rgba(255,255,255,0.9)' });
         const res = counter.update(pts, dt);
@@ -559,7 +585,10 @@ function movePuzzle(pz, api) {
     } catch (err) {
       camBtn.disabled = false; camBtn.textContent = '📷 카메라로 하기';
       stage.hidden = true;
-      api.say(`📷 ${err.message || '카메라를 켤 수 없어요.'}\n카메라 사용을 허락했는지 확인하고 다시 눌러 봐요.`, 'bad');
+      // 몸 인식 엔진 안쪽의 영어 오류는 아이에게 보여 주지 않는다
+      const msg = /[a-z]{4,}/i.test(err.message || '') ? '' : err.message;
+      btnRow.append(camBtn);
+      api.say(`📷 ${msg || '카메라나 몸 인식을 켤 수 없어요.'}\n카메라 사용을 허락했는지 확인하고 다시 눌러 봐요.`, 'bad');
     }
   });
 }
