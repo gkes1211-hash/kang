@@ -1013,6 +1013,17 @@ export class World {
       // 무지개 다리: 머리 위로 무지개 아치 세 개
       if (rainbow) for (const zz of [-len / 2 + 3, 0, len / 2 - 3]) RAINBOW.forEach((c, k) => { const r = 4.6 - k * 0.28; const arc = new THREE.Mesh(new THREE.TorusGeometry(r, 0.15, 6, 24, Math.PI), toon(c)); arc.position.set(0, 0.2, zz); grp.add(arc); });
     }
+    // 옆 섬 다리: 양쪽 끝에 "건너면 ○○ 섬" 알림판
+    for (const { box: [x0, z0, x1, z1], link } of BRIDGES) {
+      if (!link) continue;
+      const alongZ = (z1 - z0) > (x1 - x0);
+      link.forEach((id, k) => {
+        const other = ISLAND[link[1 - k]]; const ex = alongZ ? x1 + 0.9 : (k ? x1 - 2.5 : x0 + 2.5); const ez = alongZ ? (k ? z1 - 2.5 : z0 + 2.5) : z1 + 0.9;
+        this.P(box(0.25, 2.2, 0.25), '#7a4a24', ex, 1.1, ez, { t: 0.02 });
+        const sg = makeSprite([`🌉 ${other.emoji} ${other.name}`], 0.95, { size: 52, bg: other.color, fg: '#fff' }); sg.position.set(ex, 2.75, ez); this.add(sg);
+        this.addObstacle(area, { x: ex, z: ez, r: 0.3 });
+      });
+    }
     // 섬 입구 문과 섬 이름 (다리가 닿는 곳)
     this.islandLabels = {};
     for (const isl of ISLANDS) {

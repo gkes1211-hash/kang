@@ -9,14 +9,14 @@ import { unlockAudio, sound, beep } from './audio.js';
 // 레일이 지나는 점 (x, 높이, z). 이 차례로 달린다. 처음 점이 타는 곳.
 const LOOP = { x: 138, y: 8.2, r: 6, z0: -112.4, z1: -116.4 };
 const loopPts = Array.from({ length: 9 }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / 4; return [LOOP.x + Math.cos(a) * LOOP.r, LOOP.y + Math.sin(a) * LOOP.r, LOOP.z0 + ((LOOP.z1 - LOOP.z0) * i) / 8]; });
-// 🌀 나선 회오리: 가운데 (80,-126), 반지름 9, 1바퀴 반 돌며 9.5 → 2.3 으로 내려간다 (위에서 보면 시계 방향)
-const HELIX = { x: 80, z: -126, r: 9, y0: 9.5, y1: 2.3, turns: 1.5 };
-const helixPts = Array.from({ length: 19 }, (_, i) => { const u = i / 18; const a = -Math.PI / 2 - u * HELIX.turns * Math.PI * 2; return [HELIX.x + Math.cos(a) * HELIX.r, HELIX.y0 + (HELIX.y1 - HELIX.y0) * u, HELIX.z + Math.sin(a) * HELIX.r]; });
+// 🌀 나선 회오리: 가운데 (80,-126), 반지름 9, 3바퀴 돌며 12.6 → 2.3 으로 내려간다 (위에서 보면 시계 방향)
+const HELIX = { x: 80, z: -126, r: 9, y0: 12.6, y1: 2.3, turns: 3 };
+const helixPts = Array.from({ length: 37 }, (_, i) => { const u = i / 36; const a = -Math.PI / 2 - u * HELIX.turns * Math.PI * 2; return [HELIX.x + Math.cos(a) * HELIX.r, HELIX.y0 + (HELIX.y1 - HELIX.y0) * u, HELIX.z + Math.sin(a) * HELIX.r]; });
 // 구간 표시 점 (이 점에서 가장 가까운 레일 자리를 찾아 쓴다)
 const M = {
   lift: [115.3, 3.6, -84], crest: [117.3, 20, -107.3],
   camel: [[129, 7.5, -136.5], [117, 6.8, -136.5], [105, 6, -136.5]],
-  tun0: [88, 1.6, -118], tun1: [149.5, 1.5, -121],
+  sea: [60, 3.4, -138.2], tun0: [94, 1.6, -118], tun1: [149.5, 1.5, -121],
   cave0: [146, 1.7, -91], cave1: [142.5, 1.6, -86.5], splash: [138.6, -0.1, -73.2],
 };
 const PTS = [
@@ -25,9 +25,10 @@ const PTS = [
   [120.4, 19, -109.6], [124.5, 12, -111], [128.6, 4.2, -111.6], [132, 2.2, -112], // 뚝! 떨어지기
   ...loopPts.slice(1, 8), // 360° 회전
   [138.6, 2.2, -116.4], [143.5, 4.6, -118], [147, 7.5, -122.5], [146, 5, -129], [141, 3, -134], [134, 2.8, -136], // 별 터널 위를 넘어 남쪽 바다로
-  M.camel[0], [125, 3.2, -136.5], [121, 2.6, -136.5], M.camel[1], [113, 3, -136.5], [109, 2.5, -136.5], M.camel[2], [101, 2.8, -136.3], [96, 3.6, -135.6], [90, 7.2, -135.2], // 🐫 낙타 언덕 3개 → 회오리로 오르기
+  M.camel[0], [125, 3.2, -136.5], [121, 2.6, -136.5], M.camel[1], [113, 3, -136.5], [109, 2.5, -136.5], M.camel[2], [101, 3.4, -136.3], [96, 6, -135.6], [90, 10.4, -135.2], // 🐫 낙타 언덕 3개 → 회오리로 오르기
   ...helixPts, // 🌀 나선 회오리
-  M.tun0, [96, 1.4, -119.8], [106, 1.4, -121.5], [118, 1.4, -122.5], [130, 1.4, -122.5], [141, 1.4, -122.5], M.tun1, // 🌙 바닷속 별 터널
+  [71, 2.4, -136.6], M.sea, [48, 2.6, -137], [38, 2.4, -132], [33, 3, -122], [36, 3.6, -111], [46, 2.6, -104], [58, 2.5, -103], [68, 2.8, -105.5], [78, 2.4, -110], [87, 2, -114.5], // 🌊 서쪽 바다 한 바퀴
+  M.tun0, [101, 1.4, -120.6], [106, 1.4, -121.5], [118, 1.4, -122.5], [130, 1.4, -122.5], [141, 1.4, -122.5], M.tun1, // 🌙 바닷속 별 터널
   [152.5, 3.4, -112], [152, 4.6, -103.5], [149.5, 3.2, -96.5], // 바다 위로 크게 돌기
   M.cave0, M.cave1, [139.5, 1.6, -82], // 보석 동굴
   M.splash, [135, 0.9, -71.6], [131, 1.3, -74.2], // 첨벙! 물보라 → 돌아오기
@@ -36,8 +37,9 @@ export const COASTER_STATION = { x: 121.5, z: -72.6 }; // 타러 가는 자리 (
 export const COASTER_EXIT = { x: 119, z: -71.6 };
 export const TICKET_BOOTH = { x: 102, z: -87.5 };
 export const GIFT_SHOP = { x: 109, z: -87 }; // 기념품 가게 (문 앞은 z+3)
-const N = 4000;
-const TUN_V = 5.5; const HELIX_V = 6.5; // 별 터널·회오리에서 가장 빠른 속도 (구경할 수 있게)
+const N = 5600;
+const TUN_V = 8; const HELIX_V = 10; // 살살 모드: 별 터널·회오리에서 가장 빠른 속도 (구경할 수 있게)
+const FAST_MIN = 11; // 씽씽 모드: 떨어진 뒤 가장 느린 속도
 
 // 레일 모양 계산 (한 번만): 점·앞쪽·위쪽·옆쪽, 그리고 구간 표시
 let TRACK = null;
@@ -50,7 +52,7 @@ export function track() {
   const near = (x, y, z) => { let b = 0; let bd = Infinity; p.forEach((q, i) => { const d = (q.x - x) ** 2 + (q.y - y) ** 2 + (q.z - z) ** 2; if (d < bd) { bd = d; b = i; } }); return b; };
   const iLift = near(...M.lift); const iCrest = near(...M.crest); const iLoop0 = near(...loopPts[0]); const iLoop1 = near(...loopPts[8]);
   const iCave0 = near(...M.cave0); const iCave1 = near(...M.cave1); const iSplash = near(...M.splash);
-  const iCamel = M.camel.map((q) => near(...q)); const iHelix0 = near(...helixPts[0]); const iHelix1 = near(...helixPts[18]); const iTun0 = near(...M.tun0); const iTun1 = near(...M.tun1);
+  const iCamel = M.camel.map((q) => near(...q)); const iHelix0 = near(...helixPts[0]); const iHelix1 = near(...helixPts[36]); const iSea = near(...M.sea); const iTun0 = near(...M.tun0); const iTun1 = near(...M.tun1);
   // 위쪽(바닥에서 머리 방향): 처음엔 하늘, 그다음엔 레일을 따라 돌려 나간다 (돌기 구간에서 거꾸로!)
   const up = new THREE.Vector3(0, 1, 0); const n = []; let prev = up.clone();
   for (let i = 0; i < N; i++) {
@@ -59,7 +61,7 @@ export function track() {
     v.sub(t[i].clone().multiplyScalar(t[i].dot(v))).normalize(); n.push(v); prev = v;
   }
   const b = t.map((tt, i) => tt.clone().cross(n[i]).normalize());
-  TRACK = { curve, p, t, n, b, L, ds, iLift, iCrest, iLoop0, iLoop1, iCave0, iCave1, iSplash, iCamel, iHelix0, iHelix1, iTun0, iTun1 };
+  TRACK = { curve, p, t, n, b, L, ds, iLift, iCrest, iLoop0, iLoop1, iCave0, iCave1, iSplash, iCamel, iHelix0, iHelix1, iTun0, iTun1, iSea };
   return TRACK;
 }
 // 나무를 심지 않을 곳 (레일 가까이)
@@ -77,7 +79,7 @@ export function buildCoaster(W, area, isLand) {
   ties.count = ti; ties.userData.keep = true; W.add(ties);
   // 기둥: 땅(또는 바닷속)에서 레일 밑까지
   const legs = []; let last = -99;
-  const hTop = T.iHelix0 + Math.round((T.iHelix1 - T.iHelix0) * 0.4);
+  const hTop = T.iHelix0 + Math.round((T.iHelix1 - T.iHelix0) * ((HELIX.turns - 1) / HELIX.turns + 0.03));
   const tunPts = []; for (let i = T.iTun0 - 30; i < T.iTun1 + 30; i += 10) tunPts.push(p[i]);
   const overTunnel = (q) => tunPts.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 3.2);
   for (let i = 0; i < N; i++) {
@@ -241,16 +243,20 @@ export class CoasterRide {
   }
   caption(text, dur = 1.6, big = false) { this.capEl.textContent = text; this.capEl.className = `cst-cap show${big ? ' big' : ''}`; clearTimeout(this.capT); this.capT = setTimeout(() => { this.capEl.className = 'cst-cap'; }, dur * 1000); }
   speedAt(i) {
-    const T = this.T; const slow = this.mode === 'fast' ? 1 : 0.75;
+    const T = this.T; const slow = this.mode === 'fast' ? 1 : 0.8;
     if (i < T.iLift) return 5.5 * slow;
-    if (i < T.iCrest - 6) return 4.4 * (this.mode === 'fast' ? 1 : 0.8);
+    if (i < T.iCrest - 6) return 4 * (this.mode === 'fast' ? 1 : 0.8);
     if (i < T.iCrest + 4) return 1.2; // 꼭대기에서 두근두근
     const yc = T.p[T.iCrest].y - 0.018 * (i - T.iCrest) * T.ds;
     let v = Math.sqrt(Math.max(0, 1.5 ** 2 + 2 * 9.8 * (yc - T.p[i].y)));
-    if (i > T.iCave0 - 40 && i < T.iCave1 + 5) v = Math.min(v, 4.2); // 동굴에선 천천히 (보석 잡기)
-    if (i > T.iTun0 - 20 && i < T.iTun1) v = Math.min(v, TUN_V); // 별 터널: 별을 볼 수 있게 조금 천천히
-    if (i > T.iHelix0 && i < T.iHelix1) v = Math.min(v, HELIX_V);
-    if (i > T.iCamel[0] - 60 && i < T.iHelix0) v = Math.min(v, 8.5); // 낙타 언덕: 붕 뜨는 느낌을 느낄 만큼
+    const fast = this.mode === 'fast';
+    if (fast && i < T.iSplash) v = Math.max(v, FAST_MIN); // 씽씽: 떨어진 뒤로는 끝까지 빠르게
+    if (i > T.iCave0 - 40 && i < T.iCave1 + 5) v = Math.min(v, fast ? 6 : 4.2); // 동굴에선 조금 천천히 (보석 잡기)
+    if (!fast) {
+      if (i > T.iTun0 - 20 && i < T.iTun1) v = Math.min(v, TUN_V); // 별 터널: 별을 볼 수 있게 조금 천천히
+      if (i > T.iHelix0 && i < T.iHelix1) v = Math.min(v, HELIX_V);
+      if (i > T.iCamel[0] - 60 && i < T.iHelix0) v = Math.min(v, 10);
+    }
     if (i > T.iSplash + 30) v = Math.max(1.4, Math.min(v, 2 + (N - i) * 0.05));
     return Math.max(1.4, v) * slow;
   }
@@ -279,6 +285,7 @@ export class CoasterRide {
     if (i >= T.iCrest + 40 && !this.photo) this.takePhoto();
     if (n.y < -0.2 && !this.saidLoop) { this.saidLoop = true; this.caption('하늘이 아래에! 🙃', 1.8, true); }
     for (let k = 0; k < 3; k++) if (i >= T.iCamel[k] - 12 && !this.camelSaid?.[k]) { (this.camelSaid ||= [])[k] = true; this.caption(['붕~! 🐫', '또 붕~! 🐫🐫', '마지막 붕~! 🐫🐫🐫'][k], 1.1, true); beep(660 + k * 110, 0.12, 'triangle', 0.1); }
+    if (i >= T.iSea - 30 && !this.saidSea) { this.saidSea = true; this.caption('🌊 바다 위를 쌩쌩!', 2); }
     if (i >= T.iHelix0 - 10 && !this.saidHelix) { this.saidHelix = true; this.caption('빙글빙글 회오리! 🌀', 2.2); }
     if (i >= T.iTun0 - 25 && !this.saidTun) { this.saidTun = true; this.caption('🌙 깜깜한 바닷속 별 터널… 반짝반짝 ✨', 3); }
     if (this.built.starMats && i > T.iTun0 - 40 && i < T.iTun1 + 20) this.built.starMats.forEach((m, k) => { m.opacity = 0.55 + 0.45 * Math.sin(this.t * (k ? 5 : 3.4) + k); });
@@ -303,7 +310,7 @@ export class CoasterRide {
       const flat = new THREE.Vector3(f.t.x, 0, f.t.z); if (flat.lengthSq() < 0.05) flat.copy(this.lastFlat || new THREE.Vector3(0, 0, -1)); flat.normalize(); this.lastFlat = flat;
       this.flat = this.flat ? this.flat.lerp(flat, Math.min(1, dt * 2)).normalize() : flat.clone();
       // 굴(별 터널·보석 동굴) 안에서는 카메라도 굴 안으로 낮게 들어간다
-      const T2 = this.T; const inTube = (i > T2.iTun0 - 90 && i < T2.iTun1 + 15) || (i > T2.iCave0 - 50 && i < T2.iCave1 + 25);
+      const T2 = this.T; const inTube = (i > T2.iTun0 - 90 && i < T2.iTun1 + 15) || (i > T2.iHelix0 && i < T2.iHelix1 + 20) || (i > T2.iCave0 - 50 && i < T2.iCave1 + 25);
       this.tube = (this.tube ?? 0) + ((inTube ? 1 : 0) - (this.tube ?? 0)) * Math.min(1, dt * 3);
       const want = f.p.clone().addScaledVector(this.flat, -8 + 4.5 * this.tube).add(new THREE.Vector3(0, 4.5 - 3 * this.tube, 0));
       cam.position.lerp(want, this.t < 0.1 ? 1 : Math.min(1, dt * 3)); cam.up.set(0, 1, 0); cam.lookAt(f.p.clone().add(new THREE.Vector3(0, 1, 0)));
@@ -321,7 +328,7 @@ export class CoasterRide {
     const host = this.ui.querySelector('.cst-gembtns');
     for (const g of this.gemsLeft) {
       if (!g.visible || g.userData.btn || g.userData.missed) continue;
-      if (i > g.userData.i - 70 && i < g.userData.i) {
+      if (i > g.userData.i - 110 && i < g.userData.i) {
         const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'cst-gembtn'; btn.textContent = '💎';
         btn.style.left = `${15 + Math.random() * 60}%`; btn.style.top = `${25 + Math.random() * 35}%`;
         btn.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.gems += 1; g.visible = false; btn.remove(); g.userData.btn = null; g.userData.missed = true; this.ui.querySelector('.cst-gem b').textContent = this.gems; [1320, 1760, 2100].forEach((f, k) => beep(f, 0.08, 'triangle', 0.12, k * 0.06)); this.caption(this.gems === 3 ? '💎💎💎 보석을 다 찾았어요!' : '💎 찾았다!', 1.2); });
