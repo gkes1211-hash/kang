@@ -9,9 +9,9 @@ import { unlockAudio, sound, beep } from './audio.js';
 // 레일이 지나는 점 (x, 높이, z). 이 차례로 달린다. 처음 점이 타는 곳.
 const LOOP = { x: 138, y: 8.2, r: 6, z0: -112.4, z1: -116.4 };
 const loopPts = Array.from({ length: 9 }, (_, i) => { const a = -Math.PI / 2 + (i * Math.PI) / 4; return [LOOP.x + Math.cos(a) * LOOP.r, LOOP.y + Math.sin(a) * LOOP.r, LOOP.z0 + ((LOOP.z1 - LOOP.z0) * i) / 8]; });
-// 🌀 나선 회오리: 가운데 (80,-126), 반지름 9, 3바퀴 돌며 12.6 → 2.3 으로 내려간다 (위에서 보면 시계 방향)
-const HELIX = { x: 80, z: -126, r: 9, y0: 12.6, y1: 2.3, turns: 3 };
-const helixPts = Array.from({ length: 37 }, (_, i) => { const u = i / 36; const a = -Math.PI / 2 - u * HELIX.turns * Math.PI * 2; return [HELIX.x + Math.cos(a) * HELIX.r, HELIX.y0 + (HELIX.y1 - HELIX.y0) * u, HELIX.z + Math.sin(a) * HELIX.r]; });
+// 🌀 나선 회오리: 가운데 (80,-126), 반지름 9, 2바퀴 돌며 9.3 → 2.3 으로 내려간다 (위에서 보면 시계 방향)
+const HELIX = { x: 80, z: -126, r: 9, y0: 9.3, y1: 2.3, turns: 2 };
+const helixPts = Array.from({ length: 25 }, (_, i) => { const u = i / 24; const a = -Math.PI / 2 - u * HELIX.turns * Math.PI * 2; return [HELIX.x + Math.cos(a) * HELIX.r, HELIX.y0 + (HELIX.y1 - HELIX.y0) * u, HELIX.z + Math.sin(a) * HELIX.r]; });
 // 구간 표시 점 (이 점에서 가장 가까운 레일 자리를 찾아 쓴다)
 const M = {
   lift: [115.3, 3.6, -84], crest: [117.3, 20, -107.3],
@@ -25,7 +25,7 @@ const PTS = [
   [120.4, 19, -109.6], [124.5, 12, -111], [128.6, 4.2, -111.6], [132, 2.2, -112], // 뚝! 떨어지기
   ...loopPts.slice(1, 8), // 360° 회전
   [138.6, 2.2, -116.4], [143.5, 4.6, -118], [147, 7.5, -122.5], [146, 5, -129], [141, 3, -134], [134, 2.8, -136], // 별 터널 위를 넘어 남쪽 바다로
-  M.camel[0], [125, 3.2, -136.5], [121, 2.6, -136.5], M.camel[1], [113, 3, -136.5], [109, 2.5, -136.5], M.camel[2], [101, 3.4, -136.3], [96, 6, -135.6], [90, 10.4, -135.2], // 🐫 낙타 언덕 3개 → 회오리로 오르기
+  M.camel[0], [125, 3.2, -136.5], [121, 2.6, -136.5], M.camel[1], [113, 3, -136.5], [109, 2.5, -136.5], M.camel[2], [101, 3.4, -136.3], [96, 5, -135.6], [90, 8, -135.2], // 🐫 낙타 언덕 3개 → 회오리로 오르기
   ...helixPts, // 🌀 나선 회오리
   [71, 2.4, -136.6], M.sea, [48, 2.6, -137], [38, 2.4, -132], [33, 3, -122], [36, 3.6, -111], [46, 2.6, -104], [58, 2.5, -103], [68, 2.8, -105.5], [78, 2.4, -110], [87, 2, -114.5], // 🌊 서쪽 바다 한 바퀴
   M.tun0, [101, 1.4, -120.6], [106, 1.4, -121.5], [118, 1.4, -122.5], [130, 1.4, -122.5], [141, 1.4, -122.5], M.tun1, // 🌙 바닷속 별 터널
@@ -38,8 +38,9 @@ export const COASTER_EXIT = { x: 119, z: -71.6 };
 export const TICKET_BOOTH = { x: 102, z: -87.5 };
 export const GIFT_SHOP = { x: 109, z: -87 }; // 기념품 가게 (문 앞은 z+3)
 const N = 5600;
-const TUN_V = 8; const HELIX_V = 10; // 살살 모드: 별 터널·회오리에서 가장 빠른 속도 (구경할 수 있게)
-const FAST_MIN = 11; // 씽씽 모드: 떨어진 뒤 가장 느린 속도
+const TUN_V = 9; const HELIX_V = 11; // 살살 모드: 별 터널·회오리에서 가장 빠른 속도 (구경할 수 있게)
+const FAST_MIN = 14;
+const SEAT_K = 0.65; // 열차에 앉으면 캐릭터를 이만큼 작게 (한 줄에 둘씩 앉게) // 씽씽 모드: 떨어진 뒤 가장 느린 속도
 
 // 레일 모양 계산 (한 번만): 점·앞쪽·위쪽·옆쪽, 그리고 구간 표시
 let TRACK = null;
@@ -52,7 +53,7 @@ export function track() {
   const near = (x, y, z) => { let b = 0; let bd = Infinity; p.forEach((q, i) => { const d = (q.x - x) ** 2 + (q.y - y) ** 2 + (q.z - z) ** 2; if (d < bd) { bd = d; b = i; } }); return b; };
   const iLift = near(...M.lift); const iCrest = near(...M.crest); const iLoop0 = near(...loopPts[0]); const iLoop1 = near(...loopPts[8]);
   const iCave0 = near(...M.cave0); const iCave1 = near(...M.cave1); const iSplash = near(...M.splash);
-  const iCamel = M.camel.map((q) => near(...q)); const iHelix0 = near(...helixPts[0]); const iHelix1 = near(...helixPts[36]); const iSea = near(...M.sea); const iTun0 = near(...M.tun0); const iTun1 = near(...M.tun1);
+  const iCamel = M.camel.map((q) => near(...q)); const iHelix0 = near(...helixPts[0]); const iHelix1 = near(...helixPts[24]); const iSea = near(...M.sea); const iTun0 = near(...M.tun0); const iTun1 = near(...M.tun1);
   // 위쪽(바닥에서 머리 방향): 처음엔 하늘, 그다음엔 레일을 따라 돌려 나간다 (돌기 구간에서 거꾸로!)
   const up = new THREE.Vector3(0, 1, 0); const n = []; let prev = up.clone();
   for (let i = 0; i < N; i++) {
@@ -220,8 +221,11 @@ function windSound() {
 }
 
 export class CoasterRide {
-  constructor(world, built, { mode = 'fast', onEnd = () => {} } = {}) {
+  // crew: 같이 타는 친구 { list(): [아이디…] (앞자리부터), me: 내 아이디, getAv(아이디): 친구 캐릭터 }
+  // waitFor: 출발 전에 친구를 기다릴 초 (먼저 탄 사람) · hold: 먼저 탄 친구가 출발할 때까지 기다린다 (같이 타는 사람)
+  constructor(world, built, { mode = 'fast', onEnd = () => {}, crew = null, waitFor = 0, hold = false, onDepart = null, leadName = '' } = {}) {
     this.W = world; this.built = built; this.mode = mode; this.onEnd = onEnd;
+    this.crew = crew; this.hold = hold; this.onDepart = onDepart; this.waitUntil = waitFor ? performance.now() + waitFor * 1000 : 0; this.leadName = leadName; this.seated = new Set();
     this.T = track(); this.s = 0; this.v = 0; this.t = 0; this.phase = 'board'; this.done = false;
     this.cam = new THREE.PerspectiveCamera(72, 1, 0.1, 700); this.cam.position.copy(this.T.p[0]); this.cam.up.set(0, 1, 0);
     this.gems = 0; this.maxV = 0; this.maxH = 0; this.photo = null; this.spray = [];
@@ -230,9 +234,12 @@ export class CoasterRide {
     // 화면 위 글자·단추
     const ui = this.ui = document.createElement('div'); ui.className = 'cst-ui';
     ui.innerHTML = `<div class="cst-top"><span class="cst-title">🎢 번개 롤러코스터 · ${mode === 'fast' ? '⚡ 씽씽' : '🐢 살살'}</span><span class="cst-meter">🚀 <b class="cst-v">0</b> km/h · ⬆️ <b class="cst-h">0</b> m</span><span class="cst-gem" hidden>💎 <b>0</b>/3</span><button type="button" class="cst-stop">⏹ 내리기</button></div>
-      <div class="cst-lines"></div><div class="cst-cap"></div><div class="cst-gembtns"></div><div class="cst-flash"></div><div class="cst-drops"></div>`;
+      <div class="cst-lines"></div><div class="cst-cap"></div><div class="cst-gembtns"></div><div class="cst-flash"></div><div class="cst-drops"></div>
+      <div class="cst-wait" hidden><b class="cst-wait-t"></b><span class="cst-wait-n"></span><button type="button" class="cst-go" hidden>🚀 바로 출발</button></div>`;
     world.canvas.parentElement.append(ui);
     ui.querySelector('.cst-stop').addEventListener('click', () => this.finish(true));
+    ui.querySelector('.cst-go').addEventListener('click', (e) => { e.stopPropagation(); this.depart(); });
+    if (this.waitUntil || hold) { const w = ui.querySelector('.cst-wait'); w.hidden = false; ui.querySelector('.cst-go').hidden = !this.waitUntil; }
     this.capEl = ui.querySelector('.cst-cap'); this.vEl = ui.querySelector('.cst-v'); this.hEl = ui.querySelector('.cst-h');
     this.onKey = (e) => { if (e.key === ' ' || e.key === 'Enter') { const btn = ui.querySelector('.cst-gembtn'); if (btn) { e.preventDefault(); btn.click(); } } if (e.key === 'Escape') this.finish(true); };
     addEventListener('keydown', this.onKey);
@@ -241,11 +248,48 @@ export class CoasterRide {
     this.wind = windSound();
     this.clackT = 0;
   }
+  // 친구 기다리기 (남은 초 · 같이 타는 친구)
+  showWait() {
+    const n = this.crew ? this.crew.list().length : 1;
+    const left = Math.max(0, Math.ceil((this.waitUntil - performance.now()) / 1000));
+    const t = this.hold ? `⏱ ${this.leadName} 열차가 곧 출발해요!` : `⏱ 친구를 기다려요… ${left}초`;
+    if (t !== this.lastWait) { this.lastWait = t; this.ui.querySelector('.cst-wait-t').textContent = t; }
+    const ns = n > 1 ? `🧑‍🤝‍🧑 같이 타는 친구 ${n}명` : (this.hold ? '' : '혼자 타고 싶으면 바로 출발을 눌러요');
+    if (ns !== this.lastN) { this.lastN = ns; this.ui.querySelector('.cst-wait-n').textContent = ns; if (n > (this.lastCount || 1)) beep(880, 0.08, 'triangle', 0.1); this.lastCount = n; }
+  }
+  depart() {
+    if (this.phase !== 'board' || this.done) return;
+    this.phase = 'go'; this.ui.querySelector('.cst-wait').hidden = true;
+    this.caption(this.crew && this.crew.list().length > 1 ? `출발! 🚀 친구 ${this.crew.list().length}명이 같이 타요` : '출발! 🚀', 1.4); beep(523, 0.12, 'triangle', 0.15); beep(784, 0.18, 'triangle', 0.15, 0.12);
+    this.onDepart?.();
+  }
+  // 자리: 앞칸 앞줄부터 한 줄에 둘씩 (k = 0…7). 짝이 없으면 가운데
+  seat(k, n, s = this.s) {
+    const c = k >> 2; const row = (k >> 1) & 1;
+    const f = frameAt(s - c * 2.3 + (row ? -0.55 : 0.3));
+    const x = (k ^ 1) < n ? (k & 1 ? 0.36 : -0.36) : 0;
+    return { f, pos: f.p.clone().addScaledVector(f.n, 0.45).addScaledVector(f.b, x), x };
+  }
+  myIndex() { if (!this.crew) return 0; const l = this.crew.list(); const k = l.indexOf(this.crew.me); return k < 0 ? l.length : k; }
+  riders() { return this.crew ? Math.min(8, Math.max(this.crew.list().length, this.myIndex() + 1)) : 1; }
+  // 같이 타는 친구들을 자리에 (작게 앉힌다)
+  placeCrew(view = 'back', faceTo = null) {
+    if (!this.crew) return;
+    const n = this.riders();
+    this.crew.list().slice(0, 8).forEach((id, k) => {
+      if (id === this.crew.me) return;
+      const av = this.crew.getAv(id); if (!av) return;
+      const { f, pos } = this.seat(k, n);
+      av.visible = true; av.scale.setScalar(SEAT_K); av.position.copy(pos);
+      av.rotation.y = faceTo ? Math.atan2(faceTo.x - pos.x, faceTo.z - pos.z) : Math.atan2(-f.t.x, -f.t.z);
+      this.W.paperViewOf(av, view); this.seated.add(av);
+    });
+  }
   caption(text, dur = 1.6, big = false) { this.capEl.textContent = text; this.capEl.className = `cst-cap show${big ? ' big' : ''}`; clearTimeout(this.capT); this.capT = setTimeout(() => { this.capEl.className = 'cst-cap'; }, dur * 1000); }
   speedAt(i) {
-    const T = this.T; const slow = this.mode === 'fast' ? 1 : 0.8;
+    const T = this.T; const slow = this.mode === 'fast' ? 1 : 0.9;
     if (i < T.iLift) return 5.5 * slow;
-    if (i < T.iCrest - 6) return 4 * (this.mode === 'fast' ? 1 : 0.8);
+    if (i < T.iCrest - 6) return (this.mode === 'fast' ? 4.8 : 3.4);
     if (i < T.iCrest + 4) return 1.2; // 꼭대기에서 두근두근
     const yc = T.p[T.iCrest].y - 0.018 * (i - T.iCrest) * T.ds;
     let v = Math.sqrt(Math.max(0, 1.5 ** 2 + 2 * 9.8 * (yc - T.p[i].y)));
@@ -255,7 +299,7 @@ export class CoasterRide {
     if (!fast) {
       if (i > T.iTun0 - 20 && i < T.iTun1) v = Math.min(v, TUN_V); // 별 터널: 별을 볼 수 있게 조금 천천히
       if (i > T.iHelix0 && i < T.iHelix1) v = Math.min(v, HELIX_V);
-      if (i > T.iCamel[0] - 60 && i < T.iHelix0) v = Math.min(v, 10);
+      if (i > T.iCamel[0] - 60 && i < T.iHelix0) v = Math.min(v, 11);
     }
     if (i > T.iSplash + 30) v = Math.max(1.4, Math.min(v, 2 + (N - i) * 0.05));
     return Math.max(1.4, v) * slow;
@@ -264,7 +308,10 @@ export class CoasterRide {
     if (this.done) return;
     const W = this.W; const T = this.T; this.t += dt;
     // 1) 움직이기
-    if (this.phase === 'board') { if (this.t > 2.4) { this.phase = 'go'; this.caption('출발! 🚀', 1.2); beep(523, 0.12, 'triangle', 0.15); beep(784, 0.18, 'triangle', 0.15, 0.12); } }
+    if (this.phase === 'board') {
+      if (this.waitUntil || this.hold) this.showWait();
+      if (this.hold) { /* 먼저 탄 친구가 출발하면 depart() */ } else if (this.t > 2.4 && performance.now() >= this.waitUntil) this.depart();
+    }
     else {
       const i0 = Math.min(N - 1, Math.floor(this.s / T.ds));
       const want = this.speedAt(i0); this.v += (want - this.v) * Math.min(1, dt * (i0 > T.iCrest ? 6 : 2.5));
@@ -299,8 +346,8 @@ export class CoasterRide {
     const pl = W.player;
     if (this.mode === 'fast') {
       // 내 눈은 앞칸에 딱 붙어 있다 → 열차 앞모습이 화면에서 흔들리지 않는다
-      const f = frameAt(this.s);
-      cam.position.copy(f.p).addScaledVector(f.n, 1.6).addScaledVector(f.t, 0.35);
+      const k = this.myIndex(); const st = this.seat(k, this.riders()); const f = st.f;
+      cam.position.copy(f.p).addScaledVector(f.n, k < 2 ? 1.6 : 2.3).addScaledVector(f.t, 0.35).addScaledVector(f.b, st.x * 0.8);
       cam.quaternion.setFromRotationMatrix(f.m); cam.rotateX(-0.06); cam.up.copy(f.n);
       const fov = 72 + Math.min(8, this.v * 0.4); if (Math.abs(cam.fov - fov) > 0.3) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 1.5); cam.updateProjectionMatrix(); }
       if (pl) pl.visible = false;
@@ -310,7 +357,7 @@ export class CoasterRide {
       const flat = new THREE.Vector3(f.t.x, 0, f.t.z); if (flat.lengthSq() < 0.05) flat.copy(this.lastFlat || new THREE.Vector3(0, 0, -1)); flat.normalize(); this.lastFlat = flat;
       this.flat = this.flat ? this.flat.lerp(flat, Math.min(1, dt * 2)).normalize() : flat.clone();
       // 굴(별 터널·보석 동굴) 안에서는 카메라도 굴 안으로 낮게 들어간다
-      const T2 = this.T; const inTube = (i > T2.iTun0 - 90 && i < T2.iTun1 + 15) || (i > T2.iHelix0 && i < T2.iHelix1 + 20) || (i > T2.iCave0 - 50 && i < T2.iCave1 + 25);
+      const T2 = this.T; const inTube = i < T2.iLift + 20 || (i > T2.iTun0 - 90 && i < T2.iTun1 + 15) || (i > T2.iHelix0 && i < T2.iHelix1 + 20) || (i > T2.iCave0 - 50 && i < T2.iCave1 + 25);
       this.tube = (this.tube ?? 0) + ((inTube ? 1 : 0) - (this.tube ?? 0)) * Math.min(1, dt * 3);
       const want = f.p.clone().addScaledVector(this.flat, -8 + 4.5 * this.tube).add(new THREE.Vector3(0, 4.5 - 3 * this.tube, 0));
       cam.position.lerp(want, this.t < 0.1 ? 1 : Math.min(1, dt * 3)); cam.up.set(0, 1, 0); cam.lookAt(f.p.clone().add(new THREE.Vector3(0, 1, 0)));
@@ -318,11 +365,12 @@ export class CoasterRide {
     }
     W.sun.position.set(p.x + 14, p.y + 32, p.z + 16); W.sun.target.position.set(p.x, 0, p.z);
     // 친구 화면에도 내가 레일 위로 보이게
-    W.pos.x = p.x; W.pos.z = p.z; W.h = Math.max(0, p.y + 0.5);
+    this.placeCrew();
+    { const sp = this.seat(this.myIndex(), this.riders()).pos; W.pos.x = sp.x; W.pos.z = sp.z; W.h = Math.max(0, sp.y + 0.05); }
     for (const g of this.gemsLeft) if (g.visible) g.rotation.y += dt * 2.5;
     W.renderer.render(W.scene, cam);
   }
-  seatPlayer(pl, i, f = null) { const T = this.T; const p = f ? f.p : T.p[i]; const n = f ? f.n : T.n[i]; const t = f ? f.t : T.t[i]; pl.visible = true; if (!this.viewSet) { this.viewSet = true; this.W.paperView('back'); } pl.position.copy(p).addScaledVector(n, 0.45); pl.rotation.y = Math.atan2(-t.x, -t.z); }
+  seatPlayer(pl) { const st = this.seat(this.myIndex(), this.riders()); pl.visible = true; pl.scale.setScalar(SEAT_K); if (!this.viewSet) { this.viewSet = true; this.W.paperView('back'); } pl.position.copy(st.pos); pl.rotation.y = Math.atan2(-st.f.t.x, -st.f.t.z); }
   // 동굴 안: 보석이 가까워지면 화면에 누를 수 있는 보석 단추
   gemButtons(i) {
     const host = this.ui.querySelector('.cst-gembtns');
@@ -351,8 +399,14 @@ export class CoasterRide {
   takePhoto() {
     const W = this.W; const T = this.T; const i = Math.min(N - 1, Math.floor(this.s / T.ds));
     const pc = new THREE.PerspectiveCamera(40, 4 / 3, 0.1, 400); const p = T.p[i];
-    pc.position.copy(p).addScaledVector(T.t[i], 5.5).addScaledVector(T.b[i], -3.2).add(new THREE.Vector3(0, 0.4, 0)); pc.lookAt(p.clone().add(new THREE.Vector3(0, 1.0, 0)));
-    const pl = W.player; const vis = pl?.visible; if (pl) { this.seatPlayer(pl, i); pl.rotation.y = Math.atan2(pc.position.x - pl.position.x, pc.position.z - pl.position.z); W.paperView('front'); }
+    const big = this.riders() > 2;
+    // 친구가 많으면 옆에서 비스듬히 찍어 모두 나오게
+    const mid = frameAt(this.s - 1.5);
+    if (big) pc.position.copy(mid.p).addScaledVector(mid.b, -5).addScaledVector(mid.t, 4.5).addScaledVector(mid.n, 4.2);
+    else pc.position.copy(p).addScaledVector(T.t[i], 5.5).addScaledVector(T.b[i], -3.2).add(new THREE.Vector3(0, 0.4, 0));
+    const aim = big ? mid.p : p; pc.lookAt(aim.clone().add(new THREE.Vector3(0, 1.0, 0)));
+    const pl = W.player; const vis = pl?.visible; if (pl) { this.seatPlayer(pl); pl.rotation.y = Math.atan2(pc.position.x - pl.position.x, pc.position.z - pl.position.z); W.paperView('front'); }
+    this.placeCrew('front', pc.position);
     const r = W.renderer; const size = r.getSize(new THREE.Vector2()); const old = r.getPixelRatio();
     try {
       r.setPixelRatio(1); r.setSize(480, 360, false); r.render(W.scene, pc);
@@ -374,6 +428,7 @@ export class CoasterRide {
     this.ui.remove(); for (const m of this.spray) this.W.scene.remove(m); this.spray = [];
     placeTrain(this.built.train, 0);
     for (const g of this.built.gems) { g.visible = true; g.userData.btn = null; g.userData.missed = false; }
-    if (this.W.player) this.W.player.visible = this.wasVisible ?? true;
+    if (this.W.player) { this.W.player.visible = this.wasVisible ?? true; this.W.player.scale.setScalar(1); }
+    for (const av of this.seated) av.scale.setScalar(1); this.seated.clear();
   }
 }

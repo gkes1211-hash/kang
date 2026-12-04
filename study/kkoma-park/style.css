@@ -697,3 +697,17 @@ button.pill { pointer-events: auto; }
 .gs-card button { border: 3px solid var(--brown); border-radius: 14px; background: #fff; color: var(--brown); box-shadow: 0 3px 0 var(--brown); cursor: pointer; }
 .gs-card button.ok { background: var(--green); }
 .gs-card button:disabled { opacity: 0.6; box-shadow: none; cursor: default; }
+
+/* 🧑‍🤝‍🧑 롤러코스터 같이 타기 */
+.cst-wait { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; background: rgba(255, 248, 236, 0.95); border: 4px solid var(--brown); border-radius: 22px; padding: 12px 20px; box-shadow: 0 5px 0 var(--brown); text-align: center; max-width: 92%; }
+.cst-wait[hidden] { display: none; }
+.cst-wait b { font-size: clamp(20px, 3.6vw, 30px); }
+.cst-wait span { font-size: 16px; color: var(--b2, #8a6446); }
+.cst-go { pointer-events: auto; cursor: pointer; font: inherit; font-size: 22px; padding: 8px 22px; border-radius: 18px; border: 4px solid var(--brown); background: #ffd23f; box-shadow: 0 4px 0 var(--brown); }
+.cst-go[hidden] { display: none; }
+.cst-invite { position: absolute; left: 50%; top: 76px; transform: translateX(-50%); z-index: 8; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; background: #fff8ec; border: 4px solid #ff3b5c; border-radius: 20px; padding: 10px 14px; box-shadow: 0 5px 0 #c8102e; max-width: 94%; animation: ci-pop 0.3s ease-out; }
+.cst-invite[hidden] { display: none; }
+.cst-invite .ci-t { width: 100%; text-align: center; font-size: 18px; }
+.cst-invite button { font: inherit; font-size: 18px; padding: 6px 14px; border-radius: 14px; border: 3px solid var(--brown); background: #fff; cursor: pointer; }
+.cst-invite .ci-join { background: #ff3b5c; color: #fff; }
+@keyframes ci-pop { from { transform: translateX(-50%) scale(0.8); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }

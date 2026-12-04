@@ -1498,6 +1498,7 @@ export class World {
   }
   // 내 캐릭터 그림을 앞모습/뒷모습으로 (롤러코스터 기념사진 등)
   paperView(v) { if (this.player?.userData.body) setPaperView(this.player.userData.body, v); }
+  paperViewOf(av, v) { if (av?.userData.body) setPaperView(av.userData.body, v); }
   // 땅 위 한 점이 화면(캔버스)의 어디에 보이는지
   project(x, y, z) {
     const v = new THREE.Vector3(x, y, z).project(this.camera);
