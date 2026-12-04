@@ -5,10 +5,13 @@ import { shuffle, PAINTS } from './content.js';
 import { unlockAudio, beep, note, sfx, speakNow, hush } from './audio.js';
 import { makePuzzle } from './blockplay.js';
 import OX_HINTS from './content/hints.js';
+import CHOICE_HINTS from './content/choiceHints.js';
 
 // 고르기·O/X 문제의 힌트: 문제에 힌트가 없으면 O/X 힌트표 → 풀이(정답 글자는 □로 가린다) 순서로 찾는다
 function clueOf(pz) {
   if (OX_HINTS[pz.q]) return OX_HINTS[pz.q];
+  if (CHOICE_HINTS[pz.q]) return CHOICE_HINTS[pz.q];
+  if (/몇 개/.test(pz.q) && /\n/.test(pz.q)) return '손가락으로 하나씩 짚으면서 "하나, 둘, 셋…" 소리 내어 세어 봐요.';
   if (!pz.ex) return '';
   if (pz.type === 'ox') return pz.ex;
   const ans = String(pz.opts[pz.a]); const core = ans.replace(/^[^\p{L}\p{N}]+/u, '').trim();
@@ -180,13 +183,6 @@ const RENDER = {
       return { b, o };
     });
     api.body.append(grid);
-    const strike = (keep) => { const wrong = btns.filter((x) => !x.o.ok && !x.b.disabled); const out = shuffle(wrong).slice(0, Math.max(0, wrong.length - keep)); out.forEach((x) => { x.b.disabled = true; x.b.classList.add('nope'); }); return out.length; };
-    // 💡 한 번: 틀린 답 하나 지우기(보기가 3개 이상 남았을 때), 두 번: 둘만 남기기
-    api.onHint1 = () => (btns.filter((x) => !x.o.ok && !x.b.disabled).length >= 2 && strike(btns.filter((x) => !x.o.ok && !x.b.disabled).length - 1) ? '❌ 틀린 답 하나를 지웠어요.' : '');
-    api.onHint2 = () => {
-      const n = strike(1);
-      api.say(`💡 ${n ? '틀린 답을 더 지웠어요. ' : ''}남은 것 중에서 골라요!${pz.hint ? `\n💡 ${pz.hint}` : ''}`, 'hint');
-    };
   },
 
   // 듣고 고르기 (영어)
@@ -204,11 +200,7 @@ const RENDER = {
     });
     api.body.append(grid);
     setTimeout(() => sayEnglish(pz.say), 300);
-    api.onHint2 = () => {
-      const wrong = btns.filter((x) => !x.o.ok && !x.b.disabled);
-      shuffle(wrong).slice(0, Math.max(0, wrong.length - 1)).forEach((x) => { x.b.disabled = true; x.b.classList.add('nope'); });
-      api.say(`💡 첫 글자는 "${pz.say[0]}"예요.`, 'hint');
-    };
+    api.onHint2 = () => api.say(`💡 첫 글자는 "${pz.say[0]}"예요. 소리를 한 번 더 듣고 골라 봐요.`, 'hint');
   },
 
   // 숫자 자물쇠
