@@ -575,13 +575,33 @@ class RepCounter {
     const S = this.S;
     const c01 = (v) => Math.max(0, Math.min(1, v));
     if (this.ex === 'squat') {
-      const v = [[23, 25], [24, 26]].filter(([h, k]) => vis(pts, h) && vis(pts, k)).map(([h, k]) => (pts[k].y - pts[h].y) / S);
-      if (!v.length) { this.depth = 0; this.tip = '무릎이 보이게 조금 뒤로 가요 🔙'; return null; }
-      const t = this.smooth('thigh', v.reduce((a, b) => a + b, 0) / v.length);
-      this.depth = c01((0.8 - t) / 0.38);
-      this.tip = this.state === 'down' ? '⬆️ 일어나요!' : '⬇️ 깊이 앉아요!';
-      if (this.state !== 'down') { if (this.depth >= 1) { this.state = 'down'; sfx.pop(); } }
-      else if (this.depth < 0.3) { this.state = 'up'; return 'rep'; }
+      // 아이마다 다리 길이·카메라 높이가 달라서, 서 있을 때 모습을 기준으로 얼마나 내려갔는지 본다
+      // ① 허벅지가 접힌 정도(엉덩이~무릎 높이 차) ② 엉덩이가 내려간 정도, 둘 중 더 많이 된 쪽
+      const seen = (i) => pts[i] && pts[i].visibility > 0.3; // 앉으면 무릎이 엉덩이를 가려서 조금 덜 또렷해도 쓴다
+      const hipsSeen = seen(23) && seen(24);
+      const v = [[23, 25], [24, 26]].filter(([h, k]) => seen(h) && seen(k)).map(([h, k]) => (pts[k].y - pts[h].y) / S);
+      if (!hipsSeen && !v.length) { this.depth = 0; this.tip = '엉덩이와 무릎이 보이게 조금 뒤로 가요 🔙'; return null; }
+      const up = this.state !== 'down';
+      let dThigh = 0;
+      if (v.length) {
+        const t = this.smooth('thigh', v.reduce((a, b) => a + b, 0) / v.length);
+        // 서 있을 때 허벅지 길이: 서 있는 동안 가장 긴 값을 기억하되, 천천히 지금 값 쪽으로 (자리를 옮겨도 맞게)
+        if (this.base == null) this.base = t;
+        else if (up) this.base = t > this.base ? this.base + (t - this.base) * 0.3 : this.base - (this.base - t) * 0.15 * dt;
+        const base = Math.max(0.35, this.base);
+        dThigh = c01((base - t) / (base * 0.3)); // 서 있을 때의 70% 이하로 접히면 다 앉은 것
+      }
+      let dHip = 0;
+      if (hipsSeen) {
+        const hy = this.smooth('hip', (pts[23].y + pts[24].y) / 2 / S);
+        if (this.hip0 == null) this.hip0 = hy;
+        else if (up) this.hip0 = hy < this.hip0 ? this.hip0 + (hy - this.hip0) * 0.3 : this.hip0 + (hy - this.hip0) * 0.15 * dt;
+        dHip = c01((hy - this.hip0) / 0.4); // 엉덩이가 몸통 길이의 40%쯤 내려가면 다 앉은 것
+      }
+      this.depth = Math.max(dThigh, dHip);
+      this.tip = this.state === 'down' ? '⬆️ 일어나요!' : '⬇️ 의자에 앉듯 앉아요!';
+      if (up) { if (this.depth >= 1) { this.state = 'down'; sfx.pop(); } }
+      else if (this.depth < 0.35) { this.state = 'up'; return 'rep'; }
       return null;
     }
     if (this.ex === 'knee') {
