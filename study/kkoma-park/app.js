@@ -536,7 +536,7 @@ function pickStage(subj, onPick) {
     <div class="m-emoji">${SUBJECT[subj].emoji}</div>
     <h2>몇 단계를 해 볼까?</h2>
     <p>단계를 깨면 다음 단계가 열려요. 깬 단계는 언제든 다시 할 수 있어요!</p>
-    <div class="stage-grid">${names.map((n, i) => {
+    <div class="stage-grid${names.length === 3 ? ' three' : ''}" style="--c:${SUBJECT[subj].color}">${names.map((n, i) => {
       const open = all || i <= done; const clear = all || i < done; const next = !all && i === done;
       const [num, ...rest] = n.split(' ');
       return `<button type="button" class="stage-card${clear ? ' done' : ''}${next ? ' next' : ''}" data-stage="${i}"${open ? '' : ' disabled'}><b>${esc(num)}</b>${esc(rest.join(' '))}<small>${clear ? '✅ 깼어요' : next ? '⭐ 도전!' : '🔒 잠겨 있어요'}</small></button>`;
@@ -567,7 +567,7 @@ function enterZone(subj, jobId = null, stagePick = null) {
     return;
   }
   const sn = stagesFor(subj, me.grade);
-  if (sn) world.setBoardText(area, `${sn[(z.stage | 0) % sn.length]} · 상자 3개를 열면 다음 단계! · ${me.grade}학년`);
+  if (sn) world.setBoardText(area, `${sn[(z.stage | 0) % sn.length].length > 16 ? sn[(z.stage | 0) % sn.length].split(' ')[0] : sn[(z.stage | 0) % sn.length]} · 상자 3개를 열면 다음 단계! · ${me.grade}학년`);
   else if (s.stages) world.setBoardText(area, `스테이지 ${(z.stage | 0) + 1} · 상자 3개를 열면 다음 스테이지! · ${me.grade}학년`);
   else world.setBoardText(area, times ? `도장 ✅ · 또 깨면 열쇠 하나 더! · ${me.grade}학년` : `보물 상자 3개를 열면 열쇠! · ${me.grade}학년`);
   toast(`${s.host} ${s.hostName}: "${s.hello}"`, 5200);

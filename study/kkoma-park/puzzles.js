@@ -96,7 +96,7 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
     if (done) return;
     hintLevel += 1;
     stats.hints += 1;
-    if (hintLevel === 1) say(`💡 ${pz.hint || '천천히 다시 읽어 봐요. 2번 누르면 더 큰 힌트!'}`, 'hint');
+    if (hintLevel === 1) say(`💡 ${pz.hint || '천천히 다시 읽어 봐요.'}${pz.hint2 || api.onHint2 ? '\n💡를 한 번 더 누르면 더 쉬운 힌트!' : ''}`, 'hint');
     else if (api.onHint2) { api.onHint2(); }
     else say(`💡 ${pz.hint || '천천히 다시 읽어 봐요.'}`, 'hint');
   }
@@ -223,7 +223,7 @@ const RENDER = {
     };
     window.addEventListener('keydown', onKey);
     api.setCleanup(() => window.removeEventListener('keydown', onKey));
-    api.onHint2 = () => api.say(`💡 답은 ${pz.a.length}자리 수이고, 첫 숫자는 ${pz.a[0]}이에요.`, 'hint');
+    api.onHint2 = () => api.say(pz.hint2 ? `💡 ${pz.hint2}` : `💡 답은 ${pz.a.length}자리 수이고, 첫 숫자는 ${pz.a[0]}이에요.`, 'hint');
   },
 
   // 순서 맞추기 (글자 카드 포함)
@@ -605,15 +605,22 @@ class RepCounter {
       return null;
     }
     if (this.ex === 'knee') {
-      // 엉덩이 높이와 무릎 높이를 비교: 무릎이 엉덩이 가까이 올라오면 한 번
-      if (![23, 24, 25, 26].every((i) => vis(pts, i))) { this.depth = 0; this.tip = '무릎이 보이게 조금 뒤로 가요 🔙'; return null; }
-      const lift = (h, k) => c01((0.75 - (pts[k].y - pts[h].y) / S) / 0.5);
-      const l = this.smooth('kl', lift(23, 25)); const r = this.smooth('kr', lift(24, 26));
-      const side = l > r ? 'L' : 'R';
+      // 서 있을 때 허벅지(엉덩이~무릎 높이 차)를 기억해 두고, 한쪽 무릎이 얼마나 올라왔는지 본다
+      // ① 그 다리의 허벅지가 접힌 정도 ② 반대쪽 무릎보다 얼마나 높이 올라왔는지, 둘 중 더 많이 된 쪽
+      const seen = (i) => pts[i] && pts[i].visibility > 0.3;
+      if (![23, 24, 25, 26].every(seen)) { this.depth = 0; this.tip = '무릎이 보이게 조금 뒤로 가요 🔙'; return null; }
+      const tl = this.smooth('tl', (pts[25].y - pts[23].y) / S); const tr = this.smooth('tr', (pts[26].y - pts[24].y) / S);
+      const down = this.state !== 'up';
+      const stand = Math.max(tl, tr);
+      if (this.base == null) this.base = stand;
+      else if (down) this.base = stand > this.base ? this.base + (stand - this.base) * 0.3 : this.base - (this.base - stand) * 0.1 * dt;
+      const base = Math.max(0.35, this.base);
+      const lift = (t, other) => Math.max(c01((base - t) / (base * 0.35)), c01(other / (base * 0.35))); // 허벅지가 서 있을 때의 65% 이하로 접히면 한 번
+      const l = lift(tl, (pts[26].y - pts[25].y) / S); const r = lift(tr, (pts[25].y - pts[26].y) / S);
       this.depth = Math.max(l, r);
-      this.tip = '🦵 무릎을 번갈아 높이!';
-      if (this.depth >= 1 && this.last !== side && this.state !== 'up') { this.state = 'up'; this.last = side; return 'rep'; }
-      if (this.depth < 0.35) this.state = 'down';
+      this.tip = this.state === 'up' ? '⬇️ 발을 내려요!' : '🦵 무릎을 번갈아 높이!';
+      if (down && this.depth >= 1) { this.state = 'up'; return 'rep'; }
+      if (!down && this.depth < 0.35) this.state = 'down';
       return null;
     }
     if (![11, 12, 15, 16].every((i) => vis(pts, i))) { this.depth = 0; this.tip = '두 팔이 보이게 서요 🙆'; return null; }
