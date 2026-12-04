@@ -137,6 +137,10 @@ export class Host {
       this.onEvent(s, m);
       if (m.kind === 'key' || m.kind === 'escape') { this.sendRoster(); this.sendAll({ t: 'cheer', id: s.pid, name: s.name, kind: m.kind, subj: m.subj }); }
       this.onRoster();
+    } else if (m.t === 'cst') {
+      // 🎢 롤러코스터 같이 타기: 열차 열기 · 같이 타기 · 출발 · 내리기를 모두에게 알린다
+      if (!['open', 'join', 'go', 'leave'].includes(m.op)) return;
+      this.sendAll({ t: 'cst', op: m.op, id: s.pid, name: s.name, mode: m.mode === 'slow' ? 'slow' : 'fast', left: Math.max(0, Math.min(15, Number(m.left) || 0)), lead: typeof m.lead === 'string' ? m.lead.slice(0, 40) : '' });
     } else if (m.t === 'emo') {
       const e = String(m.e || '').slice(0, 8);
       if (EMOTES.includes(e)) this.sendAll({ t: 'emo', id: s.pid, e });

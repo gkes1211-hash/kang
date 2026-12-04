@@ -2,7 +2,7 @@
 import { World, AREAS } from './world.js';
 import { SUBJECTS, SUBJECT, STAMPS_TO_FLY, puzzlesFor, stagesFor, finalPuzzles, JOBS, JOB, jobPuzzles, raceQuestions, raceBand, raceTopicCount, RACE_TOPICS } from './content.js';
 import { Race, RACE_N, RACE_PASS } from './race.js';
-import { CoasterRide, COASTER_EXIT, GIFT_SHOP } from './coaster.js';
+import { CoasterRide, COASTER_EXIT, COASTER_STATION, GIFT_SHOP } from './coaster.js';
 import { GIFTS, GIFT, GIFT_CATS, cleanGift } from './gifts.js';
 import { ISLANDS } from './islands.js';
 import { openPuzzle } from './puzzles.js';
@@ -545,23 +545,92 @@ function askCoaster() {
   const free = hasPass(); const w = wallet();
   if (!free && w < 1) { modal('<div class="m-emoji">🗝️</div><h2>열쇠가 없어요!</h2><p>건물에 들어가 보물 상자 문제를 풀고 열쇠를 모아 오면 탈 수 있어요.</p>', [['열쇠 모으러 갈래요', null, 'ok']]); return; }
   const cost = free ? '🎟️ 자유이용권' : '🗝️ 1';
-  modal(`<div class="m-emoji">🎢</div><h2>번개 롤러코스터</h2>
-    <p>딸깍딸깍 오르막 → 뚝 떨어지기 → 360° 돌기 → 🐫 낙타 언덕 → 🌀 회오리 → 🌙 별 터널 → 💎 보석 동굴 → 첨벙! (약 1분)</p>
+  const g = openTrain();
+  const joinBtn = g ? [[`🧑‍🤝‍🧑 ${g.name} 열차에 같이 타기 (${g.mode === 'fast' ? '⚡ 씽씽' : '🐢 살살'} · ${cost})`, () => joinTrain(g.lead), 'ok']] : [];
+  modal(`<div class="m-emoji">🎢</div><h2>번개 롤러코스터</h2>${g ? `<p class="gem-bonus">🧑‍🤝‍🧑 ${esc(g.name)} 친구가 열차에서 기다리고 있어요! (${g.riders.length}/${TRAIN_SEATS}명)</p>` : ''}
+    <p>딸깍딸깍 오르막 → 뚝 떨어지기 → 360° 돌기 → 🐫 낙타 언덕 → 🌀 회오리 → 🌊 바다 한 바퀴 → 🌙 별 터널 → 💎 보석 동굴 → 첨벙! (씽씽 약 50초 · 살살 약 1분 10초)</p>
     <p>${free ? '오늘은 자유이용권으로 <b>무료</b>!' : `한 번 타는 데 <b>🗝️ 열쇠 1개</b> (가진 열쇠 ${w}개)`}</p>
     <p class="m-small">어지러운 게 무섭다면 🐢 살살 모드로 타요. 뒤에서 따라가며 천천히 보여 줘요.</p>`,
-  [[`⚡ 씽씽 모드 (${cost})`, () => startCoaster('fast'), 'ok'], [`🐢 살살 모드 (${cost})`, () => startCoaster('slow'), 'ok'], ['다음에 탈래요', null, 'ghost']]);
+  [...joinBtn, [`⚡ 씽씽 모드 (${cost})`, () => startCoaster('fast'), g ? 'ghost' : 'ok'], [`🐢 살살 모드 (${cost})`, () => startCoaster('slow'), g ? 'ghost' : 'ok'], ['다음에 탈래요', null, 'ghost']]);
 }
-function startCoaster(mode) {
-  if (coaster || !world.coasterBuilt) return;
-  if (!hasPass()) { if (wallet() < 1) return; prog.spent = (prog.spent | 0) + 1; }
+
+// ---------------- 🧑‍🤝‍🧑 같이 타기 (같이 놀기에서만): 먼저 탄 친구가 10초 기다리는 동안 근처 친구가 함께 탄다 ----------------
+const TRAIN_SEATS = 8; const TRAIN_WAIT = 10;
+const trains = new Map(); // 먼저 탄 친구 아이디 → { lead, name, mode, riders: [아이디…], until(ms), gone }
+const crewOf = (lead) => ({ list: () => trains.get(lead)?.riders || [lead], me: myId, getAv: (id) => world.remotes.get(id)?.av || null });
+function openTrain() {
+  const now = performance.now();
+  for (const g of trains.values()) if (!g.gone && g.until > now && g.lead !== myId && g.riders.length < TRAIN_SEATS) return g;
+  return null;
+}
+function payRide() {
+  if (hasPass()) return true;
+  if (wallet() < 1) return false;
+  prog.spent = (prog.spent | 0) + 1; return true;
+}
+function joinTrain(lead) {
+  const g = trains.get(lead);
+  if (coaster || !world.coasterBuilt || !g || g.gone || g.riders.length >= TRAIN_SEATS) { toast('🎢 열차가 벌써 출발했어요. 다음에 같이 타요!', 2600); return; }
+  if (!payRide()) { toast('🗝️ 열쇠가 있어야 탈 수 있어요.', 2400); return; }
+  hideInvite();
+  client?.send({ t: 'cst', op: 'join', lead });
+  beginRide(g.mode, { crew: crewOf(lead), hold: true, leadName: g.name });
+}
+function beginRide(mode, extra = {}) {
   prog.rides.coaster = (prog.rides.coaster | 0) + 1; saveProg(); refreshHud();
   world.paused = true; prompt(null);
   $('screen-game').classList.add('racing');
   bgm.duck?.(0.25);
-  coaster = new CoasterRide(world, world.coasterBuilt, { mode, onEnd: endCoaster });
+  coaster = new CoasterRide(world, world.coasterBuilt, { mode, onEnd: endCoaster, ...extra });
   world.external = coaster;
 }
+// 친구 알림: 롤러코스터 근처에서 놀고 있는 친구에게만
+function nearStation() { return world && world.area === 'plaza' && !world.external && Math.hypot(world.pos.x - COASTER_STATION.x, world.pos.z - COASTER_STATION.z) < 32; }
+function showInvite(g) {
+  const el = $('cst-invite');
+  if (!el || !nearStation() || !$('modal').hidden || !$('puzzle').hidden) return;
+  el.dataset.lead = g.lead; el.hidden = false; sfx.pop?.();
+  const tick = () => {
+    const left = Math.ceil((g.until - performance.now()) / 1000);
+    if (g.gone || left <= 0 || el.dataset.lead !== g.lead || coaster) { if (el.dataset.lead === g.lead) hideInvite(); return; }
+    el.querySelector('.ci-t').textContent = `🎢 ${g.name} 친구가 롤러코스터 출발 ${left}초 전! (${g.riders.length}/${TRAIN_SEATS}명)`;
+    clearTimeout(showInvite.t); showInvite.t = setTimeout(tick, 250);
+  };
+  tick();
+}
+function hideInvite() { const el = $('cst-invite'); if (el) { el.hidden = true; el.dataset.lead = ''; } clearTimeout(showInvite.t); }
+$('cst-invite')?.querySelector('.ci-join').addEventListener('click', () => { const lead = $('cst-invite').dataset.lead; if (lead) joinTrain(lead); });
+$('cst-invite')?.querySelector('.ci-no').addEventListener('click', hideInvite);
+function onTrainMsg(m) {
+  const now = performance.now();
+  if (m.op === 'open') {
+    trains.set(m.id, { lead: m.id, name: m.name, mode: m.mode, riders: [m.id], until: now + m.left * 1000, gone: false });
+    if (m.id !== myId) showInvite(trains.get(m.id));
+  } else if (m.op === 'join') {
+    const g = trains.get(m.lead); if (g && !g.riders.includes(m.id) && g.riders.length < TRAIN_SEATS) g.riders.push(m.id);
+    if (g && m.lead === myId && m.id !== myId) toast(`🧑‍🤝‍🧑 ${m.name} 친구가 같이 타요!`, 1800);
+  } else if (m.op === 'go' || m.op === 'leave') {
+    const g = trains.get(m.id); if (g) g.gone = true;
+    if (coaster && coaster.hold && coaster.crew && trains.get(m.id) && coaster.crew.list()[0] === m.id) coaster.depart(); // 먼저 탄 친구가 출발(또는 내림) → 나도 출발
+    if ($('cst-invite')?.dataset.lead === m.id) hideInvite();
+    setTimeout(() => { if (trains.get(m.id) === g) trains.delete(m.id); }, 120000);
+  }
+}
+function startCoaster(mode) {
+  if (coaster || !world.coasterBuilt) return;
+  if (!payRide()) return;
+  // 같이 놀기: 10초 동안 친구를 기다린다 (바로 출발 단추로 혼자 출발할 수도 있다)
+  if (gameMode() === 'online' && myId) {
+    trains.set(myId, { lead: myId, name: me.name, mode, riders: [myId], until: performance.now() + TRAIN_WAIT * 1000, gone: false });
+    client?.send({ t: 'cst', op: 'open', mode, left: TRAIN_WAIT });
+    beginRide(mode, { crew: crewOf(myId), waitFor: TRAIN_WAIT, onDepart: () => { const g = trains.get(myId); if (g) g.gone = true; client?.send({ t: 'cst', op: 'go' }); } });
+    return;
+  }
+  beginRide(mode);
+}
+function gameMode() { return mode; }
 function leaveCoaster() {
+  if (coaster?.phase === 'board' && coaster.onDepart) { const g = trains.get(myId); if (g) g.gone = true; client?.send({ t: 'cst', op: 'leave' }); }
   if (coaster) { world.external = null; coaster.dispose(); coaster = null; }
   $('screen-game').classList.remove('racing');
   bgm.duck?.(1);
@@ -932,6 +1001,7 @@ function onNet(m) {
     case 'snap': for (const [id, x, z, r, a, y, p] of m.p || []) if (id !== myId) world.moveRemote(id, x, z, r, a, y, p); break;
     case 'bye': world.removeRemote(m.id); break;
     case 'emo': if (m.id === myId) world.emote(m.e); else world.emoteRemote(m.id, m.e); break;
+    case 'cst': onTrainMsg(m); break;
     case 'notice': banner(`📢 선생님: ${m.text}`, 9000); speak(m.text); sfx.go(); break;
     case 'freeze': setFrozen(m.on); break;
     case 'call':
@@ -1134,6 +1204,7 @@ $('t-end').addEventListener('click', () => {
 // 시험용 손잡이 (?debug)
 if (Q.has('debug')) {
   window.__ys = {
+    fakeOnline: (id) => { mode = 'online'; myId = id; window.__sent = []; client = { send: (m) => window.__sent.push(m), hello() {}, leave() {} }; }, net: (m) => onNet(m), get coaster() { return coaster; },
     get world() { return world; }, interact, zones, dress: (g) => { for (const [c, id] of Object.entries(g)) setGift(c, id); }, get final() { return final; }, get prog() { return prog; }, set prog(p) { prog = p; },
     get host() { return host; }, me, refreshHud, saveProg,
   };
