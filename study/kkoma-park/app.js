@@ -546,7 +546,7 @@ function askCoaster() {
   if (!free && w < 1) { modal('<div class="m-emoji">🗝️</div><h2>열쇠가 없어요!</h2><p>건물에 들어가 보물 상자 문제를 풀고 열쇠를 모아 오면 탈 수 있어요.</p>', [['열쇠 모으러 갈래요', null, 'ok']]); return; }
   const cost = free ? '🎟️ 자유이용권' : '🗝️ 1';
   modal(`<div class="m-emoji">🎢</div><h2>번개 롤러코스터</h2>
-    <p>딸깍딸깍 오르막 → 뚝 떨어지기 → 360° 돌기 → 보석 동굴 → 첨벙!</p>
+    <p>딸깍딸깍 오르막 → 뚝 떨어지기 → 360° 돌기 → 🐫 낙타 언덕 → 🌀 회오리 → 🌙 별 터널 → 💎 보석 동굴 → 첨벙! (약 1분)</p>
     <p>${free ? '오늘은 자유이용권으로 <b>무료</b>!' : `한 번 타는 데 <b>🗝️ 열쇠 1개</b> (가진 열쇠 ${w}개)`}</p>
     <p class="m-small">어지러운 게 무섭다면 🐢 살살 모드로 타요. 뒤에서 따라가며 천천히 보여 줘요.</p>`,
   [[`⚡ 씽씽 모드 (${cost})`, () => startCoaster('fast'), 'ok'], [`🐢 살살 모드 (${cost})`, () => startCoaster('slow'), 'ok'], ['다음에 탈래요', null, 'ghost']]);
