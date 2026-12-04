@@ -10,6 +10,7 @@ import { SUBJECTS, SUBJECT, STAMPS_TO_FLY } from './content.js';
 import { ISLANDS, ISLAND, BRIDGES, SLOTS, LOTS, PLAYGROUND, ROADS, walkable, islandAt, shoreR, shorePoints } from './islands.js';
 import { buildCoaster, nearTrack } from './coaster.js';
 import { buildViking, VIKING } from './viking.js';
+import { buildWheel, WHEEL } from './wheel.js';
 import { giftFx, attachGifts, tickGifts, giftEmote, buildMiniCoaster } from './giftfx.js';
 
 // ---------- 장소 ----------
@@ -1086,12 +1087,14 @@ export class World {
     // 🎡 놀이동산 섬: 번개 롤러코스터·매표소
     this.coasterBuilt = buildCoaster(this, area, (x, z) => !!islandAt(x, z, 0.03));
     this.vikingBuilt = buildViking(this, area, (x, z) => !!islandAt(x, z, 0.03));
+    this.wheelBuilt = buildWheel(this, area);
     // 나무: 섬 안쪽, 길·건물·광장·빈 땅을 피해서
     const free = (x, z, pad = 2.6) => {
       const isl = islandAt(x, z, 0.1); if (!isl) return false;
       if (isl.id === 'fun' && (islandAt(x, z, 0.22)?.id === 'fun' || nearTrack(x, z, 4))) return false; // 놀이동산은 놀이기구 자리
       if (Math.hypot(x / 10, z / 9) < 1) return false;
       if (Math.abs(x - VIKING.x) < 10 && Math.abs(z - VIKING.z) < 7) return false;
+      if (Math.abs(x - WHEEL.x) < 10 && Math.abs(z - WHEEL.z) < 6) return false;
       if (Math.hypot(x - BALLOON_HILL.x, z - BALLOON_HILL.z) < 8.5) return false;
       for (const [id, b] of Object.entries(blds)) { const [bx, bz] = SLOTS[id]; const w2 = b.userData.w / 2 + 1.8; if (Math.abs(x - bx) < w2 && z - bz > -b.userData.d / 2 - 2 && z - bz < Math.max(b.userData.door[1] + 2.5, b.userData.front + 1.5)) return false; }
       for (const lot of LOTS) if (Math.abs(x - lot.x) < 7 && Math.abs(z - lot.z) < 6.5) return false;

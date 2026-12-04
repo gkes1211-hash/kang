@@ -4,6 +4,7 @@ import { SUBJECTS, SUBJECT, STAMPS_TO_FLY, puzzlesFor, stagesFor, finalPuzzles, 
 import { Race, RACE_N, RACE_PASS } from './race.js';
 import { CoasterRide, COASTER_EXIT, COASTER_STATION, GIFT_SHOP, GEM_SPOT } from './coaster.js';
 import { VikingRide, VIKING_EXIT, VIKING_STATION, VIKING_GEM_SPOT } from './viking.js';
+import { WheelRide, WHEEL_EXIT, WHEEL_STATION, WHEEL_GEM_SPOT } from './wheel.js';
 import { GIFTS, GIFT, GIFT_CATS, cleanGift } from './gifts.js';
 import { ISLANDS, islandAt } from './islands.js';
 import { openPuzzle } from './puzzles.js';
@@ -519,6 +520,7 @@ function interact(it) {
     case 'coin': return tossCoin();
     case 'coaster': return askRide('coaster');
     case 'viking': return askRide('viking');
+    case 'wheel': return askRide('wheel');
     case 'ticket': return openTicket();
     case 'giftshop': return openShop();
     default: return null;
@@ -545,7 +547,17 @@ const RIDES = {
     gemHow: '배 끝이 하늘 꼭대기로 올라갈 때 나타나는 보석을 눌러 모아요.', slow: '옆에서 보며 조금만 흔들어요.',
     stat: (r) => `↕️ 가장 크게 <b>${r.maxA}°</b> · ⬆️ 가장 높이 <b>${r.maxH}m</b>`,
   },
+  wheel: {
+    emoji: '🎡', name: '무지개 관람차', unit: '관람차', spot: WHEEL_GEM_SPOT, Cls: WheelRide, built: () => world.wheelBuilt, station: WHEEL_STATION, exit: WHEEL_EXIT,
+    desc: '천천히 빙~ 한 바퀴! 꼭대기에서 잠깐 멈춰 놀이동산과 섬들을 내려다봐요. (약 55초)',
+    gemHow: '올라갈 때·꼭대기·내려갈 때 곤돌라 앞에 떠오르는 보석을 눌러 모아요.',
+    modes: { fast: '🔭 내 눈으로 보기', slow: '🎥 밖에서 보기' },
+    note: '🔭 내 눈으로 보기는 곤돌라 안에서 화면을 끌어 둘러봐요. 🎥 밖에서 보기는 곤돌라를 따라가며 보여 줘요.',
+    stat: (r) => `⬆️ 가장 높이 <b>${r.maxH}m</b> · 🎡 한 바퀴`,
+  },
 };
+const MODES = { fast: '⚡ 씽씽 모드', slow: '🐢 살살 모드' };
+const modeName = (R, m) => (R.modes || MODES)[m] || m;
 const rideOf = (k) => RIDES[k] || RIDES.coaster;
 function openTicket() {
   sfx.pop?.();
@@ -566,13 +578,13 @@ function askRide(kind) {
   if (!free && w < 1) { modal('<div class="m-emoji">🗝️</div><h2>열쇠가 없어요!</h2><p>건물에 들어가 보물 상자 문제를 풀고 열쇠를 모아 오면 탈 수 있어요.</p>', [['열쇠 모으러 갈래요', null, 'ok']]); return; }
   const cost = free ? '🎟️ 자유이용권' : '🗝️ 1';
   const g = openTrain(kind);
-  const joinBtn = g ? [[`🧑‍🤝‍🧑 ${g.name} ${R.unit}에 같이 타기 (${g.mode === 'fast' ? '⚡ 씽씽' : '🐢 살살'} · ${cost})`, () => joinTrain(g.lead), 'ok']] : [];
+  const joinBtn = g ? [[`🧑‍🤝‍🧑 ${g.name} ${R.unit}에 같이 타기 (${modeName(R, g.mode)} · ${cost})`, () => joinTrain(g.lead), 'ok']] : [];
   modal(`<div class="m-emoji">${R.emoji}</div><h2>${R.name}</h2>${g ? `<p class="gem-bonus">🧑‍🤝‍🧑 ${esc(g.name)} 친구가 ${R.unit}에서 기다리고 있어요! (${g.riders.length}/${TRAIN_SEATS}명)</p>` : ''}
     <p>${R.desc}</p>
     <p class="gem-tip">💎 <b>${R.spot}</b>에 보석이 있어요! ${R.gemHow} (3개 다 잡으면 +1)</p>
     <p>${free ? '오늘은 자유이용권으로 <b>무료</b>!' : `한 번 타는 데 <b>🗝️ 열쇠 1개</b> (가진 열쇠 ${w}개)`}</p>
-    <p class="m-small">어지러운 게 무섭다면 🐢 살살 모드로 타요. ${R.slow}</p>`,
-  [...joinBtn, [`⚡ 씽씽 모드 (${cost})`, () => startRide(kind, 'fast'), g ? 'ghost' : 'ok'], [`🐢 살살 모드 (${cost})`, () => startRide(kind, 'slow'), g ? 'ghost' : 'ok'], ['다음에 탈래요', null, 'ghost']]);
+    <p class="m-small">${R.note || `어지러운 게 무섭다면 🐢 살살 모드로 타요. ${R.slow}`}</p>`,
+  [...joinBtn, [`${modeName(R, 'fast')} (${cost})`, () => startRide(kind, 'fast'), g ? 'ghost' : 'ok'], [`${modeName(R, 'slow')} (${cost})`, () => startRide(kind, 'slow'), g ? 'ghost' : 'ok'], ['다음에 탈래요', null, 'ghost']]);
 }
 
 // ---------------- 💎 놀이동산 섬에 처음 오면 보석 모으기를 한 번 알려 준다 ----------------
@@ -715,7 +727,7 @@ function openShop(cat = shopCat) {
     <p>놀이기구에서 모은 보석으로 사요. 칸마다 하나씩 켤 수 있고, 친구 화면에도 보여요!</p>
     <p class="gs-have">💎 가진 보석 <b>${w}</b>개</p>
     <div class="gs-tabs">${tabs}</div><div class="gs-grid">${cards}</div>
-    <p class="m-small">보석은 🎢 롤러코스터 💎 ${GEM_SPOT}, 🏴‍☠️ 바이킹 💎 ${VIKING_GEM_SPOT}에서 모아요. 3개를 다 잡으면 보너스 +1!</p>`, [['닫기', null, 'ghost']]);
+    <p class="m-small">보석은 🎢 롤러코스터 💎 ${GEM_SPOT}, 🏴‍☠️ 바이킹 💎 ${VIKING_GEM_SPOT}, 🎡 관람차 💎 ${WHEEL_GEM_SPOT}에서 모아요. 3개를 다 잡으면 보너스 +1!</p>`, [['닫기', null, 'ghost']]);
   const m = $('modal');
   m.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => openShop(b.dataset.cat)));
   m.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => {
