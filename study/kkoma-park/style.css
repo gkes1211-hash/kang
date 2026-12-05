@@ -761,3 +761,18 @@ button.gb-b:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--brown
 .bp-help { position: absolute; right: 14px; bottom: 18px; background: rgba(255, 248, 234, 0.9); border: 3px solid var(--brown, #5b3a1e); border-radius: 16px; padding: 6px 12px; font-size: 15px; text-align: center; }
 .bp-help small { color: var(--b2, #8a6446); }
 @media (pointer: coarse) { .bp-help small { display: none; } }
+/* 🧡 조심 하트 */
+.pz-card { position: relative; }
+.pz-hearts { display: flex; gap: 1px; font-size: 20px; align-items: center; padding: 2px 8px; border-radius: 999px; background: #fff3e6; border: 3px solid #f2c79a; }
+.pz-hearts i { font-style: normal; display: inline-block; }
+.pz-hearts i.off { opacity: .55; }
+.pz-hearts i.pop { animation: heartPop .6s; }
+.pz-hearts.low { border-color: #ff7a59; animation: heartLow 1s ease-in-out 2; }
+@keyframes heartPop { 0% { transform: scale(1.7) rotate(-15deg); } 100% { transform: scale(1); } }
+@keyframes heartLow { 50% { background: #ffd9cc; } }
+.pz-body.pz-cool { pointer-events: none; opacity: .6; transition: opacity .2s; }
+.pz-hintoffer { display: block; margin: 8px auto 0; font: inherit; font-size: 19px; font-weight: 800; padding: 8px 18px; border-radius: 999px; border: 3px solid #e0a100; background: #ffe680; color: #6b4b00; cursor: pointer; }
+.pz-lostkey { position: absolute; left: 50%; top: 40%; font-size: 64px; pointer-events: none; animation: keyFly 1.6s ease-in forwards; }
+@keyframes keyFly { 0% { transform: translate(-50%, 0) scale(.6); opacity: 0; } 20% { transform: translate(-50%, -10px) scale(1.3); opacity: 1; } 100% { transform: translate(120px, -260px) scale(.7) rotate(40deg); opacity: 0; } }
+@media (max-width: 600px) { .pz-head:has(.pz-hearts) { flex-wrap: wrap; } .pz-head:has(.pz-hearts) .pz-title { flex-basis: 100%; } .pz-hearts { font-size: 18px; margin-right: auto; } }
+td.lost { color: #d9480f; font-weight: 800; }

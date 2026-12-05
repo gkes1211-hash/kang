@@ -46,8 +46,11 @@ function playNote(n, when = 0, dur = 0.38) { note(NOTE_HZ[n], dur, 'triangle', 0
 
 // ------------------------------------------------------------
 // 퍼즐 열기. 결과: onSolved({wrong, hints}) / onClose()
+// hearts: 🧡 조심 하트 (퀴즈형 문제에서만). onWrong({counted}) 가 { hearts, note, lost } 를 돌려주면 그대로 보여 준다
 // ------------------------------------------------------------
-export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSolved, onWrong = () => {}, onClose, solvedBefore = false, voice = true, look = null }) {
+const QUIZ = new Set(['choice', 'listen', 'number', 'order', 'spell', 'ox', 'match', 'sort', 'clock']); // 막 누르면 맞힐 수 있는 문제들
+export const HEARTS = 5;
+export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSolved, onWrong = () => {}, onClose, solvedBefore = false, voice = true, look = null, hearts = null, heartTip = false }) {
   unlockAudio();
   hush();
   if ((pz.type === 'choice' || pz.type === 'ox') && !pz.hint) { const c = clueOf(pz); if (c) pz = { ...pz, hint: c }; }
@@ -60,6 +63,10 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
   const readBtn = el('button', 'pz-icon', '🔊'); readBtn.type = 'button'; readBtn.title = '문제 읽어 주기'; readBtn.setAttribute('aria-label', '문제 읽어 주기');
   const hintBtn = el('button', 'pz-icon', '💡'); hintBtn.type = 'button'; hintBtn.title = '힌트'; hintBtn.setAttribute('aria-label', '힌트 보기');
   const closeBtn = el('button', 'pz-icon', '✕'); closeBtn.type = 'button'; closeBtn.title = '닫기'; closeBtn.setAttribute('aria-label', '닫기');
+  const strict = hearts != null && QUIZ.has(pz.type || 'choice');
+  const heartEl = el('div', 'pz-hearts'); heartEl.title = '조심 하트: 틀리면 하나씩 깨져요. 다 깨지면 열쇠 1개가 날아가요. 💡 힌트를 본 뒤에 틀리면 괜찮아요!';
+  const paintHearts = (n, broke = false) => { heartEl.innerHTML = Array.from({ length: HEARTS }, (_, k) => `<i class="${k < n ? '' : 'off'}${broke && k === n ? ' pop' : ''}">${k < n ? '🧡' : '🤍'}</i>`).join(''); heartEl.classList.toggle('low', n <= 2); };
+  if (strict) { paintHearts(hearts); head.append(heartEl); }
   head.append(readBtn, hintBtn, closeBtn);
   const q = el('div', 'pz-q', nl(pz.q || '').replace(/【(.*?)】/g, '<b class="pill">$1</b>'));
   const body = el('div', 'pz-body');
@@ -98,9 +105,22 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
       stats.wrong += 1;
       sfx.fail();
       shake();
-      onWrong();
-      if (stats.wrong >= 2 && (pz.hint || api.onHint1) && hintLevel === 0) showHint();
-      else say(`🤔 ${text}`, 'bad');
+      const counted = strict && hintLevel === 0; // 힌트를 본 뒤에 틀린 건 하트가 안 깨진다
+      const res = onWrong({ counted }) || {};
+      if (!strict) {
+        if (stats.wrong >= 2 && (pz.hint || api.onHint1) && hintLevel === 0) showHint();
+        else say(`🤔 ${text}`, 'bad');
+        return;
+      }
+      if (typeof res.hearts === 'number') paintHearts(res.hearts, counted && !res.lost);
+      if (res.lost) { const k = el('div', 'pz-lostkey', res.noKey ? '💔' : '🗝️💨'); card.append(k); setTimeout(() => k.remove(), 1600); }
+      // 막 누르기 막기: 2초 동안 잠그고 문제를 다시 읽어 준다
+      body.classList.add('pz-cool'); clearTimeout(api.coolT);
+      api.coolT = setTimeout(() => body.classList.remove('pz-cool'), 2000);
+      if (voice) setTimeout(() => { if (!done) speakNow((pz.q || '').replace(/[^\p{L}\p{N}\s?.,!/×÷+\-=]/gu, ' ')); }, 500);
+      const offer = stats.wrong >= 2 && hintLevel === 0 && (pz.hint || pz.hint2 || api.onHint1 || api.onHint2);
+      say(`🤔 ${text}${res.note ? `\n${res.note}` : ''}${offer && !res.note ? '\n💡 모르겠으면 힌트를 봐요! 힌트를 본 뒤에는 틀려도 하트가 안 깨져요.' : ''}`, 'bad');
+      if (offer) { const hb = el('button', 'pz-hintoffer', '💡 힌트 볼래요'); hb.type = 'button'; hb.addEventListener('click', () => { hintBtn.click(); }); msg.append(hb); }
     },
     hintLevel: () => hintLevel,
     onHint1: null, // 첫 힌트 때 더 할 일(퍼즐마다). 덧붙일 말을 돌려준다
@@ -132,6 +152,7 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
   if (pz.prog && pz.type !== 'bug') body.append(renderProg(pz.prog));
   const R = RENDER[pz.type] || RENDER.choice;
   R(pz, api);
+  if (strict && heartTip) say('🧡 조심 하트 5개! 틀리면 하나씩 깨지고, 다 깨지면 🗝️ 열쇠 1개가 날아가요.\n천천히 읽고 풀어요. 모르면 💡 힌트를 봐요!', 'hint');
   if (voice && grade <= 2 && pz.type !== 'listen' && pz.type !== 'melody') setTimeout(() => readBtn.click(), 250);
   return { close };
 }
