@@ -1,0 +1,12 @@
+/* 꼬마 탐험대 공원 🏟️ 체육관 안(작은 창)에서 열렸을 때만 붙는 모양: 낮은 화면에서도 시작 단추가 늘 보이게 */
+#start { position: sticky !important; bottom: 10px !important; z-index: 5; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); }
+@media (max-height: 820px) {
+  .logo { font-size: 34px !important; }
+  h1 { font-size: 26px !important; margin: 2px 0 !important; }
+  .sub { font-size: 15px !important; margin: 0 0 6px !important; }
+  .privacy { display: none !important; }
+  .setting { margin: 6px 0 !important; }
+  .choices button { padding: 6px 4px !important; }
+  .home-card { padding: 12px 16px !important; }
+  .screen.card-screen.active { padding-top: 10px !important; padding-bottom: 10px !important; }
+}

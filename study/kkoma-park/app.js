@@ -10,7 +10,7 @@ import { DropRide, DROP_EXIT, DROP_STATION, DROP_GEM_SPOT } from './drop.js';
 import { BumperRide, BUMPER_EXIT, BUMPER_STATION, BUMPER_GEM_SPOT, BUMPER_SEATS } from './bumper.js';
 import { GIFTS, GIFT, GIFT_CATS, cleanGift } from './gifts.js';
 import { ISLANDS, islandAt } from './islands.js';
-import { openPuzzle } from './puzzles.js';
+import { openPuzzle, HEARTS, QUIZ } from './puzzles.js';
 import { Host, Client, EMOTES, cleanName } from './net.js';
 import { randomLook, cleanLook, CATS, MAX_PETS, loadChars, charsReady, drawChar, charBox, drawThumb, drawPet, SKINS, FACES, HAIRS, TOPS, BOTTOMS, SHOES, ACCS, PART_KINDS, partPrice, partOpen, partName, shopOrder, SHOP, migrateOwned } from './chars.js';
 loadChars().catch(() => {});
@@ -64,7 +64,7 @@ function loadProg() {
     const p = JSON.parse(store.get(progKey(), '{}'));
     const keys = Math.max(0, p.keys | 0);
     const owned = Array.isArray(p.owned) ? p.owned.filter((x) => typeof x === 'string') : migrateOwned(keys);
-    return { keys, spent: Math.min(keys, Math.max(0, p.spent | 0)), owned, stamps: p.stamps && typeof p.stamps === 'object' ? p.stamps : {}, stars: p.stars || {}, flights: p.flights | 0, right: p.right | 0, stage: p.stage && typeof p.stage === 'object' ? p.stage : {}, jobs: p.jobs && typeof p.jobs === 'object' ? p.jobs : {}, pass: typeof p.pass === 'string' ? p.pass : '', rides: p.rides && typeof p.rides === 'object' ? p.rides : {}, gems: Math.max(0, p.gems | 0), gemSpent: Math.max(0, p.gemSpent | 0) };
+    return { keys, spent: Math.min(keys, Math.max(0, p.spent | 0)), owned, stamps: p.stamps && typeof p.stamps === 'object' ? p.stamps : {}, stars: p.stars || {}, flights: p.flights | 0, right: p.right | 0, stage: p.stage && typeof p.stage === 'object' ? p.stage : {}, jobs: p.jobs && typeof p.jobs === 'object' ? p.jobs : {}, pass: typeof p.pass === 'string' ? p.pass : '', rides: p.rides && typeof p.rides === 'object' ? p.rides : {}, gems: Math.max(0, p.gems | 0), gemSpent: Math.max(0, p.gemSpent | 0), lost: Math.max(0, p.lost | 0) };
   } catch { return { keys: 0, spent: 0, owned: [], stamps: {}, stars: {}, flights: 0, right: 0, stage: {}, jobs: {}, pass: '', rides: {}, gems: 0, gemSpent: 0 }; }
 }
 const saveProg = () => store.set(progKey(), JSON.stringify(prog));
@@ -403,9 +403,10 @@ function guidePages() {
     ['🗺️', '여기는 섬마을 한가운데 분수 광장이야. 나무다리를 건너면 다른 섬으로 갈 수 있어. 길을 모르겠으면 오른쪽 아래 전체 단추를 눌러 봐!', 'normal',
       `<div class="gb-h" style="--c:#a0724a"><b>⛲ 분수 광장</b><span>모든 다리가 여기서 시작해요</span></div>
       <div class="gb-grid">${gbB('🚶', '걸어가기', move, '#7bd65b')}${gbB('⤴️', '점프', TOUCH ? '⤴️ 점프 단추' : '스페이스바 또는 ⤴️ 점프 단추', '#48b4e8')}${gbB('🗺️', '전체 보기', '건물 이름을 누르면 바로 가요', '#ffd23f')}${gbB('🧭', '토리 대장', '광장에서 나를 누르면 이 안내를 다시 봐요', '#e09b3d')}${gbB('📒', '탐험 수첩', '모은 도장을 볼 수 있어요', '#ff8a7a')}${gbB('👕', '꾸미기', '옷과 모습을 바꿔요', '#b06cf0')}</div>`],
-    ['📚', `공부 섬에는 교과 건물이 ${n('study')}개 있어. 건물마다 동물 선생님이 기다리고 있어. 보물 상자 퀴즈 3개를 풀면 열쇠를 받아!`, 'study',
+    ['📚', `공부 섬에는 교과 건물이 ${n('study')}개 있어. 건물마다 동물 선생님이 기다리고 있어. 보물 상자 퀴즈 3개를 풀면 열쇠를 받아! 대충 막 누르면 하트가 깨지니까 천천히 읽어 봐!`, 'study',
       `${gbIsle('study', '분수 광장에서 위쪽 다리를 건너요')}${gbSubs('study')}
-      <div class="gb-steps">💡 건물에 다시 들어가면 <em>새 문제</em>가 나와요. ${me.grade ? `${me.grade}학년 문제로 준비했어요!` : '내 학년 문제로 준비했어요!'}</div>`],
+      <div class="gb-steps">💡 건물에 다시 들어가면 <em>새 문제</em>가 나와요. ${me.grade ? `${me.grade}학년 문제로 준비했어요!` : '내 학년 문제로 준비했어요!'}</div>
+      <div class="gb-steps">🧡 퀴즈에는 <em>조심 하트 ${HEARTS}개</em>! 막 누르다 틀리면 하나씩 깨지고, 다 깨지면 <em>🗝️ 열쇠 1개</em>가 날아가요 · 모르면 <em>💡 힌트</em>를 보면 하트가 안 깨져요</div>`],
     ['🎨', `놀이 섬에서는 노래하고, 색칠하고, 몸을 움직이며 놀아! 놀이터에서 그네와 미끄럼틀도 탈 수 있어.`, 'play',
       `${gbIsle('play', '분수 광장에서 왼쪽 다리를 건너요')}${gbSubs('play')}
       <div class="gb-steps">🛝 <em>놀이터</em>에서 그네·미끄럼틀·시소를 눌러 타 봐요 · 🏟️ 꼬마 체육관은 <em>카메라</em> 앞에서 몸으로 놀아요</div>`],
@@ -878,10 +879,29 @@ function enterZone(subj, jobId = null, stagePick = null) {
   if (!z || z.taken || stagePick != null) {
     const stage = stagePick ?? (prog.stage[subj] | 0);
     const puzzles = subj === 'job' ? jobPuzzles(jobId, me.grade) : puzzlesFor(subj, me.grade, stage);
-    z = zones[subj] = { puzzles, solved: [false, false, false], wrong: 0, hints: 0, taken: false, stage, job: jobId };
+    // 🧡 조심 하트는 새 문제를 시작할 때만 5개로 채운다 (들락날락해도 그대로)
+    z = zones[subj] = { puzzles, solved: [false, false, false], wrong: 0, hints: 0, taken: false, stage, job: jobId, hearts: HEARTS, fresh: true };
     resetZoneView(subj);
   }
   world.goTo(area);
+  const heartsOn = z.puzzles.some((p) => QUIZ.has(p.type || 'choice')); // 하트가 붙는 퀴즈가 있는 방만
+  if (heartsOn && z.fresh) {
+    // 방에 들어오면 먼저 하트 규칙을 알려 주고, 그다음 선생님 인사
+    z.fresh = false;
+    const say = `조심 하트 ${HEARTS}개를 줄게요! 대충 막 누르다 틀리면 하트가 하나씩 깨지고, 다 깨지면 열쇠 1개가 날아가요. 문제를 천천히 읽고 열심히 풀어 봐요!`;
+    modal(`<div class="m-emoji">${'🧡'.repeat(HEARTS)}</div><h2>조심 하트 ${HEARTS}개!</h2>
+      <p>대충 막 누르다 <b>틀리면 하트가 하나씩 깨져요.</b><br>하트가 <b>다 깨지면 🗝️ 열쇠 1개</b>가 날아가요!</p>
+      <p>📖 문제를 천천히 읽고 열심히 풀어 봐요.<br>💡 정말 모르겠으면 힌트를 봐요. 힌트를 본 뒤에는 틀려도 하트가 안 깨져요.</p>`,
+    [['알겠어요! 열심히 풀게요 💪', () => greetZone(subj, z, true), 'ok']]);
+    speak(say);
+    return;
+  }
+  z.fresh = false;
+  greetZone(subj, z, heartsOn);
+}
+
+function greetZone(subj, z, heartsOn) {
+  const area = `zone:${subj}`;
   const s = SUBJECT[subj];
   const times = prog.stamps[subj] | 0;
   if (subj === 'job') {
@@ -894,11 +914,26 @@ function enterZone(subj, jobId = null, stagePick = null) {
   if (sn) world.setBoardText(area, `${sn[(z.stage | 0) % sn.length].length > 16 ? sn[(z.stage | 0) % sn.length].split(' ')[0] : sn[(z.stage | 0) % sn.length]} · 상자 3개를 열면 다음 단계! · ${me.grade}학년`);
   else if (s.stages) world.setBoardText(area, `스테이지 ${(z.stage | 0) + 1} · 상자 3개를 열면 다음 스테이지! · ${me.grade}학년`);
   else world.setBoardText(area, times ? `도장 ✅ · 또 깨면 열쇠 하나 더! · ${me.grade}학년` : `보물 상자 3개를 열면 열쇠! · ${me.grade}학년`);
-  toast(`${s.host} ${s.hostName}: "${s.hello}"`, 5200);
+  toast(`${s.host} ${s.hostName}: "${s.hello}"${heartsOn ? ` · 🧡 하트 ${z.hearts}개 남았어요` : ''}`, 5200);
   speak(s.hello);
 }
 
-function openPz(pz, { title, color, onSolved }) {
+// 🧡 조심 하트: 막 눌러서 맞히는 걸 막는다. 힌트 없이 틀리면 하나씩 깨지고, 다 깨지면 열쇠 1개가 날아간다
+function heartWrong(z, { counted }) {
+  sendEv({ kind: 'wrong' });
+  if (!z || !counted) return { hearts: z ? z.hearts : HEARTS, note: z && !counted ? '💡 힌트를 봤으니 하트는 괜찮아요!' : '' };
+  z.hearts -= 1;
+  if (z.hearts > 0) return { hearts: z.hearts, note: z.hearts <= 2 ? `⚠️ 조심! 하트가 ${z.hearts}개 남았어요. 다 깨지면 열쇠가 날아가요!` : '' };
+  z.hearts = HEARTS;
+  if (wallet() > 0) {
+    prog.spent = (prog.spent | 0) + 1; prog.lost = (prog.lost | 0) + 1;
+    saveProg(); refreshHud(); sendEv({ kind: 'lost' });
+    return { hearts: HEARTS, lost: true, note: '💔 하트가 다 깨져서 🗝️ 열쇠 1개가 날아갔어요! 하트는 다시 5개. 이번엔 천천히 읽어 봐요.' };
+  }
+  return { hearts: HEARTS, lost: true, noKey: true, note: '💔 하트가 다 깨졌어요! 열쇠가 없어서 이번엔 봐줄게요. 하트는 다시 5개. 천천히 읽어 봐요.' };
+}
+
+function openPz(pz, { title, color, onSolved, zone = null }) {
   world.paused = true;
   prompt(null);
   world.keysDown.clear();
@@ -906,7 +941,8 @@ function openPz(pz, { title, color, onSolved }) {
   openPuzzle($('puzzle'), pz, {
     title, color, grade: me.grade, voice: sound.voice, look: me.look,
     onSolved: (st) => { bgm.duck(1); world.paused = false; prompt(world.near); onSolved(st); },
-    onWrong: () => sendEv({ kind: 'wrong' }),
+    onWrong: (info) => heartWrong(zone, info || {}),
+    hearts: zone ? zone.hearts : null,
     onClose: () => { bgm.duck(1); world.paused = false; prompt(world.near); },
   });
   $('puzzle').querySelector('.pz-icon[aria-label="힌트 보기"]')?.addEventListener('click', () => sendEv({ kind: 'hint' }));
@@ -920,7 +956,7 @@ function openStation(area, i) {
   if (z.solved[i]) { toast('✅ 이미 연 상자예요. 다른 상자를 열어 봐요!'); return null; }
   const s = SUBJECT[subj];
   return openPz(z.puzzles[i], {
-    title: `${s.emoji} ${s.name} · ${i + 1}번 보물 상자`, color: s.color,
+    title: `${s.emoji} ${s.name} · ${i + 1}번 보물 상자`, color: s.color, zone: z,
     onSolved: (st) => {
       z.solved[i] = true; z.wrong += st.wrong; z.hints += st.hints;
       prog.right += 1; saveProg();
@@ -1317,9 +1353,9 @@ function drawTeacher() {
         <td>${s.grade}</td>
         <td>${s.online ? areaName(s.a) : '⚪ 나감'}</td>
         <td class="st">${SUBJECTS.map((x) => (s.stamps.includes(x.id) ? x.emoji : '·')).join('')} <small>${s.stamps.length}/${SUBJECTS.length}</small></td>
-        <td>${s.keys}</td><td>${s.right}</td><td>${s.wrong}</td><td>${s.hints}</td>
+        <td>${s.keys}</td><td class="${s.lost ? 'lost' : ''}">${s.lost | 0}</td><td>${s.right}</td><td>${s.wrong}</td><td>${s.hints}</td>
         <td><button type="button" class="kick" data-id="${esc(s.pid)}" title="내보내기" aria-label="${esc(s.name)} 내보내기">✕</button></td>
-      </tr>`).join('') : '<tr><td colspan="9" class="empty">아직 아무도 안 들어왔어요. 수업 코드를 알려 주세요!</td></tr>';
+      </tr>`).join('') : '<tr><td colspan="10" class="empty">아직 아무도 안 들어왔어요. 수업 코드를 알려 주세요!</td></tr>';
     drawAreas();
   });
 }

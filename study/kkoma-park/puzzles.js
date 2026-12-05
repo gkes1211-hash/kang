@@ -46,8 +46,11 @@ function playNote(n, when = 0, dur = 0.38) { note(NOTE_HZ[n], dur, 'triangle', 0
 
 // ------------------------------------------------------------
 // 퍼즐 열기. 결과: onSolved({wrong, hints}) / onClose()
+// hearts: 🧡 조심 하트 (퀴즈형 문제에서만). onWrong({counted}) 가 { hearts, note, lost } 를 돌려주면 그대로 보여 준다
 // ------------------------------------------------------------
-export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSolved, onWrong = () => {}, onClose, solvedBefore = false, voice = true, look = null }) {
+export const QUIZ = new Set(['choice', 'listen', 'number', 'order', 'spell', 'ox', 'match', 'sort', 'clock']); // 막 누르면 맞힐 수 있는 문제들
+export const HEARTS = 5;
+export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSolved, onWrong = () => {}, onClose, solvedBefore = false, voice = true, look = null, hearts = null }) {
   unlockAudio();
   hush();
   if ((pz.type === 'choice' || pz.type === 'ox') && !pz.hint) { const c = clueOf(pz); if (c) pz = { ...pz, hint: c }; }
@@ -60,6 +63,10 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
   const readBtn = el('button', 'pz-icon', '🔊'); readBtn.type = 'button'; readBtn.title = '문제 읽어 주기'; readBtn.setAttribute('aria-label', '문제 읽어 주기');
   const hintBtn = el('button', 'pz-icon', '💡'); hintBtn.type = 'button'; hintBtn.title = '힌트'; hintBtn.setAttribute('aria-label', '힌트 보기');
   const closeBtn = el('button', 'pz-icon', '✕'); closeBtn.type = 'button'; closeBtn.title = '닫기'; closeBtn.setAttribute('aria-label', '닫기');
+  const strict = hearts != null && QUIZ.has(pz.type || 'choice');
+  const heartEl = el('div', 'pz-hearts'); heartEl.title = '조심 하트: 틀리면 하나씩 깨져요. 다 깨지면 열쇠 1개가 날아가요. 💡 힌트를 본 뒤에 틀리면 괜찮아요!';
+  const paintHearts = (n, broke = false) => { heartEl.innerHTML = Array.from({ length: HEARTS }, (_, k) => `<i class="${k < n ? '' : 'off'}${broke && k === n ? ' pop' : ''}">${k < n ? '🧡' : '🤍'}</i>`).join(''); heartEl.classList.toggle('low', n <= 2); };
+  if (strict) { paintHearts(hearts); head.append(heartEl); }
   head.append(readBtn, hintBtn, closeBtn);
   const q = el('div', 'pz-q', nl(pz.q || '').replace(/【(.*?)】/g, '<b class="pill">$1</b>'));
   const body = el('div', 'pz-body');
@@ -98,9 +105,22 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
       stats.wrong += 1;
       sfx.fail();
       shake();
-      onWrong();
-      if (stats.wrong >= 2 && (pz.hint || api.onHint1) && hintLevel === 0) showHint();
-      else say(`🤔 ${text}`, 'bad');
+      const counted = strict && hintLevel === 0; // 힌트를 본 뒤에 틀린 건 하트가 안 깨진다
+      const res = onWrong({ counted }) || {};
+      if (!strict) {
+        if (stats.wrong >= 2 && (pz.hint || api.onHint1) && hintLevel === 0) showHint();
+        else say(`🤔 ${text}`, 'bad');
+        return;
+      }
+      if (typeof res.hearts === 'number') paintHearts(res.hearts, counted && !res.lost);
+      if (res.lost) { const k = el('div', 'pz-lostkey', res.noKey ? '💔' : '🗝️💨'); card.append(k); setTimeout(() => k.remove(), 1600); }
+      // 막 누르기 막기: 2초 동안 잠그고 문제를 다시 읽어 준다
+      body.classList.add('pz-cool'); clearTimeout(api.coolT);
+      api.coolT = setTimeout(() => body.classList.remove('pz-cool'), 2000);
+      if (voice) setTimeout(() => { if (!done) speakNow((pz.q || '').replace(/[^\p{L}\p{N}\s?.,!/×÷+\-=]/gu, ' ')); }, 500);
+      const offer = stats.wrong >= 2 && hintLevel === 0 && (pz.hint || pz.hint2 || api.onHint1 || api.onHint2);
+      say(`🤔 ${text}${res.note ? `\n${res.note}` : ''}${offer && !res.note ? '\n💡 모르겠으면 힌트를 봐요! 힌트를 본 뒤에는 틀려도 하트가 안 깨져요.' : ''}`, 'bad');
+      if (offer) { const hb = el('button', 'pz-hintoffer', '💡 힌트 볼래요'); hb.type = 'button'; hb.addEventListener('click', () => { hintBtn.click(); }); msg.append(hb); }
     },
     hintLevel: () => hintLevel,
     onHint1: null, // 첫 힌트 때 더 할 일(퍼즐마다). 덧붙일 말을 돌려준다
@@ -166,7 +186,18 @@ const RENDER = {
       frame.className = 'pz-frame'; frame.title = G.name;
       frame.setAttribute('allow', 'camera; microphone; autoplay; fullscreen');
       frame.src = `../../pe/${pz.game}/?kkoma=${pz.goal}`;
+      // 같은 사이트의 게임 화면이라 모양을 살짝 맞춰 준다: 낮은 화면에서도 시작 단추가 늘 보이게
+      frame.addEventListener('load', () => {
+        try {
+          const d = frame.contentDocument; if (!d || d.getElementById('kkoma-fit')) return;
+          // 게임 페이지는 보안 규칙 때문에 글로 넣은 스타일을 막는다 → 같은 사이트의 CSS 파일로 붙인다
+          const st = d.createElement('link'); st.id = 'kkoma-fit'; st.rel = 'stylesheet'; st.href = '../common/kkoma-embed.css';
+          d.head.append(st);
+        } catch { /* 다른 사이트면 그대로 */ }
+      });
       stage.append(frame);
+      // 게임은 화면 전체를 쓴다 (태블릿 가로 화면에서도 시작 단추가 가려지지 않게)
+      api.card.classList.add('pz-playing'); api.card.parentElement?.classList.add('pz-playing');
       tip.textContent = `${G.how} 게임 화면에서 시작 단추를 누르고, 카메라를 허락해 주세요.`;
     });
   },
@@ -585,7 +616,7 @@ function movePuzzle(pz, api) {
   });
 }
 
-class RepCounter {
+export class RepCounter {
   constructor(ex, cam) { this.ex = ex; this.cam = cam; this.S = 0; this.state = 'up'; this.depth = 0; this.sm = {}; this.peak = 0; this.tip = ''; }
   smooth(k, v, a = 0.5) { this.sm[k] = this.sm[k] == null ? v : this.sm[k] + (v - this.sm[k]) * a; return this.sm[k]; }
   update(pts, dt) {
@@ -596,33 +627,39 @@ class RepCounter {
     const S = this.S;
     const c01 = (v) => Math.max(0, Math.min(1, v));
     if (this.ex === 'squat') {
-      // 아이마다 다리 길이·카메라 높이가 달라서, 서 있을 때 모습을 기준으로 얼마나 내려갔는지 본다
-      // ① 허벅지가 접힌 정도(엉덩이~무릎 높이 차) ② 엉덩이가 내려간 정도, 둘 중 더 많이 된 쪽
-      const seen = (i) => pts[i] && pts[i].visibility > 0.3; // 앉으면 무릎이 엉덩이를 가려서 조금 덜 또렷해도 쓴다
-      const hipsSeen = seen(23) && seen(24);
-      const v = [[23, 25], [24, 26]].filter(([h, k]) => seen(h) && seen(k)).map(([h, k]) => (pts[k].y - pts[h].y) / S);
-      if (!hipsSeen && !v.length) { this.depth = 0; this.tip = '엉덩이와 무릎이 보이게 조금 뒤로 가요 🔙'; return null; }
+      // 거리에 상관없게 '어깨 너비'를 자로 쓴다 (앉아도 어깨 너비는 거의 그대로). 서 있을 때 모습을 기억해 두고 얼마나 줄었는지 본다
+      // ① 허벅지가 접힌 정도(엉덩이~무릎 높이) ② 다리 전체가 줄어든 정도(엉덩이~발목 높이) ③ 엉덩이가 내려간 정도 — 셋 중 가장 많이 된 쪽
+      const seen = (i) => pts[i] && pts[i].visibility > 0.2; // 앉으면 무릎·엉덩이가 겹쳐서 덜 또렷해도 쓴다
+      const sw = Math.hypot(pts[11].x - pts[12].x, pts[11].y - pts[12].y);
+      if (sw < 4) { this.depth = 0; this.tip = '🙋 카메라 쪽으로 몸을 돌려 서요'; return null; }
+      const W = sw; // 같은 순간의 어깨 너비로 나눠야 앞뒤로 움직여도 비율이 그대로다 (비율은 아래에서 부드럽게)
       const up = this.state !== 'down';
-      let dThigh = 0;
-      if (v.length) {
-        const t = this.smooth('thigh', v.reduce((a, b) => a + b, 0) / v.length);
-        // 서 있을 때 허벅지 길이: 서 있는 동안 가장 긴 값을 기억하되, 천천히 지금 값 쪽으로 (자리를 옮겨도 맞게)
-        if (this.base == null) this.base = t;
-        else if (up) this.base = t > this.base ? this.base + (t - this.base) * 0.3 : this.base - (this.base - t) * 0.15 * dt;
-        const base = Math.max(0.35, this.base);
-        dThigh = c01((base - t) / (base * 0.3)); // 서 있을 때의 70% 이하로 접히면 다 앉은 것
-      }
-      let dHip = 0;
+      const still = (this.depth || 0) < 0.3; // 내려가는 중에는 기준을 낮추지 않는다 (천천히 앉아도 센다)
+      const avgOf = (pairs) => { const v = pairs.filter(([h, k]) => seen(h) && seen(k)).map(([h, k]) => (pts[k].y - pts[h].y) / W); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
+      const thigh = avgOf([[23, 25], [24, 26]]);
+      const leg = avgOf([[23, 27], [24, 28]]);
+      const hipsSeen = seen(23) && seen(24);
+      if (thigh == null && leg == null && !hipsSeen) { this.depth = 0; this.tip = '엉덩이와 무릎이 보이게 2~3걸음 뒤로 가요 🔙'; return null; }
+      // 서 있는 동안: 길어지면 바로, 짧아지면 천천히 따라간다
+      const learn = (k, v) => { if (this[k] == null) this[k] = v; else if (up) this[k] = v > this[k] ? this[k] + (v - this[k]) * 0.3 : (still ? this[k] - (this[k] - v) * Math.min(1, 0.4 * dt) : this[k]); return this[k]; };
+      let d = 0;
+      if (thigh != null) { const t = this.smooth('thigh', thigh); const b0 = Math.max(0.3, learn('base', t)); d = Math.max(d, c01((b0 - t) / (b0 * 0.25))); } // 서 있을 때의 75%까지 접히면 다 앉은 것
+      if (leg != null) { const l = this.smooth('leg', leg); const l0 = Math.max(0.8, learn('leg0', l)); d = Math.max(d, c01((l0 - l) / (l0 * 0.15))); } // 다리가 85%로 줄면 다 앉은 것
       if (hipsSeen) {
-        const hy = this.smooth('hip', (pts[23].y + pts[24].y) / 2 / S);
+        const hy = this.smooth('hip', (pts[23].y + pts[24].y) / 2 / W);
         if (this.hip0 == null) this.hip0 = hy;
-        else if (up) this.hip0 = hy < this.hip0 ? this.hip0 + (hy - this.hip0) * 0.3 : this.hip0 + (hy - this.hip0) * 0.15 * dt;
-        dHip = c01((hy - this.hip0) / 0.4); // 엉덩이가 몸통 길이의 40%쯤 내려가면 다 앉은 것
+        else if (up) this.hip0 = hy < this.hip0 ? this.hip0 + (hy - this.hip0) * 0.3 : (still ? this.hip0 + (hy - this.hip0) * Math.min(1, 0.4 * dt) : this.hip0);
+        d = Math.max(d, c01((hy - this.hip0) / 0.5)); // 엉덩이가 어깨 너비의 절반쯤 내려가면 다 앉은 것
       }
-      this.depth = Math.max(dThigh, dHip);
-      this.tip = this.state === 'down' ? '⬆️ 일어나요!' : '⬇️ 의자에 앉듯 앉아요!';
-      if (up) { if (this.depth >= 1) { this.state = 'down'; sfx.pop(); } }
-      else if (this.depth < 0.35) { this.state = 'up'; return 'rep'; }
+      this.depth = d;
+      this.tip = this.state === 'down' ? '⬆️ 일어나요!' : '⬇️ 의자에 앉듯 엉덩이를 쭉 빼고 앉아요!';
+      if (up) { if (d >= 0.9) { this.state = 'down'; this.downT = 0; sfx.pop(); } }
+      else {
+        this.downT += dt;
+        if (d < 0.4) { this.state = 'up'; return 'rep'; }
+        // 자리를 옮겨서 기준이 틀어지면 앉은 채로 멈추지 않게 다시 잰다
+        if (this.downT > 5) { this.state = 'up'; this.base = this.leg0 = this.hip0 = null; }
+      }
       return null;
     }
     if (this.ex === 'knee') {

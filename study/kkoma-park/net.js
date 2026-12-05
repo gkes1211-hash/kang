@@ -107,7 +107,7 @@ export class Host {
       if (!s && onlineCount >= MAX_STUDENTS) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); return; }
       if (s?.conn && s.conn !== conn) { try { s.conn.close(); } catch { /* 이미 닫힘 */ } }
       const isNew = !s || !s.online;
-      s ||= { pid, right: 0, wrong: 0, hints: 0, flights: 0, x: 0, z: 0, r: 0, a: 'plaza', joined: Date.now() };
+      s ||= { pid, right: 0, wrong: 0, hints: 0, lost: 0, flights: 0, x: 0, z: 0, r: 0, a: 'plaza', joined: Date.now() };
       Object.assign(s, {
         conn, online: true, name: cleanName(m.name), grade: clampGrade(m.grade), look: cleanLook(m.look),
         keys: Math.max(0, Math.min(999, m.keys | 0)), stamps: cleanStamps(m.stamps), last: Date.now(),
@@ -131,6 +131,7 @@ export class Host {
       if (m.kind === 'solve') s.right += 1;
       if (m.kind === 'wrong') s.wrong += 1;
       if (m.kind === 'hint') s.hints += 1;
+      if (m.kind === 'lost') s.lost = (s.lost | 0) + 1; // 조심 하트가 다 깨져서 날아간 열쇠
       if (m.kind === 'key') { s.keys = Math.max(0, Math.min(999, m.keys | 0)); s.stamps = cleanStamps(m.stamps); }
       if (m.kind === 'escape') s.flights += 1;
       if (m.kind === 'look') { s.look = cleanLook(m.look); s.color = lookColor(s.look); this.sendRoster(); }
