@@ -463,6 +463,7 @@ button.pill { pointer-events: auto; }
 /* ---------- 태블릿 ---------- */
 /* 전체 마을 보기에서는 걷는 방법 안내를 숨긴다 (섬 카드와 겹치지 않게) */
 .isle-cards:not([hidden]) ~ .help { display: none; }
+.isle-cards:not([hidden]) ~ .toast { z-index: 6; } /* 전체 보기 안내 글이 섬 카드 위에 보이게 (잠깐 떴다 사라진다) */
 /* 세로 태블릿(가로 1000px 아래): 꾸미기를 한 줄로 쌓아 부품 그림을 크게 */
 @media (max-width: 1000px) {
   .av-wrap { grid-template-columns: 1fr; }
