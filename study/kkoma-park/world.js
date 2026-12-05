@@ -1646,14 +1646,15 @@ export class World {
     this.canvas.addEventListener('pointerdown', (e) => {
       if (touches.size !== 1) { this.steer = null; clearTimeout(this.steerT); return; }
       down = { x: e.clientX, y: e.clientY };
-      // 화면을 꾹 누르고 있으면(0.2초) 손가락 쪽으로 걷는다. 짧게 톡 누르면 그곳으로 걸어가거나 연다
+      // 화면을 꾹 누르고 끌면 지도를 손으로 잡아끄는 것처럼: 아래로 끌면 캐릭터가 위쪽으로 가고 맵이 같이 움직인다
+      // 짧게 톡 누르면 그곳으로 걸어가거나 연다
       clearTimeout(this.steerT);
-      this.steerT = setTimeout(() => { if (down && touches.size === 1 && this.view === 'normal') this.steer = { x: down.x, y: down.y }; }, 200);
+      this.steerT = setTimeout(() => { if (down && touches.size === 1 && this.view === 'normal') this.steer = { x: down.x, y: down.y, sx: down.x, sy: down.y, px: this.pos.x, pz: this.pos.z }; }, 200);
     });
     this.canvas.addEventListener('pointermove', (e) => {
       if (!down || touches.size !== 1) return;
       if (this.steer) { this.steer.x = e.clientX; this.steer.y = e.clientY; return; }
-      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14 && this.view === 'normal') { clearTimeout(this.steerT); this.steer = { x: e.clientX, y: e.clientY }; }
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14 && this.view === 'normal') { clearTimeout(this.steerT); this.steer = { x: e.clientX, y: e.clientY, sx: down.x, sy: down.y, px: this.pos.x, pz: this.pos.z }; }
     });
     this.canvas.addEventListener('pointerup', (e) => {
       const wasPinch = touches.size >= 2 || pinch;
@@ -1872,9 +1873,15 @@ export class World {
       if (this.steer && !this.spectating) {
         const rect = this.canvas.getBoundingClientRect();
         this.steerRay ||= new THREE.Raycaster(); this.steerPlane ||= new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-        this.steerRay.setFromCamera(new THREE.Vector2(((this.steer.x - rect.left) / rect.width) * 2 - 1, -((this.steer.y - rect.top) / rect.height) * 2 + 1), this.camera);
-        const hit = this.steerRay.ray.intersectPlane(this.steerPlane, new THREE.Vector3());
-        if (hit) { const dx = hit.x - this.pos.x; const dz = hit.z - this.pos.z; const d = Math.hypot(dx, dz); if (d > 0.5) { ix += dx / d; iz += dz / d; this.target = null; this.pending = null; } }
+        const ground = (px, py) => { this.steerRay.setFromCamera(new THREE.Vector2(((px - rect.left) / rect.width) * 2 - 1, -((py - rect.top) / rect.height) * 2 + 1), this.camera); return this.steerRay.ray.intersectPlane(this.steerPlane, new THREE.Vector3()); };
+        // 처음 누른 곳의 땅과 지금 손가락 아래 땅의 차이만큼 캐릭터가 반대로 간다 (같은 카메라로 재서 카메라가 따라와도 흔들리지 않는다)
+        const g0 = ground(this.steer.sx, this.steer.sy); const g1 = ground(this.steer.x, this.steer.y);
+        this.boost = 1;
+        if (g0 && g1) {
+          const tx = this.steer.px + (g0.x - g1.x); const tz = this.steer.pz + (g0.z - g1.z);
+          const dx = tx - this.pos.x; const dz = tz - this.pos.z; const d = Math.hypot(dx, dz);
+          if (d > 0.3) { ix += dx / d * Math.min(1, d / 1.2); iz += dz / d * Math.min(1, d / 1.2); this.target = null; this.pending = null; this.boost = Math.min(1.8, Math.max(1, d / 3)); }
+        }
       }
       if ((ix || iz) && this.view !== 'normal') this.setView('normal');
       if (this.frozen || this.paused) { ix = 0; iz = 0; this.target = null; }
@@ -1899,7 +1906,7 @@ export class World {
       const len = Math.hypot(ix, iz);
       let moving = false;
       if (len > 0.05) {
-        const sp = 5.4 * Math.min(1, len);
+        const sp = 5.4 * Math.min(1, len) * (this.steer ? this.boost || 1 : 1); // 지도를 멀리 끌면 조금 빨리 따라간다
         const before = this.pos.clone();
         this.pos.x += (ix / Math.max(1, len)) * sp * dt;
         this.pos.z += (iz / Math.max(1, len)) * sp * dt;
