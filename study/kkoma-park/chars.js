@@ -236,6 +236,209 @@ function backCloth(p, key) {
   g.putImageData(im, 0, 0);
   const r = { c, x: p.x, y: p.y }; partCache.set(k, r); return r;
 }
+// 뒷모습 윗옷: 앞 그림의 실루엣·소매는 그대로 쓰고, 몸판은 '등' 으로 새로 칠한다
+// 몸판 색은 몸판 양옆(단추·지퍼·옷깃·그림이 없는 곳)의 색만 쓰고(줄무늬·체크는 그 색들로 남는다),
+// 그 위에 옷 종류별 등 모양(목둘레, 후드 모자, 세일러 칼라, 멜빵 X끈, 셔츠 요크, 공룡 등뼈)을 그린다
+const TOP_BACK = ['tee', 'hood', 'shirt', 'sailor', 'blouse', 'tee', 'jacket', 'jacket', 'cardigan', 'overall',
+  'hood', 'dino', 'shirt', 'vest', 'jacket', 'tee', 'hanbok', 'tee', 'jacket', 'blouse'];
+function backTop(p, key, idx, skin = 0) {
+  if (!p) return p;
+  const k = `bt|${key}|${skin}`; if (partCache.has(k)) return partCache.get(k);
+  const w = p.c.width; const h = p.c.height;
+  const c = mk(w, h); const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(p.c, 0, 0);
+  const im = g.getImageData(0, 0, w, h); const d = im.data;
+  const op = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] >= 128;
+  const lum = (i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+  let x0 = w; let x1 = 0; let y0 = h; let y1 = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (op(x, y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (y1 <= y0) { const r = { c, x: p.x, y: p.y }; partCache.set(k, r); return r; }
+  const H = y1 - y0 + 1;
+  // 몸판 폭: 맨몸 그림의 배 높이에서 가운데 덩어리(팔과 떨어진 몸통) + 옷 두께
+  const bd0 = part(`body${skin}`); const bw0 = bd0.c.width; const bdd = bd0.c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, bw0, bd0.c.height).data;
+  // 겨드랑이~밑단 사이에서 가운데 덩어리가 가장 좁은 줄 = 팔과 떨어진 몸통
+  const mid0 = Math.round(META.fw / 2 - bd0.x); let ba = mid0 - 25; let bb = mid0 + 25; let best = Infinity;
+  for (let fy = p.y + y0 + H * 0.35; fy <= p.y + y1 - 4; fy++) {
+    const ry = Math.round(fy - bd0.y); if (ry < 0 || ry >= bd0.c.height) continue;
+    if (bdd[(ry * bw0 + mid0) * 4 + 3] < 128) continue;
+    let a = mid0; let b = mid0; while (a > 0 && bdd[(ry * bw0 + a - 1) * 4 + 3] >= 128) a--; while (b < bw0 - 1 && bdd[(ry * bw0 + b + 1) * 4 + 3] >= 128) b++;
+    if (b - a > 20 && b - a < best) { best = b - a; ba = a; bb = b; }
+  }
+  let tx0 = Math.max(x0, Math.round(bd0.x + ba - p.x - 5)); let tx1 = Math.min(x1, Math.round(bd0.x + bb - p.x + 5));
+  if (tx1 - tx0 < 20) { tx0 = Math.round(META.fw / 2 - p.x - 28); tx1 = Math.round(META.fw / 2 - p.x + 28); }
+  const cx = Math.round((tx0 + tx1) / 2);
+  const TW = tx1 - tx0 + 1;
+  // 목둘레 맨 위 (가운데 줄에서 처음 칠해진 곳)
+  let yn = y0; while (yn < y1 && !op(cx, yn)) yn++;
+  let ytop = y0; for (let y = y0; y <= y1; y++) { let any = false; for (let x = tx0; x <= tx1; x++) if (op(x, y)) { any = true; break; } if (any) { ytop = y; break; } }
+  const type = TOP_BACK[idx] || 'tee';
+  // 몸판 안의 구멍(앞섶이 열린 재킷·V넥)을 메운다: 몸판 폭 안에서 양쪽이 칠해진 줄
+  for (let y = Math.round(ytop + H * 0.12); y <= y1; y++) { let a = -1; let b = -1; for (let x = tx0; x <= tx1; x++) if (op(x, y)) { if (a < 0) a = x; b = x; } if (a < 0) continue; for (let x = a; x <= b; x++) { const i = (y * w + x) * 4; if (d[i + 3] < 128) { d[i] = d[i + 1] = d[i + 2] = 0; d[i + 3] = 255; } } }
+  // 몸판 양옆 띠에서 색 고르기
+  const LT = 45; const cnt = new Map(); const sum = new Map(); let tot = 0;
+  const sideW = Math.max(3, TW * 0.22);
+  for (let y = Math.round(ytop + H * 0.3); y <= y1 - H * 0.08; y++) for (let x = tx0 + 3; x <= tx1 - 3; x++) {
+    if (x > tx0 + 3 + sideW && x < tx1 - 3 - sideW) continue;
+    const i = (y * w + x) * 4; if (d[i + 3] < 128 || lum(i) < LT) continue;
+    const q = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+    cnt.set(q, (cnt.get(q) || 0) + 1); tot++; const sm = sum.get(q) || [0, 0, 0, 0]; sm[0] += d[i]; sm[1] += d[i + 1]; sm[2] += d[i + 2]; sm[3]++; sum.set(q, sm);
+  }
+  const ranked = [...cnt.entries()].sort((a, b) => b[1] - a[1]);
+  let pal = ranked.filter(([, n], j) => j === 0 || n / tot >= 0.09).slice(0, 4).map(([q]) => { const sm = sum.get(q); return [sm[0] / sm[3], sm[1] / sm[3], sm[2] / sm[3]]; });
+  if (!pal.length) pal = [[200, 200, 200]];
+  if (![5, 12].includes(idx)) pal = [pal[0]]; // 줄무늬 티·체크 셔츠만 무늬를 남기고, 나머지는 등판 한 가지 색 (공룡 배·주머니가 남지 않게)
+  const base = pal[0];
+  // 소매 색 (몸판 밖)
+  const sl = new Map(); const sls = new Map();
+  for (let y = ytop; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (x >= tx0 - 2 && x <= tx1 + 2) continue; const i = (y * w + x) * 4; if (d[i + 3] < 128 || lum(i) < LT) continue; const q = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4); sl.set(q, (sl.get(q) || 0) + 1); const sm = sls.get(q) || [0, 0, 0, 0]; sm[0] += d[i]; sm[1] += d[i + 1]; sm[2] += d[i + 2]; sm[3]++; sls.set(q, sm); }
+  const slTop = [...sl.entries()].sort((a, b) => b[1] - a[1])[0]; const sleeve = slTop ? (() => { const sm = sls.get(slTop[0]); return [sm[0] / sm[3], sm[1] / sm[3], sm[2] / sm[3]]; })() : base;
+  // 테두리 색
+  let dk = [0, 0, 0, 0]; for (let i = 0; i < d.length; i += 4) if (d[i + 3] >= 128 && lum(i) < 60) { dk[0] += d[i]; dk[1] += d[i + 1]; dk[2] += d[i + 2]; dk[3]++; }
+  const line = dk[3] ? [dk[0] / dk[3], dk[1] / dk[3], dk[2] / dk[3]] : [60, 40, 40];
+  // 몸판 다시 칠하기: 바깥 테두리(투명 옆 2칸)는 그대로, 안쪽은 가장 가까운 팔레트 색 + 가장자리 명암
+  const nearDist = (col, i) => (col[0] - d[i]) ** 2 + (col[1] - d[i + 1]) ** 2 + (col[2] - d[i + 2]) ** 2;
+  const isEdge = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) + Math.abs(dy) <= 2 && !op(x + dx, y + dy)) return true; return false; };
+  // 멜빵 원피스: 허리 위는 블라우스(소매 색), 아래는 원피스 색
+  const waist = ytop + H * 0.42;
+  const src = new Uint8ClampedArray(d);
+  for (let y = ytop; y <= y1; y++) for (let x = tx0; x <= tx1; x++) {
+    const i = (y * w + x) * 4; if (d[i + 3] < 128) continue;
+    if (isEdge(x, y) && src[i + 3] >= 128) { if (x > tx0 + 2 && x < tx1 - 2) { /* 몸판 안쪽 테두리(앞섶 구멍 둘레)는 지운다 */ if (!(y < ytop + 3)) { const o = [[-3, 0], [3, 0], [0, -3], [0, 3]].some(([ax, ay]) => !op(x + ax, y + ay) && (x + ax < tx0 || x + ax > tx1 || y + ay < ytop || y + ay > y1)); if (o) continue; } else continue; } else continue; }
+    let col;
+    if (type === 'overall') col = y < waist ? sleeve : base;
+    else { let bd = Infinity; for (const cc of pal) { const dd = nearDist(cc, i); if (dd < bd) { bd = dd; col = cc; } } }
+    // 원래 그림의 주름·명암은 살린다: 그 색과 가까운 점이면 밝기 차이만 옮겨 온다
+    let shade = 1;
+    if (src[i + 3] >= 128 && (col[0] - src[i]) ** 2 + (col[1] - src[i + 1]) ** 2 + (col[2] - src[i + 2]) ** 2 < 60 ** 2) {
+      const lc = 0.3 * col[0] + 0.59 * col[1] + 0.11 * col[2]; const ls = 0.3 * src[i] + 0.59 * src[i + 1] + 0.11 * src[i + 2];
+      shade = Math.max(0.85, Math.min(1.08, ls / Math.max(1, lc)));
+    }
+    d[i] = col[0] * shade; d[i + 1] = col[1] * shade; d[i + 2] = col[2] * shade; d[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  // 등 모양 그리기
+  const rgb = (cc, f = 1, a = 1) => `rgba(${Math.min(255, cc[0] * f)},${Math.min(255, cc[1] * f)},${Math.min(255, cc[2] * f)},${a})`;
+  const lw = Math.max(1.4, H / 40);
+  g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
+  // 몸판 안에서만 그리기
+  const clip = mk(w, h); const cg = clip.getContext('2d'); cg.drawImage(c, 0, 0);
+  const drawIn = (fn) => { const l2 = mk(w, h); const lg = l2.getContext('2d'); lg.lineJoin = 'round'; lg.lineCap = 'round'; fn(lg); lg.globalCompositeOperation = 'destination-in'; lg.drawImage(clip, 0, 0); g.drawImage(l2, 0, 0); };
+  const nw = TW * 0.34; // 목둘레 폭
+  drawIn((lg) => {
+    // 목둘레 (등 쪽은 얕게 파였다)
+    lg.beginPath(); lg.ellipse(cx, ytop - 1, nw / 2, Math.max(3, H * 0.06), 0, 0, Math.PI); lg.lineWidth = Math.max(2.5, H * 0.04);
+    lg.strokeStyle = rgb(type === 'vest' ? sleeve : base, 0.78); lg.stroke();
+    lg.beginPath(); lg.ellipse(cx, ytop - 1, nw / 2 + lg.lineWidth / 2, Math.max(3, H * 0.06) + lg.lineWidth / 2, 0, 0.15, Math.PI - 0.15); lg.lineWidth = lw * 0.7; lg.strokeStyle = rgb(line, 1, 0.55); lg.stroke();
+    const th = y1 - ytop;
+    if (type === 'hood' || type === 'dino') { // 등에 늘어진 후드 모자
+      const hw = TW * 0.74; const hh = th * 0.66; // 머리카락 아래로 보이게 길게
+      lg.beginPath(); lg.moveTo(cx - hw / 2, ytop); lg.quadraticCurveTo(cx - hw / 2, ytop + hh, cx, ytop + hh); lg.quadraticCurveTo(cx + hw / 2, ytop + hh, cx + hw / 2, ytop); lg.closePath();
+      lg.fillStyle = rgb(base, 0.86); lg.fill(); lg.lineWidth = lw * 1.2; lg.strokeStyle = rgb(line); lg.stroke();
+      lg.beginPath(); lg.moveTo(cx - hw * 0.34, ytop + 1); lg.quadraticCurveTo(cx, ytop + hh * 0.7, cx + hw * 0.34, ytop + 1); lg.strokeStyle = rgb(base, 0.62); lg.lineWidth = lw * 1.3; lg.stroke(); // 모자 안쪽 주름
+      if (type === 'dino') { // 공룡 등뼈
+        const sp = pal[1] && Math.abs((pal[1][0] + pal[1][1] + pal[1][2]) - (base[0] + base[1] + base[2])) > 60 ? pal[1] : [255, 214, 74];
+        for (let j = 0; j < 5; j++) { const yy = ytop + th * (0.22 + j * 0.15); const ss = TW * (0.09 - j * 0.008); lg.beginPath(); lg.moveTo(cx - ss, yy + ss); lg.lineTo(cx, yy - ss * 0.6); lg.lineTo(cx + ss, yy + ss); lg.closePath(); lg.fillStyle = rgb(sp); lg.fill(); lg.lineWidth = lw * 0.8; lg.strokeStyle = rgb(line); lg.stroke(); }
+      }
+    }
+    if (type === 'sailor') { // 등을 덮는 네모난 세일러 칼라
+      const cw = TW * 0.78; const ch = th * 0.36; const white = [246, 246, 246];
+      let navy = [70, 80, 120]; { let best = 0; for (const cc of ranked.slice(0, 6)) { const sm = sum.get(cc[0]); const col = [sm[0] / sm[3], sm[1] / sm[3], sm[2] / sm[3]]; const sat = Math.max(...col) - Math.min(...col); const l = col[0] * 0.3 + col[1] * 0.59 + col[2] * 0.11; if (l < 170 && l > 50 && sat + (200 - l) > best) { best = sat + (200 - l); navy = col; } } }
+      lg.beginPath(); lg.roundRect(cx - cw / 2, ytop - 2, cw, ch, 3); lg.fillStyle = rgb(white); lg.fill(); lg.lineWidth = lw; lg.strokeStyle = rgb(line); lg.stroke();
+      lg.beginPath(); lg.roundRect(cx - cw / 2 + 4, ytop + 2, cw - 8, ch - 7, 2); lg.lineWidth = Math.max(1.5, lw * 0.9); lg.strokeStyle = rgb(navy); lg.stroke();
+    }
+    if (type === 'shirt' || type === 'blouse') { // 어깨 요크 솔기 + 가운데 주름
+      lg.beginPath(); lg.moveTo(tx0, ytop + th * 0.2); lg.lineTo(tx1, ytop + th * 0.2); lg.lineWidth = lw * 0.8; lg.strokeStyle = rgb(base, 0.72); lg.stroke();
+      if (type === 'shirt') { lg.beginPath(); lg.moveTo(cx, ytop + th * 0.2); lg.lineTo(cx, ytop + th * 0.32); lg.stroke(); }
+    }
+    if (type === 'jacket' || type === 'cardigan' || type === 'vest' || type === 'tee' || type === 'hanbok') { // 밑단 고무단/단
+      lg.fillStyle = rgb(base, 0.82); lg.fillRect(tx0, y1 - Math.max(3, th * 0.09), TW, Math.max(3, th * 0.09) + 2);
+      if (type === 'jacket') { lg.beginPath(); lg.moveTo(cx, ytop + th * 0.18); lg.lineTo(cx, y1 - th * 0.09); lg.lineWidth = lw * 0.7; lg.strokeStyle = rgb(base, 0.75); lg.stroke(); }
+      if (type === 'cardigan' || type === 'vest') { lg.strokeStyle = rgb(base, 0.68); lg.lineWidth = 1; for (let x = tx0 + 3; x < tx1; x += 4) { lg.beginPath(); lg.moveTo(x, y1 - th * 0.09); lg.lineTo(x, y1); lg.stroke(); } }
+    }
+    if (type === 'overall') { // 멜빵 X끈 + 허리선
+      lg.fillStyle = rgb(base, 0.85); lg.fillRect(tx0, waist - 2, TW, 4);
+      lg.lineWidth = Math.max(4, TW * 0.11); lg.strokeStyle = rgb(base, 0.8); lg.beginPath(); lg.moveTo(cx - TW * 0.3, ytop); lg.lineTo(cx + TW * 0.12, waist); lg.moveTo(cx + TW * 0.3, ytop); lg.lineTo(cx - TW * 0.12, waist); lg.stroke();
+      lg.lineWidth = 1; lg.strokeStyle = rgb(line, 1, 0.6); lg.stroke();
+    }
+  });
+  g.restore();
+  const r = { c, x: p.x, y: p.y }; partCache.set(k, r); return r;
+}
+// 뒷모습 아래옷: 허리 가운데의 앞쪽 무늬(끈·단추·지퍼·앞주머니)를 지운다. 두 다리 사이 틈은 그대로
+function backBot(p, key) {
+  if (!p) return p;
+  const k = `bb2|${key}`; if (partCache.has(k)) return partCache.get(k);
+  const w = p.c.width; const h = p.c.height;
+  const c = mk(w, h); const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(p.c, 0, 0);
+  const im = g.getImageData(0, 0, w, h); const d = im.data;
+  const op = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] >= 128;
+  const lum = (i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+  let x0 = w; let x1 = 0; let y0 = h; let y1 = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (op(x, y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const H = y1 - y0 + 1; const W = x1 - x0 + 1;
+  const cnt = new Map(); const sum = new Map();
+  for (let y = y0 + H * 0.15 | 0; y < y0 + H * 0.6; y++) for (let x = x0 + 3; x <= x1 - 3; x++) { if (x > x0 + W * 0.25 && x < x1 - W * 0.25) continue; const i = (y * w + x) * 4; if (d[i + 3] < 128 || lum(i) < 45) continue; const q = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4); cnt.set(q, (cnt.get(q) || 0) + 1); const sm = sum.get(q) || [0, 0, 0, 0]; sm[0] += d[i]; sm[1] += d[i + 1]; sm[2] += d[i + 2]; sm[3]++; sum.set(q, sm); }
+  const top = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (top) {
+    const sm = sum.get(top[0]); const base = [sm[0] / sm[3], sm[1] / sm[3], sm[2] / sm[3]];
+    const near = (i) => (base[0] - d[i]) ** 2 + (base[1] - d[i + 1]) ** 2 + (base[2] - d[i + 2]) ** 2 < 60 ** 2;
+    const edge = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) + Math.abs(dy) <= 2 && !op(x + dx, y + dy)) return true; return false; };
+    for (let y = y0 + 2; y < y0 + H * 0.5; y++) for (let x = Math.round(x0 + W * 0.3); x <= x1 - W * 0.3; x++) {
+      const i = (y * w + x) * 4; if (d[i + 3] < 128 || edge(x, y)) continue;
+      if (near(i) && lum(i) >= 45) continue;
+      d[i] = base[0]; d[i + 1] = base[1]; d[i + 2] = base[2];
+    }
+  }
+  g.putImageData(im, 0, 0);
+  const r = { c, x: p.x, y: p.y }; partCache.set(k, r); return r;
+}
+// 뒷모습 망토: 어깨부터 발목 위까지 등 전체를 덮는다 (앞 그림의 색으로 새로 그림)
+function backCape(top, idx) {
+  const key = `bc|${idx}|${top ? top.c.width + 'x' + top.x : ''}`; if (partCache.has(key)) return partCache.get(key);
+  const a = part(`acc${idx}`); if (!a) return null;
+  const ad = a.c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, a.c.width, a.c.height).data;
+  const cnt = new Map(); const sum = new Map();
+  for (let i = 0; i < ad.length; i += 4) { if (ad[i + 3] < 128) continue; const l = 0.3 * ad[i] + 0.59 * ad[i + 1] + 0.11 * ad[i + 2]; if (l < 50 || l > 235) continue; const q = ((ad[i] >> 4) << 8) | ((ad[i + 1] >> 4) << 4) | (ad[i + 2] >> 4); cnt.set(q, (cnt.get(q) || 0) + 1); const sm = sum.get(q) || [0, 0, 0, 0]; sm[0] += ad[i]; sm[1] += ad[i + 1]; sm[2] += ad[i + 2]; sm[3]++; sum.set(q, sm); }
+  const tq = [...cnt.entries()].sort((x, y) => y[1] - x[1])[0]; const sm = tq ? sum.get(tq[0]) : [90, 100, 200, 1]; const col = [sm[0] / sm[3], sm[1] / sm[3], sm[2] / sm[3]];
+  const rgb = (cc, f = 1) => `rgb(${Math.min(255, cc[0] * f)},${Math.min(255, cc[1] * f)},${Math.min(255, cc[2] * f)})`;
+  const c = mk(META.fw, META.fh); const g = c.getContext('2d'); g.lineJoin = 'round';
+  // 어깨 높이·폭은 윗옷 그림에서 (없으면 틀 비율로)
+  const fw = META.fw; const cx = fw / 2;
+  const shY = top ? top.y + 4 : META.fh * 0.6; const shW = top ? top.c.width * 0.5 : fw * 0.4;
+  const botY = 310; const botW = top ? top.c.width * 1.08 : fw * 0.8; // 팔·손까지 덮고 발목까지
+  const P = new Path2D();
+  P.moveTo(cx - shW / 2, shY); P.quadraticCurveTo(cx, shY - 8, cx + shW / 2, shY);
+  P.quadraticCurveTo(cx + botW * 0.54, shY + (botY - shY) * 0.3, cx + botW / 2, botY - 4);
+  for (let j = 3; j >= 0; j--) { const xx = cx - botW / 2 + botW * j / 4; P.quadraticCurveTo(xx + botW / 8, botY + 4, xx, botY - 4); } // 물결 밑단
+  P.quadraticCurveTo(cx - botW * 0.54, shY + (botY - shY) * 0.3, cx - shW / 2, shY); P.closePath();
+  g.fillStyle = rgb(col); g.fill(P);
+  g.save(); g.clip(P);
+  for (let j = 1; j < 4; j++) { const xx = cx - botW / 2 + botW * j / 4; const gr = g.createLinearGradient(xx - 10, 0, xx + 10, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.18)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(cx + (xx - cx) * 0.3 - 3, shY); g.lineTo(xx - 10, botY + 6); g.lineTo(xx + 10, botY + 6); g.lineTo(cx + (xx - cx) * 0.3 + 3, shY); g.fill(); }
+  const sh = g.createLinearGradient(0, shY, 0, botY); sh.addColorStop(0, 'rgba(255,255,255,0.18)'); sh.addColorStop(1, 'rgba(0,0,0,0.12)'); g.fillStyle = sh; g.fillRect(0, shY - 10, fw, botY - shY + 20);
+  g.restore();
+  g.strokeStyle = 'rgb(55,40,70)'; g.lineWidth = 2.4; g.stroke(P);
+  // 어깨 깃
+  g.beginPath(); g.ellipse(cx, shY + 2, shW * 0.5, 7, 0, 0, Math.PI); g.fillStyle = rgb(col, 0.8); g.fill(); g.lineWidth = 1.8; g.stroke();
+  const r = { c, x: 0, y: 0 }; partCache.set(key, r); return r;
+}
+// 뒷모습 책가방: 어깨끈만 보이던 앞 그림 대신 등에 멘 가방을 그린다
+function backBag(top, idx) {
+  const key = `bg|${idx}|${top ? top.x + 'x' + top.y : ''}`; if (partCache.has(key)) return partCache.get(key);
+  const a = part(`acc${idx}`); if (!a) return null;
+  const ad = a.c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, a.c.width, a.c.height).data;
+  const cnt = new Map(); const sum = new Map();
+  for (let i = 0; i < ad.length; i += 4) { if (ad[i + 3] < 128) continue; const l = 0.3 * ad[i] + 0.59 * ad[i + 1] + 0.11 * ad[i + 2]; if (l < 60 || l > 230) continue; const q = ((ad[i] >> 4) << 8) | ((ad[i + 1] >> 4) << 4) | (ad[i + 2] >> 4); cnt.set(q, (cnt.get(q) || 0) + 1); const sm = sum.get(q) || [0, 0, 0, 0]; sm[0] += ad[i]; sm[1] += ad[i + 1]; sm[2] += ad[i + 2]; sm[3]++; sum.set(q, sm); }
+  const tq = [...cnt.entries()].sort((x, y) => y[1] - x[1])[0]; const sm = tq ? sum.get(tq[0]) : [120, 170, 230, 1]; const col = [sm[0] / sm[3], sm[1] / sm[3], sm[2] / sm[3]];
+  const rgb = (cc, f = 1) => `rgb(${Math.min(255, cc[0] * f)},${Math.min(255, cc[1] * f)},${Math.min(255, cc[2] * f)})`;
+  const c = mk(META.fw, META.fh); const g = c.getContext('2d'); g.lineJoin = 'round';
+  const cx = META.fw / 2; const ty = top ? top.y + 10 : 215; const bw = top ? top.c.width * 0.36 : 50; const bh = bw * 1.1;
+  g.lineWidth = 2.2; g.strokeStyle = 'rgb(50,45,70)';
+  g.beginPath(); g.roundRect(cx - bw / 2, ty, bw, bh, bw * 0.28); g.fillStyle = rgb(col); g.fill(); g.stroke();
+  g.beginPath(); g.roundRect(cx - bw * 0.36, ty + bh * 0.45, bw * 0.72, bh * 0.42, 6); g.fillStyle = rgb(col, 0.86); g.fill(); g.stroke(); // 앞주머니
+  g.beginPath(); g.moveTo(cx - bw * 0.3, ty + bh * 0.62); g.lineTo(cx + bw * 0.3, ty + bh * 0.62); g.lineWidth = 1.4; g.strokeStyle = 'rgba(40,40,60,0.6)'; g.stroke(); // 지퍼
+  g.beginPath(); g.roundRect(cx - 4, ty - 7, 8, 9, 3); g.fillStyle = rgb(col, 0.8); g.fill(); g.lineWidth = 1.8; g.strokeStyle = 'rgb(50,45,70)'; g.stroke(); // 손잡이
+  g.fillStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.roundRect(cx - bw * 0.36, ty + 5, bw * 0.16, bh * 0.3, 4); g.fill();
+  const r = { c, x: 0, y: 0 }; partCache.set(key, r); return r;
+}
 // 뒷모습 신발: 앞 그림에서 색(몸통·밑창·테두리·윗단)만 뽑아 와서, 뒤꿈치 모양을 새로 그린다
 // 종류: 운동화(뒤축 고리) · 하이탑 · 구두 · 장화(광택) · 리본 운동화 · 발레 슈즈 · 샌들(뒤끈) · 털 부츠(털 윗단)
 const SHOE_BACK = ['sneaker', 'hightop', 'loafer', 'boot', 'ribbon', 'boot', 'sneaker', 'flat', 'sandal', 'fur'];
@@ -414,11 +617,15 @@ export function drawChar(look, view = 'front') {
   } else {
     put(backBody(L.skin));
     // 옷은 뒷모습용으로 (앞 무늬를 지운 그림)
-    put(part(`bot${L.bot}`, 'cloth', colorOf('bot', L.bot)));
+    put(backBot(part(`bot${L.bot}`, 'cloth', colorOf('bot', L.bot)), `bot${L.bot}|${colorOf('bot', L.bot)}`));
     put(backShoe(part(`shoe${L.shoe}`, 'cloth', colorOf('shoe', L.shoe)), `shoe${L.shoe}|${colorOf('shoe', L.shoe)}`, L.shoe)); // 뒤꿈치 모습을 새로 그린다
-    put(backCloth(part(`top${L.top}`, 'cloth', colorOf('top', L.top)), `top${L.top}|${colorOf('top', L.top)}`));
+    const topP = part(`top${L.top}`, 'cloth', colorOf('top', L.top));
+    put(backTop(topP, `top${L.top}|${colorOf('top', L.top)}`, L.top, L.skin));
     acc('neck');
-    acc('back');
+    // 등에 메는 것: 망토는 등 전체를 덮고, 책가방은 가방이 보이게 새로 그린다 (날개·곰돌이 가방은 그림 그대로)
+    if (L.back === 9) put(backCape(topP, 9));
+    else if (L.back === 7) put(backBag(topP, 7));
+    else acc('back');
     put(backHead(L.skin, hc || '#7a4a36', hair(`hb${L.hair}`)));
     put(hair(`hb${L.hair}`)); // 아랫줄 머리 그림 = 뒷모습
     acc('hat'); acc('pin'); acc('hand');
