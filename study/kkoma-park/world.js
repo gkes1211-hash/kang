@@ -1874,13 +1874,13 @@ export class World {
         const rect = this.canvas.getBoundingClientRect();
         this.steerRay ||= new THREE.Raycaster(); this.steerPlane ||= new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
         const ground = (px, py) => { this.steerRay.setFromCamera(new THREE.Vector2(((px - rect.left) / rect.width) * 2 - 1, -((py - rect.top) / rect.height) * 2 + 1), this.camera); return this.steerRay.ray.intersectPlane(this.steerPlane, new THREE.Vector3()); };
-        // 처음 누른 곳의 땅과 지금 손가락 아래 땅의 차이만큼 캐릭터가 반대로 간다 (같은 카메라로 재서 카메라가 따라와도 흔들리지 않는다)
+        // 손가락을 끈 방향으로 캐릭터가 걸어간다 (누르고 있는 동안 계속, 많이 끌수록 빠르게)
         const g0 = ground(this.steer.sx, this.steer.sy); const g1 = ground(this.steer.x, this.steer.y);
         this.boost = 1;
-        if (g0 && g1) {
-          const tx = this.steer.px + (g0.x - g1.x); const tz = this.steer.pz + (g0.z - g1.z);
-          const dx = tx - this.pos.x; const dz = tz - this.pos.z; const d = Math.hypot(dx, dz);
-          if (d > 0.3) { ix += dx / d * Math.min(1, d / 1.2); iz += dz / d * Math.min(1, d / 1.2); this.target = null; this.pending = null; this.boost = Math.min(1.8, Math.max(1, d / 3)); }
+        const pd = Math.hypot(this.steer.x - this.steer.sx, this.steer.y - this.steer.sy);
+        if (g0 && g1 && pd > 12) {
+          const dx = g1.x - g0.x; const dz = g1.z - g0.z; const d = Math.hypot(dx, dz);
+          if (d > 0.01) { const k = Math.min(1, pd / 70); ix += dx / d * k; iz += dz / d * k; this.target = null; this.pending = null; this.boost = Math.min(1.5, Math.max(1, pd / 140)); }
         }
       }
       if ((ix || iz) && this.view !== 'normal') this.setView('normal');
