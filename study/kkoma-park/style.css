@@ -431,6 +431,9 @@ button.pill { pointer-events: auto; }
 /* 놀이동산 섬: 위 줄 오른쪽 칸 (공부 섬 카드와 나란히, 겹치지 않게) · 놀이기구는 두 줄로 */
 .isle-fun { grid-area: fun; justify-self: end; align-self: start; }
 .isle-fun .isle-blds { display: grid; grid-template-columns: repeat(2, auto); }
+/* 공부 섬: 건물 6개를 세 개씩 두 줄로 (칸 너비를 맞춰 반듯하게) */
+.isle-study .isle-blds { display: grid; grid-template-columns: repeat(3, auto); }
+.isle-study .isle-bld, .isle-fun .isle-bld { justify-content: center; }
 .isle-coding { grid-area: bottom; justify-self: center; max-width: calc(100% - 170px); }
 .isle-play { grid-area: left; align-self: center; }
 .isle-life { grid-area: right; align-self: center; }
