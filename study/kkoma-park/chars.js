@@ -236,52 +236,123 @@ function backCloth(p, key) {
   g.putImageData(im, 0, 0);
   const r = { c, x: p.x, y: p.y }; partCache.set(k, r); return r;
 }
-// 뒷모습 신발(뒤꿈치): 밑창(아래쪽)은 그대로 두고, 위쪽은 신발 몸통 색만 남긴다 (끈·리본·앞코·발등 무늬를 지운다)
-// 몸통 색은 위쪽에서 가장 많이 쓰인 색. 흰 끈·앞코에 밀리지 않게 흰색은 반만 센다
-function backShoe(p, key) {
+// 뒷모습 신발: 앞 그림에서 색(몸통·밑창·테두리·윗단)만 뽑아 와서, 뒤꿈치 모양을 새로 그린다
+// 종류: 운동화(뒤축 고리) · 하이탑 · 구두 · 장화(광택) · 리본 운동화 · 발레 슈즈 · 샌들(뒤끈) · 털 부츠(털 윗단)
+const SHOE_BACK = ['sneaker', 'hightop', 'loafer', 'boot', 'ribbon', 'boot', 'sneaker', 'flat', 'sandal', 'fur'];
+function backShoe(p, key, idx) {
   if (!p) return p;
   const k = `bs|${key}`; if (partCache.has(k)) return partCache.get(k);
   const w = p.c.width; const h = p.c.height;
-  const c = mk(w, h); const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(p.c, 0, 0);
-  const im = g.getImageData(0, 0, w, h); const d = im.data;
-  const A = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : d[(y * w + x) * 4 + 3]);
-  const edge = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) + Math.abs(dy) <= 2 && A(x + dx, y + dy) < 128) return true; return false; };
-  let y0 = h; let y1 = 0;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (A(x, y) >= 128) { if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  const soleY = y1 - (y1 - y0) * 0.24; // 이 아래는 밑창
-  // 리본 고리처럼 사방이 막힌 작은 구멍만 메운다 (바깥과 이어진 빈칸 = 두 신발 사이 틈은 그대로)
-  { const out = new Uint8Array(w * h); const st = [];
-    for (let x = 0; x < w; x++) st.push(x, (h - 1) * w + x); for (let y = 0; y < h; y++) st.push(y * w, y * w + w - 1);
-    while (st.length) { const j = st.pop(); if (out[j] || d[j * 4 + 3] >= 128) continue; out[j] = 1; const x = j % w; const y = (j / w) | 0;
-      if (x > 0) st.push(j - 1); if (x < w - 1) st.push(j + 1); if (y > 0) st.push(j - w); if (y < h - 1) st.push(j + w); }
-    for (let j = 0; j < w * h; j++) if (!out[j] && d[j * 4 + 3] < 128) { const i = j * 4; d[i] = d[i + 1] = d[i + 2] = 0; d[i + 3] = 255; } }
+  const d = p.c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  const A = (x, y) => d[(y * w + x) * 4 + 3] >= 128;
   const lum = (i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
-  const lums = []; for (let i = 0; i < d.length; i += 8) if (d[i + 3] >= 128) lums.push(lum(i));
-  lums.sort((a, b) => a - b); const LT = Math.min(60, (lums[lums.length >> 1] || 120) * 0.5);
-  const q = (i) => ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
-  const count = new Map(); const sum = new Map(); const upper = [];
-  const cuffY = y1 - y0 >= 60 ? y0 + (y1 - y0) * 0.3 : y0; // 목이 긴 부츠는 윗단(털·테두리)을 살린다
-  for (let y = Math.ceil(cuffY); y < soleY; y++) for (let x = 0; x < w; x++) {
-    const i = (y * w + x) * 4; if (d[i + 3] < 128 || edge(x, y)) continue;
-    upper.push(i);
-    const l = lum(i); if (l < LT) continue;
-    const mx = Math.max(d[i], d[i + 1], d[i + 2]); const mn = Math.min(d[i], d[i + 1], d[i + 2]);
-    const wgt = mx - mn < 25 && mx > 200 ? 0.5 : 1; // 흰 끈·앞코는 반만
-    const kq = q(i); count.set(kq, (count.get(kq) || 0) + wgt);
-    const sm = sum.get(kq) || [0, 0, 0, 0]; sm[0] += d[i]; sm[1] += d[i + 1]; sm[2] += d[i + 2]; sm[3] += 1; sum.set(kq, sm);
-  }
-  if (count.size) {
-    const top = [...count.entries()].sort((a, b) => b[1] - a[1])[0][0]; const sm = sum.get(top);
-    const base = [sm[0] / sm[3], sm[1] / sm[3], sm[2] / sm[3]];
-    const near = 38 ** 2;
-    for (const i of upper) {
-      const dd = (base[0] - d[i]) ** 2 + (base[1] - d[i + 1]) ** 2 + (base[2] - d[i + 2]) ** 2;
-      if (dd <= near && lum(i) >= LT) continue; // 명암은 살린다
-      d[i] = base[0]; d[i + 1] = base[1]; d[i + 2] = base[2];
+  // 두 짝 찾기: 빈 세로줄로 나뉜 덩어리
+  const colOn = []; for (let x = 0; x < w; x++) { let on = false; for (let y = 0; y < h && !on; y++) on = A(x, y); colOn.push(on); }
+  let runs = []; for (let x = 0; x < w;) { if (!colOn[x]) { x++; continue; } let e = x; while (e < w && colOn[e]) e++; runs.push([x, e - 1]); x = e; }
+  runs = runs.filter(([x0, x1]) => x1 - x0 > 6);
+  if (runs.length === 1) { const [x0, x1] = runs[0]; const m = (x0 + x1) >> 1; runs = [[x0, m - 1], [m + 1, x1]]; }
+  // 색 뽑기 (가장 많이 쓰인 색, 흰 끈·앞코는 반만 센다)
+  const domIn = (x0, x1, ya, yb, skipDark = true) => {
+    const cnt = new Map(); const sum = new Map();
+    for (let y = Math.max(0, Math.floor(ya)); y < Math.min(h, Math.ceil(yb)); y++) for (let x = x0; x <= x1; x++) {
+      const i = (y * w + x) * 4; if (d[i + 3] < 128) continue; const l = lum(i); if (skipDark && l < 45) continue;
+      const mx = Math.max(d[i], d[i + 1], d[i + 2]); const mn = Math.min(d[i], d[i + 1], d[i + 2]);
+      const wg = mx - mn < 25 && mx > 200 ? 0.5 : 1;
+      const q = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+      cnt.set(q, (cnt.get(q) || 0) + wg); const sm = sum.get(q) || [0, 0, 0, 0]; sm[0] += d[i]; sm[1] += d[i + 1]; sm[2] += d[i + 2]; sm[3]++; sum.set(q, sm);
     }
+    if (!cnt.size) return null; const top = [...cnt.entries()].sort((x, y) => y[1] - x[1])[0][0]; const sm = sum.get(top);
+    return [sm[0] / sm[3], sm[1] / sm[3], sm[2] / sm[3]];
+  };
+  let y0 = h; let y1 = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (A(x, y)) { if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const H0 = y1 - y0 + 1;
+  const [rx0, rx1] = runs[0];
+  const type = SHOE_BACK[idx] || 'sneaker';
+  const body = domIn(rx0, rx1, y0 + H0 * (type === 'fur' ? 0.35 : 0.1), y1 - H0 * 0.25) || [200, 200, 200];
+  const sole = domIn(rx0, rx1, y1 - H0 * 0.18, y1 + 1) || body;
+  const cuff = domIn(rx0, rx1, y0, y0 + H0 * 0.3) || body;
+  let dk = [0, 0, 0, 0]; for (let i = 0; i < d.length; i += 4) if (d[i + 3] >= 128 && lum(i) < 70) { dk[0] += d[i]; dk[1] += d[i + 1]; dk[2] += d[i + 2]; dk[3]++; }
+  const line = dk[3] ? `rgb(${dk[0] / dk[3]},${dk[1] / dk[3]},${dk[2] / dk[3]})` : '#3b2a2a';
+  const rgb = (c, f = 1) => `rgb(${Math.min(255, c[0] * f)},${Math.min(255, c[1] * f)},${Math.min(255, c[2] * f)})`;
+  const soleC = (Math.abs((0.3 * sole[0] + 0.59 * sole[1] + 0.11 * sole[2]) - (0.3 * body[0] + 0.59 * body[1] + 0.11 * body[2])) < 18) ? body.map((v) => v * 0.72) : sole; // 밑창이 몸통과 같으면 조금 어둡게
+  const c = mk(w, h); const g = c.getContext('2d'); g.lineJoin = 'round'; g.lineCap = 'round';
+  const lw = Math.max(1.6, H0 / 22);
+  const rr = (x, y, ww, hh, r) => { g.beginPath(); g.roundRect(x, y, ww, hh, r); };
+  for (const [bx0, bx1] of runs) {
+    // 발목이 들어가는 자리(위쪽 줄들의 가운데)를 신발 가운데로
+    let sx = 0; let sn = 0; for (let y = y0; y < y0 + H0 * 0.35; y++) for (let x = bx0; x <= bx1; x++) if (A(x, y)) { sx += x; sn++; }
+    const cx = sn ? sx / sn : (bx0 + bx1) / 2;
+    const W = (bx1 - bx0 + 1) * (type === 'boot' || type === 'fur' ? 0.86 : 0.8);
+    const bottom = y1 + 1;
+    const hF = { sneaker: 0.82, ribbon: 0.82, hightop: 1, loafer: 0.62, flat: 0.6, sandal: 0.7, boot: 1, fur: 1 }[type];
+    const top = bottom - H0 * hF;
+    const soleH = Math.max(3, H0 * (type === 'flat' || type === 'loafer' ? 0.16 : 0.2));
+    const x = cx - W / 2;
+    // 몸통(뒤축): 아래가 조금 넓고 위가 좁은 둥근 모양
+    if (type !== 'sandal') {
+      const tw = W * (type === 'boot' || type === 'fur' ? 0.9 : 0.84); const tx = cx - tw / 2; const r = Math.min(tw * 0.32, (bottom - top) * 0.4);
+      const P = new Path2D();
+      P.moveTo(x, bottom - soleH * 0.5);
+      P.lineTo(tx, top + r); P.quadraticCurveTo(tx, top, tx + r, top);
+      P.quadraticCurveTo(cx, top + (type === 'flat' || type === 'loafer' ? 3 : 2), tx + tw - r, top); // 발목 쪽이 살짝 파였다
+      P.quadraticCurveTo(tx + tw, top, tx + tw, top + r);
+      P.lineTo(x + W, bottom - soleH * 0.5); P.closePath();
+      g.fillStyle = rgb(body); g.fill(P);
+      // 명암: 가장자리는 어둡게, 가운데 세로로 밝게
+      g.save(); g.clip(P);
+      const gr = g.createLinearGradient(x, 0, x + W, 0);
+      gr.addColorStop(0, 'rgba(0,0,0,0.22)'); gr.addColorStop(0.25, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.16)'); gr.addColorStop(0.75, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.25)');
+      g.fillStyle = gr; g.fillRect(x - 2, top - 2, W + 4, bottom - top + 4);
+      if (type === 'boot') { g.fillStyle = 'rgba(255,255,255,0.55)'; rr(tx + tw * 0.18, top + (bottom - top) * 0.18, tw * 0.1, (bottom - top) * 0.45, tw * 0.05); g.fill(); } // 장화 광택
+      if (type === 'fur') { // 털 윗단 (몽글몽글한 아랫선)
+        const fy = top + (bottom - top) * 0.34; g.fillStyle = rgb(cuff); g.fillRect(tx - 2, top - 2, tw + 4, fy - top + 2);
+        g.beginPath(); for (let i = 0; i <= 4; i++) { g.moveTo(tx + tw * i / 4 + tw / 9, fy); g.arc(tx + tw * i / 4, fy, tw / 9, 0, Math.PI * 2); } g.fill();
+        g.fillStyle = 'rgba(0,0,0,0.12)'; for (let i = 0; i < 6; i++) g.fillRect(tx + tw * (0.1 + i * 0.15), top + 3, 1.5, (fy - top) * 0.6);
+      }
+      if (type === 'sneaker' || type === 'ribbon' || type === 'hightop') { // 뒤꿈치 덧댐
+        g.fillStyle = rgb(soleC); g.globalAlpha = 0.9; rr(cx - W * 0.28, bottom - soleH - (bottom - top) * 0.22, W * 0.56, (bottom - top) * 0.3, 4); g.fill(); g.globalAlpha = 1;
+      }
+      g.restore();
+      g.strokeStyle = line; g.lineWidth = lw; g.stroke(P);
+      // 발목 쪽 안감 선
+      g.beginPath(); g.moveTo(tx + tw * 0.2, top + 1.5); g.quadraticCurveTo(cx, top + 5, tx + tw * 0.8, top + 1.5); g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = lw * 0.7; g.stroke();
+      // 뒤축 고리 (운동화·하이탑)
+      if (type === 'sneaker' || type === 'hightop' || type === 'ribbon') {
+        const tH = (bottom - top) * (type === 'hightop' ? 0.36 : 0.42); const tW2 = W * 0.2;
+        rr(cx - tW2 / 2, top - tH * 0.28, tW2, tH, tW2 * 0.35); g.fillStyle = type === 'ribbon' ? rgb(body, 0.8) : rgb(soleC); g.fill(); g.strokeStyle = line; g.lineWidth = lw * 0.8; g.stroke();
+      }
+      if (type === 'hightop') { // 옆 동그라미 장식 대신 가로 띠
+        g.fillStyle = rgb(soleC); g.fillRect(tx + 1, top + (bottom - top) * 0.45, tw - 2, Math.max(2, (bottom - top) * 0.08));
+      }
+      if (type === 'ribbon') { // 뒤꿈치 작은 리본
+        const by = top + (bottom - top) * 0.25; const bs = W * 0.14; g.fillStyle = rgb(body, 0.75);
+        g.beginPath(); g.moveTo(cx, by); g.lineTo(cx - bs, by - bs * 0.7); g.lineTo(cx - bs, by + bs * 0.7); g.closePath(); g.moveTo(cx, by); g.lineTo(cx + bs, by - bs * 0.7); g.lineTo(cx + bs, by + bs * 0.7); g.closePath(); g.fill();
+        g.strokeStyle = line; g.lineWidth = lw * 0.6; g.stroke(); g.beginPath(); g.arc(cx, by, bs * 0.28, 0, Math.PI * 2); g.fill(); g.stroke();
+      }
+      if (type === 'loafer') { g.fillStyle = rgb(body, 0.7); g.fillRect(cx - W * 0.32, bottom - soleH - (bottom - top) * 0.15, W * 0.64, Math.max(1.5, lw * 0.8)); }
+    } else {
+      // 샌들: 뒤끈 하나 + 옆끈
+      const sy = bottom - soleH - (bottom - top) * 0.55;
+      rr(x + W * 0.06, sy, W * 0.88, Math.max(4, (bottom - top) * 0.26), 4); g.fillStyle = rgb(body); g.fill(); g.strokeStyle = line; g.lineWidth = lw * 0.8; g.stroke();
+      rr(cx - W * 0.09, sy, W * 0.18, bottom - soleH - sy, 2); g.fill(); g.stroke();
+    }
+    // 밑창 (뒤에서 보면 두툼한 띠)
+    rr(x - 1, bottom - soleH, W + 2, soleH, Math.min(soleH * 0.6, 6)); g.fillStyle = rgb(soleC); g.fill(); g.strokeStyle = line; g.lineWidth = lw; g.stroke();
+    g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(x + 1, bottom - soleH * 0.4, W - 2, soleH * 0.3);
   }
-  g.putImageData(im, 0, 0);
   const r = { c, x: p.x, y: p.y }; partCache.set(k, r); return r;
+}
+// 뒷모습 몸: 앞을 향한 발(발가락)이 신발 옆으로 비치지 않게, 발목 아래는 다리 폭만 남긴다
+function backBody(skin) {
+  const key = `bb|${skin}`; if (partCache.has(key)) return partCache.get(key);
+  const b = part(`body${skin}`); const w = b.c.width; const h = b.c.height;
+  const c = mk(w, h); const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b.c, 0, 0);
+  const im = g.getImageData(0, 0, w, h); const d = im.data;
+  const ay = Math.min(h - 1, Math.max(0, 292 - b.y)); // 발목 높이 (틀 기준 y=292, 신발들이 이 아래에 있다)
+  const spans = []; for (let x = 0; x < w;) { if (d[(ay * w + x) * 4 + 3] < 128) { x++; continue; } let e = x; while (e < w && d[(ay * w + e) * 4 + 3] >= 128) e++; spans.push([x, e - 1]); x = e; }
+  if (spans.length) for (let y = ay + 1; y < h; y++) for (let x = 0; x < w; x++) if (!spans.some(([a, z]) => x >= a && x <= z)) d[(y * w + x) * 4 + 3] = 0;
+  g.putImageData(im, 0, 0);
+  const p = { c, x: b.x, y: b.y }; partCache.set(key, p); return p;
 }
 // 뒷모습 머리: 머리 모양(목 위)을 머리카락 색으로 칠한다 (뒷머리 그림이 덮지 못한 틈 메우기)
 function backHead(skin, hairColor, hb = null) {
@@ -341,10 +412,10 @@ export function drawChar(look, view = 'front') {
     put(hair(`hf${L.hair}`));
     acc('eye'); acc('hat'); acc('pin'); acc('hand');
   } else {
-    put(part(`body${L.skin}`));
+    put(backBody(L.skin));
     // 옷은 뒷모습용으로 (앞 무늬를 지운 그림)
     put(part(`bot${L.bot}`, 'cloth', colorOf('bot', L.bot)));
-    put(backShoe(part(`shoe${L.shoe}`, 'cloth', colorOf('shoe', L.shoe)), `shoe${L.shoe}|${colorOf('shoe', L.shoe)}`)); // 뒤꿈치 모습
+    put(backShoe(part(`shoe${L.shoe}`, 'cloth', colorOf('shoe', L.shoe)), `shoe${L.shoe}|${colorOf('shoe', L.shoe)}`, L.shoe)); // 뒤꿈치 모습을 새로 그린다
     put(backCloth(part(`top${L.top}`, 'cloth', colorOf('top', L.top)), `top${L.top}|${colorOf('top', L.top)}`));
     acc('neck');
     acc('back');
