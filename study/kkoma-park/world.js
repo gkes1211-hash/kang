@@ -1642,24 +1642,26 @@ export class World {
       if (pinch && touches.size === 2) { const [a, b] = [...touches.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (d > 10) this.setZoom(pinch.z * (pinch.d / d)); }
     });
     const lift = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
-    this.canvas.addEventListener('pointercancel', (e) => { lift(e); this.steer = null; clearTimeout(this.steerT); down = null; });
+    this.canvas.addEventListener('pointercancel', (e) => { lift(e); this.steer = null; this.hold = null; clearTimeout(this.steerT); down = null; });
     this.canvas.addEventListener('pointerdown', (e) => {
-      if (touches.size !== 1) { this.steer = null; clearTimeout(this.steerT); return; }
+      if (touches.size !== 1) { this.steer = null; this.hold = null; clearTimeout(this.steerT); return; }
       down = { x: e.clientX, y: e.clientY };
-      // 화면을 꾹 누르고 끌면 지도를 손으로 잡아끄는 것처럼 둘러본다 (캐릭터는 제자리, 움직이면 화면이 돌아온다)
-      // 캐릭터는 왼쪽 아래 조이스틱으로 움직이고, 짧게 톡 누르면 그곳으로 걸어가거나 연다
+      // 톡: 그곳으로 걸어가거나 연다
+      // 꾹 누르고 있기: 손가락 쪽으로 계속 걸어간다 (누른 채 손가락을 옮기면 방향이 바뀐다)
+      // 바로 쓱 밀기: 지도를 손으로 잡아끄는 것처럼 둘러본다 (캐릭터는 제자리)
       clearTimeout(this.steerT);
-      this.steerT = setTimeout(() => { if (down && touches.size === 1 && this.view === 'normal') this.steer = { x: down.x, y: down.y, sx: down.x, sy: down.y }; }, 200);
+      this.steerT = setTimeout(() => { if (down && touches.size === 1 && !this.steer && this.view === 'normal' && !this.spectating) this.hold = { x: down.x, y: down.y }; }, 260);
     });
     this.canvas.addEventListener('pointermove', (e) => {
       if (!down || touches.size !== 1) return;
+      if (this.hold) { this.hold.x = e.clientX; this.hold.y = e.clientY; return; }
       if (this.steer) { this.panBy(this.steer.x, this.steer.y, e.clientX, e.clientY); this.steer.x = e.clientX; this.steer.y = e.clientY; return; }
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14 && this.view === 'normal') { clearTimeout(this.steerT); this.steer = { x: e.clientX, y: e.clientY, sx: down.x, sy: down.y }; this.panBy(down.x, down.y, e.clientX, e.clientY); }
     });
     this.canvas.addEventListener('pointerup', (e) => {
       const wasPinch = touches.size >= 2 || pinch;
       clearTimeout(this.steerT);
-      if (this.steer) { this.steer = null; lift(e); down = null; return; }
+      if (this.steer || this.hold) { this.steer = null; this.hold = null; lift(e); down = null; return; }
       lift(e);
       if (wasPinch) { down = null; return; }
       if (!down || this.spectating || this.frozen || this.paused || this.flying) return;
@@ -1695,12 +1697,16 @@ export class World {
       if (fh) this.walkTo(fh.point.x, fh.point.z, null);
     });
   }
-  // 손가락 아래 땅이 손가락을 따라오도록 보는 곳을 옮긴다 (지도 앱처럼)
-  panBy(x0, y0, x1, y1) {
+  // 화면의 한 점 아래 땅 (높이 0)
+  groundAt(px, py) {
     const rect = this.canvas.getBoundingClientRect();
     this.panRay ||= new THREE.Raycaster(); this.panPlane ||= new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-    const ground = (px, py) => { this.panRay.setFromCamera(new THREE.Vector2(((px - rect.left) / rect.width) * 2 - 1, -((py - rect.top) / rect.height) * 2 + 1), this.camera); return this.panRay.ray.intersectPlane(this.panPlane, new THREE.Vector3()); };
-    const g0 = ground(x0, y0); const g1 = ground(x1, y1);
+    this.panRay.setFromCamera(new THREE.Vector2(((px - rect.left) / rect.width) * 2 - 1, -((py - rect.top) / rect.height) * 2 + 1), this.camera);
+    return this.panRay.ray.intersectPlane(this.panPlane, new THREE.Vector3());
+  }
+  // 손가락 아래 땅이 손가락을 따라오도록 보는 곳을 옮긴다 (지도 앱처럼)
+  panBy(x0, y0, x1, y1) {
+    const g0 = this.groundAt(x0, y0); const g1 = this.groundAt(x1, y1);
     if (!g0 || !g1) return;
     if (!this.pan) { this.pan = { x: 0, z: 0 }; this.panLast = { x: this.pos.x, z: this.pos.z }; }
     this.recenter = false;
@@ -1903,6 +1909,11 @@ export class World {
       if (K.has('arrowright') || K.has('d')) ix += 1;
       if (K.has('arrowup') || K.has('w')) iz -= 1;
       if (K.has('arrowdown') || K.has('s')) iz += 1;
+      // 꾹 누르고 있으면 손가락 아래 땅 쪽으로 계속 걸어간다
+      if (this.hold) {
+        const g = this.groundAt(this.hold.x, this.hold.y);
+        if (g) { const dx = g.x - this.pos.x; const dz = g.z - this.pos.z; const d = Math.hypot(dx, dz); if (d > 0.5) { ix += dx / d; iz += dz / d; this.target = null; this.pending = null; } }
+      }
       if ((ix || iz) && this.view !== 'normal') this.setView('normal');
       if (this.frozen || this.paused) { ix = 0; iz = 0; this.target = null; }
       if (!ix && !iz && this.target) {
