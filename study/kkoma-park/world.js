@@ -1702,10 +1702,22 @@ export class World {
     const ground = (px, py) => { this.panRay.setFromCamera(new THREE.Vector2(((px - rect.left) / rect.width) * 2 - 1, -((py - rect.top) / rect.height) * 2 + 1), this.camera); return this.panRay.ray.intersectPlane(this.panPlane, new THREE.Vector3()); };
     const g0 = ground(x0, y0); const g1 = ground(x1, y1);
     if (!g0 || !g1) return;
-    const p = this.pan ||= { x: 0, z: 0 };
+    if (!this.pan) { this.pan = { x: 0, z: 0 }; this.panLast = { x: this.pos.x, z: this.pos.z }; }
+    const p = this.pan;
     p.x += g0.x - g1.x; p.z += g0.z - g1.z;
     const R = this.area === 'plaza' ? 60 : 8; const d = Math.hypot(p.x, p.z);
     if (d > R) { p.x *= R / d; p.z *= R / d; }
+  }
+  // 캐릭터가 화면 밖으로 나가려 하면 그만큼만 화면을 옮긴다
+  keepInView(lx, lz) {
+    const g = (nx, ny) => { this.panRay.setFromCamera(new THREE.Vector2(nx, ny), this.camera); return this.panRay.ray.intersectPlane(this.panPlane, new THREE.Vector3()); };
+    const c0 = g(0, 0); const xr = g(0.55, 0); const zt = g(0, 0.4); const zb = g(0, -0.5);
+    if (!c0 || !xr || !zt || !zb) return;
+    // 화면 크기는 지금 카메라로 재고, 가운데는 카메라가 가려는 곳으로 (카메라가 늦게 따라와도 넘치지 않게)
+    const ex = xr.x - c0.x; const cx = this.pos.x - lx; const cz = this.pos.z - lz;
+    if (cx > ex) this.pan.x += cx - ex; else if (cx < -ex) this.pan.x += cx + ex;
+    if (cz < zt.z - c0.z) this.pan.z += cz - (zt.z - c0.z); else if (cz > zb.z - c0.z) this.pan.z += cz - (zb.z - c0.z);
+    if (Math.hypot(this.pan.x, this.pan.z) < 0.05) { this.pan = null; this.panLast = null; }
   }
   // 보기: 'normal'(내 캐릭터 따라가기) · 'all'(섬 전체) · 섬 id(그 섬만)
   get overview() { return this.view !== 'normal'; }
@@ -1882,11 +1894,6 @@ export class World {
       if (K.has('arrowright') || K.has('d')) ix += 1;
       if (K.has('arrowup') || K.has('w')) iz -= 1;
       if (K.has('arrowdown') || K.has('s')) iz += 1;
-      // 지도를 둘러보다가 캐릭터가 움직이면 화면이 다시 캐릭터에게 돌아온다
-      if (this.pan && !this.steer && (ix || iz || this.target)) {
-        const k = Math.max(0, 1 - dt * 5); this.pan.x *= k; this.pan.z *= k;
-        if (Math.hypot(this.pan.x, this.pan.z) < 0.05) this.pan = null;
-      }
       if ((ix || iz) && this.view !== 'normal') this.setView('normal');
       if (this.frozen || this.paused) { ix = 0; iz = 0; this.target = null; }
       if (!ix && !iz && this.target) {
@@ -2023,7 +2030,14 @@ export class World {
       look = new THREE.Vector3(a.cx + (this.pos.x - a.cx) * f, 0.8, a.cz + (this.pos.z - a.cz) * f - (a.ahead ?? (f === 1 ? 4 : 1)));
       off = a.cam;
       // 화면을 끌어 지도를 둘러보는 중이면 그만큼 옮겨서 본다
-      if (this.pan) { look.x += this.pan.x; look.z += this.pan.z; }
+      // 둘러본 화면은 그대로 두고, 캐릭터가 화면 가장자리에 가까워질 때만 살살 따라간다
+      if (this.pan) {
+        const pl = this.panLast;
+        if (pl) { this.pan.x -= this.pos.x - pl.x; this.pan.z -= this.pos.z - pl.z; }
+        this.panLast = { x: this.pos.x, z: this.pos.z };
+        if (!this.steer) this.keepInView(look.x + this.pan.x, look.z + this.pan.z);
+        look.x += this.pan.x; look.z += this.pan.z;
+      }
     }
     const k = (this.view !== 'normal' || this.spectating === 'plaza') && !this.flying ? 1 : (this.camera.aspect < 1 ? 1.45 : 1) * (this.flying ? 1 : this.zoom);
     const want = new THREE.Vector3(look.x + off[0] * k, look.y + off[1] * k, look.z + off[2] * k);
