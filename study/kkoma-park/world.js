@@ -1870,7 +1870,21 @@ export class World {
       if (K.has('arrowright') || K.has('d')) ix += 1;
       if (K.has('arrowup') || K.has('w')) iz -= 1;
       if (K.has('arrowdown') || K.has('s')) iz += 1;
-      if (this.steer && !this.spectating) {
+      // 마을에서는 카메라가 돌아가 있으면 방향키도 카메라 기준으로 (위 = 화면 안쪽)
+      const orb = this.area === 'plaza' ? this.orbit || 0 : 0;
+      if (orb && (ix || iz)) { const c = Math.cos(orb); const s = Math.sin(orb); [ix, iz] = [ix * c + iz * s, -ix * s + iz * c]; }
+      if (this.steer && !this.spectating && this.area === 'plaza') {
+        // 마을: 캐릭터 뒤에서 보는 3D 게임처럼. 좌우로 끌면 몸과 화면이 함께 돌고, 위로 끌면 앞으로, 아래로 끌면 뒤로 걷는다
+        const ddx = this.steer.x - this.steer.sx; const ddy = this.steer.y - this.steer.sy;
+        const amt = (v, dead, full) => Math.sign(v) * Math.min(1, Math.max(0, Math.abs(v) - dead) / full);
+        const kx = amt(ddx, 16, 90); const kf = amt(-ddy, 16, 80);
+        this.boost = 1;
+        if (kx || kf) { this.target = null; this.pending = null; }
+        if (kx && !this.frozen && !this.paused) this.orbit = (this.orbit || 0) - kx * 1.7 * dt;
+        const o = this.orbit || 0; const fx = -Math.sin(o); const fz = -Math.cos(o);
+        if (kf) { ix += fx * kf; iz += fz * kf; }
+        else if (kx && !this.frozen && !this.paused) { let d = Math.atan2(fx, fz) - this.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); this.rot += d * Math.min(1, dt * 10); }
+      } else if (this.steer && !this.spectating) {
         const rect = this.canvas.getBoundingClientRect();
         this.steerRay ||= new THREE.Raycaster(); this.steerPlane ||= new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
         const ground = (px, py) => { this.steerRay.setFromCamera(new THREE.Vector2(((px - rect.left) / rect.width) * 2 - 1, -((py - rect.top) / rect.height) * 2 + 1), this.camera); return this.steerRay.ray.intersectPlane(this.steerPlane, new THREE.Vector3()); };
@@ -2018,11 +2032,19 @@ export class World {
       const f = a.follow ?? 1;
       look = new THREE.Vector3(a.cx + (this.pos.x - a.cx) * f, 0.8, a.cz + (this.pos.z - a.cz) * f - (a.ahead ?? (f === 1 ? 4 : 1)));
       off = a.cam;
+      if (area === 'plaza') {
+        // 끌어서 돌린 만큼 카메라가 캐릭터 뒤로 돌아간다 (부드럽게 따라 돈다)
+        const o = this.orbit || 0; let cd = o - (this.camO ?? o); cd = Math.atan2(Math.sin(cd), Math.cos(cd));
+        this.camO = (this.camO ?? o) + cd * Math.min(1, dt * 9);
+        const so = Math.sin(this.camO); const co = Math.cos(this.camO); const ah = a.ahead ?? 4;
+        look = new THREE.Vector3(this.pos.x - so * ah, 0.8, this.pos.z - co * ah);
+        off = [a.cam[2] * so, a.cam[1], a.cam[2] * co];
+      }
     }
     const k = (this.view !== 'normal' || this.spectating === 'plaza') && !this.flying ? 1 : (this.camera.aspect < 1 ? 1.45 : 1) * (this.flying ? 1 : this.zoom);
     const want = new THREE.Vector3(look.x + off[0] * k, look.y + off[1] * k, look.z + off[2] * k);
     if (this.snapCamera) { this.camera.position.copy(want); this.snapCamera = false; }
-    else this.camera.position.lerp(want, Math.min(1, dt * 6));
+    else this.camera.position.lerp(want, Math.min(1, dt * (area === 'plaza' && this.view === 'normal' && !this.flying ? 12 : 6)));
     this.camera.lookAt(look);
     this.camYaw = Math.atan2(this.camera.position.x - look.x, this.camera.position.z - look.z);
     // 해는 보고 있는 곳을 따라다니며 그림자를 만든다
