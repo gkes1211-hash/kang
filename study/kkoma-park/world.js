@@ -1880,7 +1880,7 @@ export class World {
         const kx = amt(ddx, 16, 90); const kf = amt(-ddy, 16, 80);
         this.boost = 1;
         if (kx || kf) { this.target = null; this.pending = null; }
-        if (kx && !this.frozen && !this.paused) this.orbit = (this.orbit || 0) - kx * 1.7 * dt;
+        if (kx && !this.frozen && !this.paused) this.orbit = (this.orbit || 0) - kx * 1.1 * dt;
         const o = this.orbit || 0; const fx = -Math.sin(o); const fz = -Math.cos(o);
         if (kf) { ix += fx * kf; iz += fz * kf; }
         else if (kx && !this.frozen && !this.paused) { let d = Math.atan2(fx, fz) - this.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); this.rot += d * Math.min(1, dt * 10); }
@@ -2035,7 +2035,7 @@ export class World {
       if (area === 'plaza') {
         // 끌어서 돌린 만큼 카메라가 캐릭터 뒤로 돌아간다 (부드럽게 따라 돈다)
         const o = this.orbit || 0; let cd = o - (this.camO ?? o); cd = Math.atan2(Math.sin(cd), Math.cos(cd));
-        this.camO = (this.camO ?? o) + cd * Math.min(1, dt * 9);
+        this.camO = (this.camO ?? o) + cd * Math.min(1, dt * 2.2); // 화면은 캐릭터보다 천천히 따라 돌아서 어지럽지 않게
         const so = Math.sin(this.camO); const co = Math.cos(this.camO); const ah = a.ahead ?? 4;
         look = new THREE.Vector3(this.pos.x - so * ah, 0.8, this.pos.z - co * ah);
         off = [a.cam[2] * so, a.cam[1], a.cam[2] * co];
@@ -2044,7 +2044,7 @@ export class World {
     const k = (this.view !== 'normal' || this.spectating === 'plaza') && !this.flying ? 1 : (this.camera.aspect < 1 ? 1.45 : 1) * (this.flying ? 1 : this.zoom);
     const want = new THREE.Vector3(look.x + off[0] * k, look.y + off[1] * k, look.z + off[2] * k);
     if (this.snapCamera) { this.camera.position.copy(want); this.snapCamera = false; }
-    else this.camera.position.lerp(want, Math.min(1, dt * (area === 'plaza' && this.view === 'normal' && !this.flying ? 12 : 6)));
+    else this.camera.position.lerp(want, Math.min(1, dt * 6));
     this.camera.lookAt(look);
     this.camYaw = Math.atan2(this.camera.position.x - look.x, this.camera.position.z - look.z);
     // 해는 보고 있는 곳을 따라다니며 그림자를 만든다
