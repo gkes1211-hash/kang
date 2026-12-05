@@ -250,14 +250,24 @@ function ensureWorld() {
     <div class="m-emoji">🖥️</div><h2>3D 화면을 그릴 힘이 모자라요</h2>
     <p>이 기기의 그래픽 메모리가 부족해서 마을이 보이지 않아요.<br>① 다른 탭(특히 꼬마 탐험대가 두 개 열려 있으면 하나)과 다른 앱을 닫고<br>② 아래 버튼을 눌러 주세요. 모은 열쇠와 도장은 그대로 있어요.</p>`, [['🔄 다시 불러오기', () => { try { sessionStorage.removeItem('kkoma.lost'); } catch { /* 무시 */ } location.reload(); }, 'ok']]) });
   world.onZoom = (z) => store.set('zoom', z.toFixed(2));
+  let cardsT = 0;
   world.onOverview = (on, v) => {
     const b = $('overview'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
     $('stamps').hidden = on;
     // 섬 전체 → "돌아가기"(내 캐릭터 쪽으로), 섬 하나 → "전체"(섬 전체로)
     const toAll = v !== 'all';
     b.querySelector('small').textContent = toAll ? '전체' : '돌아가기'; b.title = toAll ? '섬 전체 보기' : '내 캐릭터 쪽으로 돌아가기';
-    showIsleCards(v === 'all');
-    if (v === 'all') toast('🗺️ 가고 싶은 건물 이름을 누르면 바로 가요! 섬 이름을 누르면 그 섬을 크게 볼 수 있어요.', 4200);
+    // 섬 전체: 처음 한 번만 안내 글을 먼저 보여 주고, 글이 사라지면 건물 이름 카드를 띄운다 (다음부터는 바로)
+    clearTimeout(cardsT); showIsleCards(false);
+    if (v === 'all') {
+      const tipKey = `ovtip.${me.name}`;
+      if (store.get(tipKey, '')) showIsleCards(true);
+      else {
+        store.set(tipKey, '1');
+        toast('🗺️ 가고 싶은 건물 이름을 누르면 바로 가요! 섬 이름을 누르면 그 섬을 크게 볼 수 있어요.', 2800);
+        cardsT = setTimeout(() => { if (world.view === 'all') showIsleCards(true); }, 3000);
+      }
+    }
     else if (on) toast('🏠 가고 싶은 건물을 누르면 그 건물 앞으로 바로 가요. 🗺️ 전체를 누르면 다른 섬도 볼 수 있어요.', 4200);
   };
   // 놀이기구·점프 소리
