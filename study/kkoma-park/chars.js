@@ -179,8 +179,9 @@ function bodyWithFace(skin, face) {
   }
   const p = { c, x: b.x, y: b.y }; partCache.set(key, p); return p;
 }
-// 뒷모습 옷·신발: 앞모습 그림에서 앞쪽 무늬(리본·단추·옷깃·신발 앞코)를 지운다.
-// 가장자리 테두리는 그대로 두고, 안쪽은 많이 쓰인 색(25% 넘는 색: 줄무늬 같은 큰 무늬)만 남겨 가장 가까운 색으로 채운다
+// 뒷모습 옷: 앞모습 그림에서 앞쪽 무늬(리본·단추·옷깃·그림)만 지우고, 주름·명암·큰 무늬(체크·줄무늬)·소매 선은 살린다.
+// 많이 쓰인 색(팔레트)과 비슷한 점은 그대로 두고, 동떨어진 색(작은 무늬)만 가장 가까운 팔레트 색으로 바꾼다.
+// 단추·옷깃이 있는 가운데 줄은 안쪽 검은 선도 지운다.
 function backCloth(p, key) {
   if (!p) return p;
   const k = `bk|${key}`; if (partCache.has(k)) return partCache.get(k);
@@ -189,30 +190,55 @@ function backCloth(p, key) {
   const im = g.getImageData(0, 0, w, h); const d = im.data;
   const A = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : d[(y * w + x) * 4 + 3]);
   const edge = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) + Math.abs(dy) <= 2 && A(x + dx, y + dy) < 128) return true; return false; };
-  // 안쪽 색 세기 (비슷한 색끼리 묶어서)
   const q = (i) => ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+  // 앞이 열린 옷(재킷·카디건)은 가운데 구멍으로 속옷이 보인다 → 등에는 구멍이 없으니 메운다 (색은 아래에서 등 색으로)
+  { let bx0 = w; let bx1 = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] >= 128) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; }
+    const m0 = bx0 + (bx1 - bx0) * 0.3; const m1 = bx0 + (bx1 - bx0) * 0.7;
+    for (let y = Math.round(h * 0.15); y < h; y++) {
+      let l0 = -1; let r0 = -1; for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] >= 128) { if (l0 < 0) l0 = x; r0 = x; }
+      if (l0 < 0) continue;
+      for (let x = Math.max(l0, Math.ceil(m0)); x <= Math.min(r0, m1); x++) { const i = (y * w + x) * 4; if (d[i + 3] < 128) { d[i] = d[i + 1] = d[i + 2] = 0; d[i + 3] = 255; } }
+    } }
+  // 테두리 선으로 볼 어두운 정도: 옷 자체가 어두우면(남색 재킷 등) 더 낮춘다
+  const lums = []; for (let i = 0; i < d.length; i += 16) if (d[i + 3] >= 128) lums.push(0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]);
+  lums.sort((x, y) => x - y); const LT = Math.min(60, (lums[lums.length >> 1] || 120) * 0.5);
   const count = new Map(); const sum = new Map(); let total = 0; const inner = [];
+  // 옷이 실제로 있는 가로 범위 (가운데 줄을 찾으려고)
+  let x0 = w; let x1 = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = (y * w + x) * 4; if (d[i + 3] < 128 || edge(x, y)) continue;
-    const l = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]; inner.push(i);
-    if (l < 60) continue; // 안쪽 검은 선은 세지 않는다
+    const i = (y * w + x) * 4; if (d[i + 3] < 128) continue;
+    if (x < x0) x0 = x; if (x > x1) x1 = x;
+    if (edge(x, y)) continue;
+    inner.push([i, x, y]);
+    const l = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+    if (l < LT) continue; // 검은 선은 팔레트에 넣지 않는다
     const key2 = q(i); count.set(key2, (count.get(key2) || 0) + 1); total += 1;
     const sm = sum.get(key2) || [0, 0, 0]; sm[0] += d[i]; sm[1] += d[i + 1]; sm[2] += d[i + 2]; sum.set(key2, sm);
   }
   if (!total) { const r = { c, x: p.x, y: p.y }; partCache.set(k, r); return r; }
   const sorted = [...count.entries()].sort((a, b) => b[1] - a[1]);
-  const keep = sorted.filter(([, n], j) => j === 0 || n / total >= 0.25).map(([key2, n]) => sum.get(key2).map((v) => v / n));
-  for (const i of inner) {
-    let best = keep[0]; let bd = Infinity;
-    for (const col of keep) { const dd = (col[0] - d[i]) ** 2 + (col[1] - d[i + 1]) ** 2 + (col[2] - d[i + 2]) ** 2; if (dd < bd) { bd = dd; best = col; } }
+  const pal = sorted.filter(([, n], j) => j === 0 || n / total >= 0.12).slice(0, 4).map(([key2, n]) => sum.get(key2).map((v) => v / n));
+  const cx0 = x0 + (x1 - x0) * 0.3; const cx1 = x0 + (x1 - x0) * 0.7; // 단추·옷깃·가슴 그림이 있는 가운데
+  const dist = (col, i) => (col[0] - d[i]) ** 2 + (col[1] - d[i + 1]) ** 2 + (col[2] - d[i + 2]) ** 2;
+  const nearest = (cols, i) => { let best = cols[0]; let bd = Infinity; for (const col of cols) { const dd = dist(col, i); if (dd < bd) { bd = dd; best = col; } } return [best, bd]; };
+  // 양옆(소매·옆구리)에도 있는 색만 등에 남긴다: 가운데에만 있는 색(셔츠 앞섶·단추·그림)은 앞쪽 무늬
+  const side = pal.map(() => 0); let sideN = 0;
+  for (const [i, x] of inner) { if (x >= cx0 && x <= cx1) continue; if (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2] < LT) continue; side[pal.indexOf(nearest(pal, i)[0])] += 1; sideN += 1; }
+  let back = pal.filter((_, j) => sideN && side[j] / sideN >= 0.2); if (!back.length) back = [pal[0]];
+  const near = 70 ** 2; // 이만큼 가까우면 주름·명암으로 보고 그대로 둔다
+  for (const [i, x] of inner) {
+    if (x < cx0 || x > cx1) continue; // 양옆(소매의 색동·줄무늬 등)은 그대로
+    const [best, bd] = nearest(back, i);
+    const l = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+    if (bd <= near && l >= LT) continue;
     d[i] = best[0]; d[i + 1] = best[1]; d[i + 2] = best[2];
   }
   g.putImageData(im, 0, 0);
   const r = { c, x: p.x, y: p.y }; partCache.set(k, r); return r;
 }
 // 뒷모습 머리: 머리 모양(목 위)을 머리카락 색으로 칠한다 (뒷머리 그림이 덮지 못한 틈 메우기)
-function backHead(skin, hairColor) {
-  const key = `bh|${skin}|${hairColor}`;
+function backHead(skin, hairColor, hb = null) {
+  const key = `bh|${skin}|${hairColor}|${hb ? hb.c.width + 'x' + hb.y : ''}`;
   if (partCache.has(key)) return partCache.get(key);
   const b = part(`body${skin}`); const w = b.c.width; const h = b.c.height;
   const src = b.c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
@@ -220,8 +246,16 @@ function backHead(skin, hairColor) {
   const rowW = []; for (let y = 0; y < h; y++) { let n = 0; for (let x = 0; x < w; x++) if (src[(y * w + x) * 4 + 3] > 0) n++; rowW.push(n); }
   const hw = Math.max(...rowW.slice(0, h >> 1)); let neck = h >> 2; while (neck < h && rowW[neck] >= hw * 0.5) neck++;
   const c = mk(w, neck); const g = c.getContext('2d'); const im = g.createImageData(w, neck); const d = im.data; const t = hex(hairColor);
+  // 뒷머리 그림이 있는 줄에서는 그 그림의 가로 범위 안만 칠한다 (밖으로 나온 귀는 살색 그대로)
+  const span = new Map();
+  if (hb) {
+    const hd = hb.c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, hb.c.width, hb.c.height).data;
+    for (let yy = 0; yy < hb.c.height; yy++) { let l0 = -1; let r0 = -1; for (let xx = 0; xx < hb.c.width; xx++) if (hd[(yy * hb.c.width + xx) * 4 + 3] > 40) { if (l0 < 0) l0 = xx; r0 = xx; } if (l0 >= 0) span.set(hb.y + yy - b.y, [hb.x + l0 - b.x, hb.x + r0 - b.x]); }
+  }
   for (let i = 0; i < w * neck * 4; i += 4) {
     if (!src[i + 3]) continue;
+    const px = (i >> 2) % w; const py = (i >> 2) / w | 0; const sp = span.get(py);
+    if (sp && (px < sp[0] - 2 || px > sp[1] + 2)) continue;
     const l = (0.3 * src[i] + 0.59 * src[i + 1] + 0.11 * src[i + 2]) / 255;
     const f = l < 0.45 ? 0.45 : 0.78 + (l - 0.8) * 0.6; // 테두리는 어둡게, 안쪽은 머리색
     for (let k = 0; k < 3; k++) d[i + k] = Math.max(0, Math.min(255, t[k] * f));
@@ -263,11 +297,11 @@ export function drawChar(look, view = 'front') {
     put(part(`body${L.skin}`));
     // 옷은 뒷모습용으로 (앞 무늬를 지운 그림)
     put(part(`bot${L.bot}`, 'cloth', colorOf('bot', L.bot)));
-    put(backCloth(part(`shoe${L.shoe}`, 'cloth', colorOf('shoe', L.shoe)), `shoe${L.shoe}|${colorOf('shoe', L.shoe)}`));
+    put(part(`shoe${L.shoe}`, 'cloth', colorOf('shoe', L.shoe))); // 신발은 뒤에서 봐도 비슷해서 앞 그림 그대로 (색이 바뀌지 않게)
     put(backCloth(part(`top${L.top}`, 'cloth', colorOf('top', L.top)), `top${L.top}|${colorOf('top', L.top)}`));
     acc('neck');
     acc('back');
-    put(backHead(L.skin, hc || '#7a4a36'));
+    put(backHead(L.skin, hc || '#7a4a36', hair(`hb${L.hair}`)));
     put(hair(`hb${L.hair}`)); // 아랫줄 머리 그림 = 뒷모습
     acc('hat'); acc('pin'); acc('hand');
   }
