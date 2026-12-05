@@ -186,7 +186,18 @@ const RENDER = {
       frame.className = 'pz-frame'; frame.title = G.name;
       frame.setAttribute('allow', 'camera; microphone; autoplay; fullscreen');
       frame.src = `../../pe/${pz.game}/?kkoma=${pz.goal}`;
+      // 같은 사이트의 게임 화면이라 모양을 살짝 맞춰 준다: 낮은 화면에서도 시작 단추가 늘 보이게
+      frame.addEventListener('load', () => {
+        try {
+          const d = frame.contentDocument; if (!d || d.getElementById('kkoma-fit')) return;
+          // 게임 페이지는 보안 규칙 때문에 글로 넣은 스타일을 막는다 → 같은 사이트의 CSS 파일로 붙인다
+          const st = d.createElement('link'); st.id = 'kkoma-fit'; st.rel = 'stylesheet'; st.href = '../common/kkoma-embed.css';
+          d.head.append(st);
+        } catch { /* 다른 사이트면 그대로 */ }
+      });
       stage.append(frame);
+      // 게임은 화면 전체를 쓴다 (태블릿 가로 화면에서도 시작 단추가 가려지지 않게)
+      api.card.classList.add('pz-playing'); api.card.parentElement?.classList.add('pz-playing');
       tip.textContent = `${G.how} 게임 화면에서 시작 단추를 누르고, 카메라를 허락해 주세요.`;
     });
   },
