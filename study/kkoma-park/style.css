@@ -349,22 +349,48 @@ button.pill { pointer-events: auto; }
 .zoom .overview small { font-size: 12px; margin-top: 2px; }
 .zoom .overview.on { background: var(--gold); }
 .zoom button:active, .zoom-row button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--brown); }
-.guide { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 8; width: min(760px, 94vw); display: flex; gap: 14px; align-items: stretch; background: var(--cream); border: 6px solid var(--brown); border-radius: 28px; padding: 14px; box-shadow: 0 8px 0 var(--brown); animation: rise .35s ease-out; }
+/* 🧭 토리 대장의 섬마을 안내: 화면 한가운데 큰 카드 (장마다 뒤 화면이 그 섬으로 날아간다) */
+.guide { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 14px; box-sizing: border-box; background: rgba(40, 24, 10, 0.38); }
 .guide[hidden] { display: none; }
-@keyframes rise { from { transform: translate(-50%, 30px); opacity: 0; } }
-.g-face { flex: none; width: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--gold); border: 4px solid var(--brown); border-radius: 22px; }
-.g-face span { font-size: 54px; line-height: 1.1; animation: nod 1.4s ease-in-out infinite; }
+.gb { width: min(860px, 100%); max-height: 100%; overflow: auto; box-sizing: border-box; background: var(--cream); border: 5px solid var(--brown); border-radius: 28px; box-shadow: 0 8px 0 var(--brown); padding: 18px 22px 16px; display: flex; flex-direction: column; gap: 12px; color: var(--brown); animation: rise .35s ease-out; }
+@keyframes rise { from { transform: translateY(30px); opacity: 0; } }
+.gb-top { display: flex; gap: 14px; align-items: center; }
+.g-face { flex: none; width: 84px; height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--gold); border: 4px solid var(--brown); border-radius: 22px; }
+.g-face span { font-size: 44px; line-height: 1.1; animation: nod 1.4s ease-in-out infinite; }
 @keyframes nod { 50% { transform: rotate(-8deg) translateY(-3px); } }
-.g-face small { font-size: 15px; }
-.g-body { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.g-body p { margin: 0; font-size: clamp(19px, 3.6vw, 25px); line-height: 1.45; min-height: 3em; }
-.g-btns { display: flex; align-items: center; gap: 8px; margin-top: auto; }
-.g-btns span { margin-right: auto; color: var(--muted); font-size: 16px; }
-.g-btns button { border: 4px solid var(--brown); border-radius: 16px; background: #fff; font-size: 20px; padding: 6px 14px; box-shadow: 0 4px 0 var(--brown); }
-.g-btns button.ok { background: var(--green); font-size: 22px; }
-.g-btns #g-voice { width: 48px; padding: 6px 0; }
+.g-face small { font-size: 13px; }
+.gb-say { flex: 1; position: relative; margin: 0; min-height: 2.9em; background: #fff; border: 3px solid var(--brown); border-radius: 18px; padding: 10px 14px; font-size: clamp(17px, 2.2vw, 22px); line-height: 1.45; }
+.gb-say::before { content: ''; position: absolute; left: -12px; top: 28px; border: 9px solid transparent; border-right-color: var(--brown); border-left: 0; }
+.gb-body { display: flex; flex-direction: column; gap: 12px; }
+.gb-h { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.gb-h b { background: var(--c); color: #fff; border-radius: 999px; padding: 4px 18px; font-size: clamp(20px, 2.6vw, 28px); text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
+.gb-h span { font-size: 16px; opacity: 0.8; }
+.gb-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.gb-b { display: flex; align-items: center; gap: 8px; background: #fff; border: 3px solid var(--brown); border-left: 9px solid var(--bc); border-radius: 14px; padding: 7px 10px; font-size: 17px; }
+.gb-b i { font-style: normal; font-size: 26px; }
+.gb-b div { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.gb-b small { font-size: 13.5px; opacity: 0.75; }
+.gb-steps { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; background: #fff3c4; border-radius: 16px; padding: 8px 10px; font-size: 17px; text-align: center; }
+.gb-steps em { font-style: normal; background: #fff; border: 2px solid var(--brown); border-radius: 12px; padding: 3px 10px; }
+.gb-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gb-dots { display: flex; gap: 6px; margin-right: auto; }
+.gb-dots i { width: 12px; height: 12px; border-radius: 50%; background: #e3d3b5; border: 2px solid var(--brown); transition: width .2s; }
+.gb-dots i.on { background: var(--brown); width: 26px; border-radius: 8px; }
+.gb-foot button { border: 4px solid var(--brown); border-radius: 16px; background: #fff; font: inherit; font-size: 19px; padding: 6px 14px; box-shadow: 0 4px 0 var(--brown); color: var(--brown); }
+.gb-foot button.ok { background: var(--green); }
+.gb-foot button.skip { font-size: 17px; }
+.gb-foot button[hidden] { display: none; }
+.gb-foot button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--brown); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .zoom[hidden] { display: none; }
-@media (max-width: 560px) { .g-face { width: 70px; } .g-face span { font-size: 40px; } .g-btns button { font-size: 17px; padding: 5px 10px; } }
+@media (max-width: 600px) {
+  .gb { padding: 12px; gap: 9px; border-radius: 22px; }
+  .g-face { width: 60px; height: 60px; } .g-face span { font-size: 32px; } .g-face small { font-size: 11px; }
+  .gb-grid { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .gb-b { font-size: 15px; padding: 5px 7px; } .gb-b i { font-size: 21px; } .gb-b small { font-size: 12px; }
+  .gb-steps { font-size: 14px; } .gb-foot button { font-size: 16px; padding: 5px 10px; }
+  .gb-dots i { width: 9px; height: 9px; } .gb-dots i.on { width: 18px; }
+}
 
 /* ---------- 블록 코딩 프로그램 (버그 탐정 · 실행 결과 맞히기) ---------- */
 .bp-wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 6px 0 10px; padding: 12px; border-radius: 18px; background: #f3efe6; border: 4px solid var(--brown); max-height: 46vh; overflow: auto; }
