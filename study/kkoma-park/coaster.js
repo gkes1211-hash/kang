@@ -89,6 +89,7 @@ export function buildCoaster(W, area, isLand) {
     if (i > T.iLoop0 && i < T.iLoop1) continue;
     if (i > T.iHelix0 - 10 && i < hTop) continue; // 회오리 윗바퀴는 가운데 기둥에 매단다
     if ((i < T.iTun0 - 30 || i > T.iTun1 + 30) && overTunnel(p[i])) continue; // 별 터널을 뚫지 않게
+    if (Math.abs(p[i].x - 115) < 1.6 && p[i].z < -93 && p[i].z > -97.5) continue; // 🚗 범퍼카 가는 길: 오르막 밑으로 지나갈 틈
     last = i;
     const land = isLand(p[i].x, p[i].z); const y0 = land ? 0 : -0.8; const h = p[i].y - 0.35 - y0;
     legs.push([p[i].x, y0 + h / 2, p[i].z, h]);

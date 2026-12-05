@@ -1090,6 +1090,15 @@ export class World {
     this.vikingBuilt = buildViking(this, area, (x, z) => !!islandAt(x, z, 0.03));
     this.wheelBuilt = buildWheel(this, area);
     this.bumperBuilt = buildBumper(this, area);
+    // 🪧 범퍼카 가는 길 표지판: 나무 화살표가 진짜 방향을 가리킨다 (화면을 돌려도 맞게)
+    const wayPost = (x, z, tx, tz) => {
+      this.P(box(0.18, 2.6, 0.18), '#7a4a24', x, 1.3, z); this.addObstacle(area, { x, z, r: 0.3 });
+      const g = new THREE.Group(); g.position.set(x, 2.05, z); g.rotation.y = Math.atan2(-(tz - z), tx - x); this.add(g);
+      g.add(at(part(box(1.7, 0.5, 0.14), '#38a6ff'), 0.85, 0, 0));
+      const head = at(part(new THREE.ConeGeometry(0.42, 0.6, 4), '#38a6ff'), 1.98, 0, 0); head.rotation.z = -Math.PI / 2; g.add(head);
+      const t = makeSprite(['🚗 범퍼카'], 0.7, { size: 48, bg: '#ffffff' }); t.position.set(x, 3.1, z); this.add(t);
+    };
+    wayPost(106.4, -79.4, 112.6, -84); wayPost(111.3, -93.2, 118.6, -95);
     // 나무: 섬 안쪽, 길·건물·광장·빈 땅을 피해서
     const free = (x, z, pad = 2.6) => {
       const isl = islandAt(x, z, 0.1); if (!isl) return false;
