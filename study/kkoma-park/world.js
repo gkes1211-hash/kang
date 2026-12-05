@@ -1508,7 +1508,7 @@ export class World {
     if (this.overview) this.setOverview(false);
     if (this.riding) this.stopRide();
     this.vy = null; this.h = 0;
-    this.area = area;
+    this.area = area; this.pan = null;
     const p = spawn || (area === 'plaza' ? PLAZA_SPAWN : { x: a.cx - a.hw + 4.5, z: a.cz + (area === 'balloon' ? 5 : 3.5) });
     this.pos.set(p.x + (Math.random() - 0.5) * 2.4, 0, p.z + (Math.random() - 0.5) * 2);
     this.collide(area, this.pos);
@@ -1646,15 +1646,15 @@ export class World {
     this.canvas.addEventListener('pointerdown', (e) => {
       if (touches.size !== 1) { this.steer = null; clearTimeout(this.steerT); return; }
       down = { x: e.clientX, y: e.clientY };
-      // 화면을 꾹 누르고 끌면 지도를 손으로 잡아끄는 것처럼: 아래로 끌면 캐릭터가 위쪽으로 가고 맵이 같이 움직인다
-      // 짧게 톡 누르면 그곳으로 걸어가거나 연다
+      // 화면을 꾹 누르고 끌면 지도를 손으로 잡아끄는 것처럼 둘러본다 (캐릭터는 제자리, 움직이면 화면이 돌아온다)
+      // 캐릭터는 왼쪽 아래 조이스틱으로 움직이고, 짧게 톡 누르면 그곳으로 걸어가거나 연다
       clearTimeout(this.steerT);
-      this.steerT = setTimeout(() => { if (down && touches.size === 1 && this.view === 'normal') this.steer = { x: down.x, y: down.y, sx: down.x, sy: down.y, px: this.pos.x, pz: this.pos.z }; }, 200);
+      this.steerT = setTimeout(() => { if (down && touches.size === 1 && this.view === 'normal') this.steer = { x: down.x, y: down.y, sx: down.x, sy: down.y }; }, 200);
     });
     this.canvas.addEventListener('pointermove', (e) => {
       if (!down || touches.size !== 1) return;
-      if (this.steer) { this.steer.x = e.clientX; this.steer.y = e.clientY; return; }
-      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14 && this.view === 'normal') { clearTimeout(this.steerT); this.steer = { x: e.clientX, y: e.clientY, sx: down.x, sy: down.y, px: this.pos.x, pz: this.pos.z }; }
+      if (this.steer) { this.panBy(this.steer.x, this.steer.y, e.clientX, e.clientY); this.steer.x = e.clientX; this.steer.y = e.clientY; return; }
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14 && this.view === 'normal') { clearTimeout(this.steerT); this.steer = { x: e.clientX, y: e.clientY, sx: down.x, sy: down.y }; this.panBy(down.x, down.y, e.clientX, e.clientY); }
     });
     this.canvas.addEventListener('pointerup', (e) => {
       const wasPinch = touches.size >= 2 || pinch;
@@ -1695,13 +1695,25 @@ export class World {
       if (fh) this.walkTo(fh.point.x, fh.point.z, null);
     });
   }
+  // 손가락 아래 땅이 손가락을 따라오도록 보는 곳을 옮긴다 (지도 앱처럼)
+  panBy(x0, y0, x1, y1) {
+    const rect = this.canvas.getBoundingClientRect();
+    this.panRay ||= new THREE.Raycaster(); this.panPlane ||= new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const ground = (px, py) => { this.panRay.setFromCamera(new THREE.Vector2(((px - rect.left) / rect.width) * 2 - 1, -((py - rect.top) / rect.height) * 2 + 1), this.camera); return this.panRay.ray.intersectPlane(this.panPlane, new THREE.Vector3()); };
+    const g0 = ground(x0, y0); const g1 = ground(x1, y1);
+    if (!g0 || !g1) return;
+    const p = this.pan ||= { x: 0, z: 0 };
+    p.x += g0.x - g1.x; p.z += g0.z - g1.z;
+    const R = this.area === 'plaza' ? 60 : 8; const d = Math.hypot(p.x, p.z);
+    if (d > R) { p.x *= R / d; p.z *= R / d; }
+  }
   // 보기: 'normal'(내 캐릭터 따라가기) · 'all'(섬 전체) · 섬 id(그 섬만)
   get overview() { return this.view !== 'normal'; }
   setOverview(on) { this.setView(on ? 'all' : 'normal'); }
   setView(v) {
     if (v !== 'normal' && (this.area !== 'plaza' || this.spectating)) v = 'normal';
     if (v === this.view) return;
-    this.view = v;
+    this.view = v; this.pan = null;
     const on = v !== 'normal';
     const D = this.viewDist(v);
     // 섬 하나를 볼 때는 건물 이름표를 건물 위로 크게, 섬 전체를 볼 때는 섬 이름표만
@@ -1870,32 +1882,10 @@ export class World {
       if (K.has('arrowright') || K.has('d')) ix += 1;
       if (K.has('arrowup') || K.has('w')) iz -= 1;
       if (K.has('arrowdown') || K.has('s')) iz += 1;
-      // 마을에서는 카메라가 돌아가 있으면 방향키도 카메라 기준으로 (위 = 화면 안쪽)
-      const orb = this.area === 'plaza' ? this.orbit || 0 : 0;
-      if (orb && (ix || iz)) { const c = Math.cos(orb); const s = Math.sin(orb); [ix, iz] = [ix * c + iz * s, -ix * s + iz * c]; }
-      if (this.steer && !this.spectating && this.area === 'plaza') {
-        // 마을: 캐릭터 뒤에서 보는 3D 게임처럼. 좌우로 끌면 몸과 화면이 함께 돌고, 위로 끌면 앞으로, 아래로 끌면 뒤로 걷는다
-        const ddx = this.steer.x - this.steer.sx; const ddy = this.steer.y - this.steer.sy;
-        const amt = (v, dead, full) => Math.sign(v) * Math.min(1, Math.max(0, Math.abs(v) - dead) / full);
-        const kx = amt(ddx, 16, 90); const kf = amt(-ddy, 16, 80);
-        this.boost = 1;
-        if (kx || kf) { this.target = null; this.pending = null; }
-        if (kx && !this.frozen && !this.paused) this.orbit = (this.orbit || 0) - kx * 1.1 * dt;
-        const o = this.orbit || 0; const fx = -Math.sin(o); const fz = -Math.cos(o);
-        if (kf) { ix += fx * kf; iz += fz * kf; }
-        else if (kx && !this.frozen && !this.paused) { let d = Math.atan2(fx, fz) - this.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); this.rot += d * Math.min(1, dt * 10); }
-      } else if (this.steer && !this.spectating) {
-        const rect = this.canvas.getBoundingClientRect();
-        this.steerRay ||= new THREE.Raycaster(); this.steerPlane ||= new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-        const ground = (px, py) => { this.steerRay.setFromCamera(new THREE.Vector2(((px - rect.left) / rect.width) * 2 - 1, -((py - rect.top) / rect.height) * 2 + 1), this.camera); return this.steerRay.ray.intersectPlane(this.steerPlane, new THREE.Vector3()); };
-        // 손가락을 끈 방향으로 캐릭터가 걸어간다 (누르고 있는 동안 계속, 많이 끌수록 빠르게)
-        const g0 = ground(this.steer.sx, this.steer.sy); const g1 = ground(this.steer.x, this.steer.y);
-        this.boost = 1;
-        const pd = Math.hypot(this.steer.x - this.steer.sx, this.steer.y - this.steer.sy);
-        if (g0 && g1 && pd > 12) {
-          const dx = g1.x - g0.x; const dz = g1.z - g0.z; const d = Math.hypot(dx, dz);
-          if (d > 0.01) { const k = Math.min(1, pd / 70); ix += dx / d * k; iz += dz / d * k; this.target = null; this.pending = null; this.boost = Math.min(1.5, Math.max(1, pd / 140)); }
-        }
+      // 지도를 둘러보다가 캐릭터가 움직이면 화면이 다시 캐릭터에게 돌아온다
+      if (this.pan && !this.steer && (ix || iz || this.target)) {
+        const k = Math.max(0, 1 - dt * 5); this.pan.x *= k; this.pan.z *= k;
+        if (Math.hypot(this.pan.x, this.pan.z) < 0.05) this.pan = null;
       }
       if ((ix || iz) && this.view !== 'normal') this.setView('normal');
       if (this.frozen || this.paused) { ix = 0; iz = 0; this.target = null; }
@@ -1920,7 +1910,7 @@ export class World {
       const len = Math.hypot(ix, iz);
       let moving = false;
       if (len > 0.05) {
-        const sp = 5.4 * Math.min(1, len) * (this.steer ? this.boost || 1 : 1); // 지도를 멀리 끌면 조금 빨리 따라간다
+        const sp = 5.4 * Math.min(1, len);
         const before = this.pos.clone();
         this.pos.x += (ix / Math.max(1, len)) * sp * dt;
         this.pos.z += (iz / Math.max(1, len)) * sp * dt;
@@ -2032,19 +2022,13 @@ export class World {
       const f = a.follow ?? 1;
       look = new THREE.Vector3(a.cx + (this.pos.x - a.cx) * f, 0.8, a.cz + (this.pos.z - a.cz) * f - (a.ahead ?? (f === 1 ? 4 : 1)));
       off = a.cam;
-      if (area === 'plaza') {
-        // 끌어서 돌린 만큼 카메라가 캐릭터 뒤로 돌아간다 (부드럽게 따라 돈다)
-        const o = this.orbit || 0; let cd = o - (this.camO ?? o); cd = Math.atan2(Math.sin(cd), Math.cos(cd));
-        this.camO = (this.camO ?? o) + cd * Math.min(1, dt * 2.2); // 화면은 캐릭터보다 천천히 따라 돌아서 어지럽지 않게
-        const so = Math.sin(this.camO); const co = Math.cos(this.camO); const ah = a.ahead ?? 4;
-        look = new THREE.Vector3(this.pos.x - so * ah, 0.8, this.pos.z - co * ah);
-        off = [a.cam[2] * so, a.cam[1], a.cam[2] * co];
-      }
+      // 화면을 끌어 지도를 둘러보는 중이면 그만큼 옮겨서 본다
+      if (this.pan) { look.x += this.pan.x; look.z += this.pan.z; }
     }
     const k = (this.view !== 'normal' || this.spectating === 'plaza') && !this.flying ? 1 : (this.camera.aspect < 1 ? 1.45 : 1) * (this.flying ? 1 : this.zoom);
     const want = new THREE.Vector3(look.x + off[0] * k, look.y + off[1] * k, look.z + off[2] * k);
     if (this.snapCamera) { this.camera.position.copy(want); this.snapCamera = false; }
-    else this.camera.position.lerp(want, Math.min(1, dt * 6));
+    else this.camera.position.lerp(want, this.steer ? 1 : Math.min(1, dt * 6));
     this.camera.lookAt(look);
     this.camYaw = Math.atan2(this.camera.position.x - look.x, this.camera.position.z - look.z);
     // 해는 보고 있는 곳을 따라다니며 그림자를 만든다

@@ -366,7 +366,7 @@ function startGame(how) {
   show('screen-game');
   world.resize();
   $('net').hidden = how !== 'online';
-  if (TOUCH) $('help').textContent = '👆 화면을 꾹 누른 채 위로 끌면 앞으로 걷고, 좌우로 끌면 몸과 화면이 함께 돌아요. 톡 누르면 그곳으로 가거나 문·상자를 열어요. ⤴️ 버튼으로 점프!';
+  if (TOUCH) $('help').textContent = '👆 왼쪽 아래 동그라미(조이스틱)로 움직여요. 화면을 끌면 지도를 둘러볼 수 있어요. 톡 누르면 그곳으로 가거나 문·상자를 열어요. ⤴️ 버튼으로 점프!';
   $('help').classList.remove('gone');
   setTimeout(() => $('help').classList.add('gone'), 9000);
   world.addGuide(GUIDE_LOOK, '🧭 토리 대장');
@@ -393,7 +393,7 @@ const gbIsle = (id, where) => { const isl = ISLANDS.find((i) => i.id === id); re
 const gbSubs = (id) => `<div class="gb-grid">${SUBJECTS.filter((s) => s.island === id).map((s) => gbB(s.emoji, s.name, `${s.short} · ${s.host} ${s.hostName}`, s.color, s.id)).join('')}</div>`;
 function guidePages() {
   const n = (id) => SUBJECTS.filter((s) => s.island === id).length;
-  const move = TOUCH ? '톡 누르면 그곳으로 걸어가요 · 꾹 누른 채 위로 끌면 앞으로, 좌우로 끌면 빙글 돌아요' : '방향키로 움직이거나 가고 싶은 곳을 마우스로 눌러요';
+  const move = TOUCH ? '조이스틱으로 움직이거나 톡 눌러 그곳으로 걸어가요 · 화면을 끌면 지도를 둘러봐요' : '방향키로 움직이거나 가고 싶은 곳을 마우스로 눌러요';
   const isles = ISLANDS.filter((i) => i.id !== 'hub');
   return [
     ['👋', `안녕, ${me.name}! 나는 꼬마 탐험대의 대장 토리야. 섬마을을 한 바퀴 같이 둘러볼까? 다 아는 친구는 건너뛰고 시작을 눌러도 돼!`, 'all',
