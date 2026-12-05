@@ -424,10 +424,13 @@ button.pill { pointer-events: auto; }
 .job-book span.got { filter: none; opacity: 1; background: var(--gold); border: 3px solid var(--brown); }
 
 /* ---------- 섬 전체 보기: 섬마다 건물 이름 카드 (섬 방향대로 화면 가장자리에) ---------- */
-.isle-cards { position: absolute; inset: 0; z-index: 4; pointer-events: none; box-sizing: border-box; padding: 70px 12px 14px; display: grid; grid-template-columns: minmax(0, auto) 1fr minmax(0, auto); grid-template-rows: auto 1fr auto; grid-template-areas: "top top top" "left mid right" "bottom bottom bottom"; gap: 10px; }
+.isle-cards { position: absolute; inset: 0; z-index: 4; pointer-events: none; box-sizing: border-box; padding: 70px 12px 14px; display: grid; grid-template-columns: minmax(0, auto) 1fr minmax(0, auto); grid-template-rows: auto 1fr auto; grid-template-areas: "top top fun" "left mid right" "bottom bottom bottom"; gap: 10px; }
 .isle-cards[hidden] { display: none; }
 .isle-card { pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 10px 10px; border-radius: 22px; background: rgba(255, 248, 234, 0.93); border: 4px solid var(--c); box-shadow: 0 5px 0 rgba(91, 58, 30, 0.35); min-width: 0; }
-.isle-study { grid-area: top; justify-self: center; max-width: calc(100% - 320px); }
+.isle-study { grid-area: top; justify-self: center; align-self: start; max-width: 100%; }
+/* 놀이동산 섬: 위 줄 오른쪽 칸 (공부 섬 카드와 나란히, 겹치지 않게) · 놀이기구는 두 줄로 */
+.isle-fun { grid-area: fun; justify-self: end; align-self: start; }
+.isle-fun .isle-blds { display: grid; grid-template-columns: repeat(2, auto); }
 .isle-coding { grid-area: bottom; justify-self: center; max-width: calc(100% - 170px); }
 .isle-play { grid-area: left; align-self: center; }
 .isle-life { grid-area: right; align-self: center; }
@@ -442,7 +445,8 @@ button.pill { pointer-events: auto; }
 .isle-bld:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--brown); }
 /* 좁은 화면: 위·아래 카드를 넓게, 양옆 카드는 좁게 */
 @media (max-width: 760px) {
-  .isle-cards { padding: 64px 8px 10px; gap: 6px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "top top" "left right" "mid mid" "bottom bottom"; grid-template-rows: auto auto 1fr auto; }
+  .isle-cards { padding: 64px 8px 10px; gap: 6px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "top top" "fun fun" "left right" "mid mid" "bottom bottom"; grid-template-rows: auto auto auto 1fr auto; }
+  .isle-fun { justify-self: center; }
   .isle-study { max-width: 100%; }
   .isle-coding { max-width: 100%; margin-right: 64px; justify-self: stretch; }
   .isle-bld { padding: 4px 8px; font-size: 15px; }
@@ -653,8 +657,6 @@ button.pill { pointer-events: auto; }
 .stage-card:not([disabled]):active { transform: translateY(3px); box-shadow: 0 2px 0 var(--c, #e8574d); }
 
 /* 🎡 놀이동산 섬 카드 (섬 전체 보기) */
-.isle-fun { position: absolute; top: 70px; right: 12px; }
-@media (max-width: 760px) { .isle-fun { position: static; grid-column: 1 / -1; justify-self: end; } }
 .m-small { font-size: 0.85em; opacity: 0.8; }
 /* 🎢 롤러코스터 타는 화면 */
 .cst-ui { position: absolute; inset: 0; pointer-events: none; z-index: 6; font-family: inherit; }
