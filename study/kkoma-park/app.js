@@ -384,9 +384,12 @@ function startGame(how) {
 // ---------------- 안내하는 탐험대장 토리 ----------------
 const GUIDE_LOOK = { v: 4, skin: 1, face: 0, hair: 0, top: 0, bot: 0, shoe: 0, hat: 0, pin: -1, eye: -1, neck: -1, back: 7, hand: -1, pet: 'none', job: 'none' }; // 야구모자 탐험대장
 // 장마다: [토리 얼굴, 토리가 하는 말, 뒤 화면(섬 보기), 카드 내용 HTML]
-const gbB = (emoji, name, sub, c) => `<div class="gb-b" style="--bc:${c}"><i>${emoji}</i><div><b>${esc(name)}</b><small>${sub}</small></div></div>`;
-const gbIsle = (id, where) => { const isl = ISLANDS.find((i) => i.id === id); return `<div class="gb-h" style="--c:${isl.color || '#c98a52'}"><b>${isl.emoji} ${isl.name}</b><span>${where}</span></div>`; };
-const gbSubs = (id) => `<div class="gb-grid">${SUBJECTS.filter((s) => s.island === id).map((s) => gbB(s.emoji, s.name, `${s.short} · ${s.host} ${s.hostName}`, s.color)).join('')}</div>`;
+// go 가 있으면 누를 수 있는 칸: 누르면 안내를 닫고 그곳으로 바로 간다
+const gbB = (emoji, name, sub, c, go = '') => go
+  ? `<button type="button" class="gb-b go" data-go="${go}" style="--bc:${c}"><i>${emoji}</i><div><b>${esc(name)}</b><small>${sub}</small></div><em>👉</em></button>`
+  : `<div class="gb-b" style="--bc:${c}"><i>${emoji}</i><div><b>${esc(name)}</b><small>${sub}</small></div></div>`;
+const gbIsle = (id, where) => { const isl = ISLANDS.find((i) => i.id === id); return `<div class="gb-h" style="--c:${isl.color || '#c98a52'}"><b>${isl.emoji} ${isl.name}</b><span>${where} · 👆 칸을 누르면 바로 가요</span></div>`; };
+const gbSubs = (id) => `<div class="gb-grid">${SUBJECTS.filter((s) => s.island === id).map((s) => gbB(s.emoji, s.name, `${s.short} · ${s.host} ${s.hostName}`, s.color, s.id)).join('')}</div>`;
 function guidePages() {
   const n = (id) => SUBJECTS.filter((s) => s.island === id).length;
   const move = TOUCH ? '가고 싶은 곳을 손가락으로 톡 누르면 걸어가요' : '방향키로 움직이거나 가고 싶은 곳을 마우스로 눌러요';
@@ -394,8 +397,8 @@ function guidePages() {
   return [
     ['👋', `안녕, ${me.name}! 나는 꼬마 탐험대의 대장 토리야. 섬마을을 한 바퀴 같이 둘러볼까? 다 아는 친구는 건너뛰고 시작을 눌러도 돼!`, 'all',
       `<div class="gb-h" style="--c:#e09b3d"><b>🏝️ 꼬마 탐험대 섬마을</b><span>섬 ${ISLANDS.length}개 · 건물 ${SUBJECTS.length}개 · 놀이기구 ${Object.keys(RIDES).length}개</span></div>
-      <div class="gb-grid">${isles.map((i) => gbB(i.emoji, i.name, i.id === 'fun' ? '열쇠로 놀이기구 타기' : SUBJECTS.filter((s) => s.island === i.id).map((s) => s.short).join('·'), i.color)).join('')}${gbB('⛲', '분수 광장', '한가운데 · 🎈 열기구 언덕', '#a0724a')}</div>
-      <div class="gb-steps">이렇게 놀아요: <em>🏠 건물에 들어가기</em>→<em>🎁 보물 상자 퀴즈 3개</em>→<em>🗝️ 열쇠 받기</em>→<em>📒 도장 쾅!</em></div>`],
+      <div class="gb-grid">${isles.map((i) => gbB(i.emoji, i.name, i.id === 'fun' ? '열쇠로 놀이기구 타기' : SUBJECTS.filter((s) => s.island === i.id).map((s) => s.short).join('·'), i.color, `page:${i.id}`)).join('')}${gbB('⛲', '분수 광장', '한가운데 · 🎈 열기구 언덕', '#a0724a', 'balloon')}</div>
+      <div class="gb-steps">👆 섬을 누르면 그 섬 안내로 넘어가요 · 이렇게 놀아요: <em>🏠 건물에 들어가기</em>→<em>🎁 보물 상자 퀴즈 3개</em>→<em>🗝️ 열쇠 받기</em>→<em>📒 도장 쾅!</em></div>`],
     ['🗺️', '여기는 섬마을 한가운데 분수 광장이야. 나무다리를 건너면 다른 섬으로 갈 수 있어. 길을 모르겠으면 오른쪽 아래 전체 단추를 눌러 봐!', 'normal',
       `<div class="gb-h" style="--c:#a0724a"><b>⛲ 분수 광장</b><span>모든 다리가 여기서 시작해요</span></div>
       <div class="gb-grid">${gbB('🚶', '걸어가기', move, '#7bd65b')}${gbB('⤴️', '점프', TOUCH ? '⤴️ 점프 단추' : '스페이스바 또는 ⤴️ 점프 단추', '#48b4e8')}${gbB('🗺️', '전체 보기', '건물 이름을 누르면 바로 가요', '#ffd23f')}${gbB('🧭', '토리 대장', '광장에서 나를 누르면 이 안내를 다시 봐요', '#e09b3d')}${gbB('📒', '탐험 수첩', '모은 도장을 볼 수 있어요', '#ff8a7a')}${gbB('👕', '꾸미기', '옷과 모습을 바꿔요', '#b06cf0')}</div>`],
@@ -412,18 +415,19 @@ function guidePages() {
       <div class="gb-steps">🧱 <em>순서</em> · <em>반복</em> · <em>조건</em>을 블록으로 익혀요 · 새 건물도 곧 생겨요!</div>`],
     ['🎡', '놀이동산 섬은 모은 열쇠 1개로 놀이기구를 하나 탈 수 있어. 타는 동안 반짝이는 보석을 눌러 모아 봐!', 'fun',
       `${gbIsle('fun', '생활 섬 위쪽 무지개다리를 건너요')}
-      <div class="gb-grid">${Object.values(RIDES).map((r) => gbB(r.emoji, r.name, `💎 ${r.spot}`, '#ff7ac8')).join('')}${gbB('🛍️', '기념품 가게', '보석으로 꾸미기 사기', '#9b6cf0')}</div>
+      <div class="gb-grid">${Object.entries(RIDES).map(([id, r]) => gbB(r.emoji, r.name, `💎 ${r.spot}`, '#ff7ac8', id)).join('')}${gbB('🛍️', '기념품 가게', '보석으로 꾸미기 사기', '#9b6cf0', 'shop')}</div>
       <div class="gb-steps">🎟️ 매표소에서 <em>자유이용권 (열쇠 ${PASS_PRICE}개)</em>을 사면 그날 하루 마음껏 타요${gameMode() === 'online' ? ' · 🧑‍🤝‍🧑 친구랑 같이 타기도 돼요' : ''}</div>`],
     ['🎈', `도장을 ${STAMPS_TO_FLY}개 모으면 분수 광장 옆 언덕의 열기구를 타고 하늘로 날아갈 수 있어. 자, 이제 출발하자!`, 'normal',
       `<div class="gb-h" style="--c:#ff6b8b"><b>🎈 마지막 모험</b><span>열쇠와 도장을 모아 봐요</span></div>
-      <div class="gb-grid">${gbB('🗝️', '열쇠', '놀이기구 타기 · 꾸미기 열기', '#ffd23f')}${gbB('📒', '도장', `${STAMPS_TO_FLY}개 모으면 열기구 출발`, '#ff8a7a')}${gbB('🎈', '열기구 탈출장', '분수 광장 옆 언덕', '#ff6b8b')}${gbB('👕', '특별한 꾸미기', '날개·왕관이 열쇠로 열려요', '#b06cf0')}${gbB('💎', '보석', '기념품 가게에서 써요', '#38a6ff')}${gbB('🧭', '모르겠으면?', '언제든 토리 대장에게 와요', '#e09b3d')}</div>`],
+      <div class="gb-grid">${gbB('🗝️', '열쇠', '놀이기구 타기 · 꾸미기 열기', '#ffd23f')}${gbB('📒', '도장', `${STAMPS_TO_FLY}개 모으면 열기구 출발`, '#ff8a7a')}${gbB('🎈', '열기구 탈출장', '분수 광장 옆 언덕', '#ff6b8b', 'balloon')}${gbB('👕', '특별한 꾸미기', '날개·왕관이 열쇠로 열려요', '#b06cf0')}${gbB('💎', '보석', '기념품 가게에서 써요', '#38a6ff')}${gbB('🧭', '모르겠으면?', '언제든 토리 대장에게 와요', '#e09b3d')}</div>`],
   ];
 }
 let guideState = null;
-function runGuide(first = false) {
+function runGuide(first = false, start = 0) {
   if (!world || guideState) return;
   if (world.external || coaster) return; // 놀이기구를 타는 중에는 열지 않는다
-  guideState = { i: 0, pages: guidePages(), first, view0: world.view };
+  const pages = guidePages();
+  guideState = { i: Math.max(0, Math.min(pages.length - 1, start)), pages, first, view0: world.view };
   world.paused = true; prompt(null); world.keysDown.clear();
   world.guideTalk(true);
   $('settings').hidden = true; $('emotes').hidden = true; hideToast();
@@ -437,7 +441,7 @@ function showGuideLine() {
   $('guide').querySelector('.g-face span').textContent = face;
   $('g-body').innerHTML = body;
   $('g-step').textContent = `${g.i + 1} / ${g.pages.length}`;
-  $('g-dots').innerHTML = g.pages.map((_, k) => `<i class="${k === g.i ? 'on' : ''}"></i>`).join('');
+  $('g-dots').innerHTML = g.pages.map((pg, k) => `<button type="button" class="${k === g.i ? 'on' : ''}" data-k="${k}" aria-label="${k + 1}장" title="${pg[0]}"></button>`).join('');
   $('g-prev').hidden = g.i === 0;
   $('g-next').textContent = g.i === g.pages.length - 1 ? '출발! 🚀' : '다음 ▶';
   if (world.view !== view) world.setView(view); // 뒤 화면이 그 섬으로 날아간다
@@ -450,7 +454,7 @@ function showGuideLine() {
   speak(text);
   sfx.pop();
 }
-function endGuide() {
+function endGuide(going = false) {
   const g = guideState; if (!g) return;
   clearInterval(g.typer);
   guideState = null;
@@ -462,11 +466,28 @@ function endGuide() {
   store.set(`guided.${me.name}`, 'yes');
   store.set(`ovtip.${me.name}`, '1'); // 섬 전체 보기 안내도 들은 셈
   // 처음: 섬 전체 보기에서 가고 싶은 건물 고르기 · 다시 보기: 원래 보던 화면으로
-  world.setView(g.first ? 'all' : g.view0 === 'all' ? 'all' : 'normal');
+  world.setView(going ? 'normal' : g.first ? 'all' : g.view0 === 'all' ? 'all' : 'normal');
 }
 const guideGo = (d) => { const g = guideState; if (!g) return; if (g.i + d < 0) return; if (g.i + d >= g.pages.length) { endGuide(); return; } g.i += d; showGuideLine(); };
 $('g-next').addEventListener('click', () => guideGo(1));
 $('g-prev').addEventListener('click', () => guideGo(-1));
+$('g-dots').addEventListener('click', (e) => { const k = e.target.closest('[data-k]')?.dataset.k; const g = guideState; if (g && k != null) { g.i = +k; showGuideLine(); } });
+// 칸 누르기: 섬 → 그 섬 안내 장으로 · 건물·놀이기구 → 안내를 닫고 그곳으로 바로
+$('g-body').addEventListener('click', (e) => {
+  const go = e.target.closest('[data-go]')?.dataset.go; const g = guideState; if (!go || !g) return;
+  if (go.startsWith('page:')) { const k = g.pages.findIndex((pg) => pg[2] === go.slice(5)); if (k >= 0) { g.i = k; showGuideLine(); } return; }
+  endGuide(true); sfx.pop();
+  if (go === 'shop') goShop();
+  else if (RIDES[go]) { const r = RIDES[go]; world.goTo('plaza', r.exit); toast(`${r.emoji} ${r.name} 타는 곳에 왔어요!`, 2600); }
+  else world.quickTravel(go);
+});
+// 🧭 언제든 열기: 지금 있는 섬의 장부터 보여 준다
+$('guide-btn').addEventListener('click', () => {
+  if (!world || world.area !== 'plaza') { runGuide(false); return; }
+  const isl = islandAt(world.pos.x, world.pos.z, 0.1)?.id;
+  const k = isl && isl !== 'hub' ? guidePages().findIndex((pg) => pg[2] === isl) : 0;
+  runGuide(false, Math.max(0, k));
+});
 $('g-skip').addEventListener('click', endGuide);
 $('g-voice').addEventListener('click', () => { const g = guideState; if (g) speakNow(g.pages[g.i][1]); });
 addEventListener('keydown', (e) => {
