@@ -48,9 +48,9 @@ function playNote(n, when = 0, dur = 0.38) { note(NOTE_HZ[n], dur, 'triangle', 0
 // 퍼즐 열기. 결과: onSolved({wrong, hints}) / onClose()
 // hearts: 🧡 조심 하트 (퀴즈형 문제에서만). onWrong({counted}) 가 { hearts, note, lost } 를 돌려주면 그대로 보여 준다
 // ------------------------------------------------------------
-const QUIZ = new Set(['choice', 'listen', 'number', 'order', 'spell', 'ox', 'match', 'sort', 'clock']); // 막 누르면 맞힐 수 있는 문제들
+export const QUIZ = new Set(['choice', 'listen', 'number', 'order', 'spell', 'ox', 'match', 'sort', 'clock']); // 막 누르면 맞힐 수 있는 문제들
 export const HEARTS = 5;
-export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSolved, onWrong = () => {}, onClose, solvedBefore = false, voice = true, look = null, hearts = null, heartTip = false }) {
+export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSolved, onWrong = () => {}, onClose, solvedBefore = false, voice = true, look = null, hearts = null }) {
   unlockAudio();
   hush();
   if ((pz.type === 'choice' || pz.type === 'ox') && !pz.hint) { const c = clueOf(pz); if (c) pz = { ...pz, hint: c }; }
@@ -152,7 +152,6 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
   if (pz.prog && pz.type !== 'bug') body.append(renderProg(pz.prog));
   const R = RENDER[pz.type] || RENDER.choice;
   R(pz, api);
-  if (strict && heartTip) say('🧡 조심 하트 5개! 틀리면 하나씩 깨지고, 다 깨지면 🗝️ 열쇠 1개가 날아가요.\n천천히 읽고 풀어요. 모르면 💡 힌트를 봐요!', 'hint');
   if (voice && grade <= 2 && pz.type !== 'listen' && pz.type !== 'melody') setTimeout(() => readBtn.click(), 250);
   return { close };
 }

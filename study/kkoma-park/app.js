@@ -10,7 +10,7 @@ import { DropRide, DROP_EXIT, DROP_STATION, DROP_GEM_SPOT } from './drop.js';
 import { BumperRide, BUMPER_EXIT, BUMPER_STATION, BUMPER_GEM_SPOT, BUMPER_SEATS } from './bumper.js';
 import { GIFTS, GIFT, GIFT_CATS, cleanGift } from './gifts.js';
 import { ISLANDS, islandAt } from './islands.js';
-import { openPuzzle, HEARTS } from './puzzles.js';
+import { openPuzzle, HEARTS, QUIZ } from './puzzles.js';
 import { Host, Client, EMOTES, cleanName } from './net.js';
 import { randomLook, cleanLook, CATS, MAX_PETS, loadChars, charsReady, drawChar, charBox, drawThumb, drawPet, SKINS, FACES, HAIRS, TOPS, BOTTOMS, SHOES, ACCS, PART_KINDS, partPrice, partOpen, partName, shopOrder, SHOP, migrateOwned } from './chars.js';
 loadChars().catch(() => {});
@@ -879,11 +879,29 @@ function enterZone(subj, jobId = null, stagePick = null) {
   if (!z || z.taken || stagePick != null) {
     const stage = stagePick ?? (prog.stage[subj] | 0);
     const puzzles = subj === 'job' ? jobPuzzles(jobId, me.grade) : puzzlesFor(subj, me.grade, stage);
-    z = zones[subj] = { puzzles, solved: [false, false, false], wrong: 0, hints: 0, taken: false, stage, job: jobId };
+    // 🧡 조심 하트는 새 문제를 시작할 때만 5개로 채운다 (들락날락해도 그대로)
+    z = zones[subj] = { puzzles, solved: [false, false, false], wrong: 0, hints: 0, taken: false, stage, job: jobId, hearts: HEARTS, fresh: true };
     resetZoneView(subj);
   }
-  z.hearts = HEARTS; // 🧡 조심 하트는 건물에 들어올 때마다 5개로 다시 채운다
   world.goTo(area);
+  const heartsOn = z.puzzles.some((p) => QUIZ.has(p.type || 'choice')); // 하트가 붙는 퀴즈가 있는 방만
+  if (heartsOn && z.fresh) {
+    // 방에 들어오면 먼저 하트 규칙을 알려 주고, 그다음 선생님 인사
+    z.fresh = false;
+    const say = `조심 하트 ${HEARTS}개를 줄게요! 대충 막 누르다 틀리면 하트가 하나씩 깨지고, 다 깨지면 열쇠 1개가 날아가요. 문제를 천천히 읽고 열심히 풀어 봐요!`;
+    modal(`<div class="m-emoji">${'🧡'.repeat(HEARTS)}</div><h2>조심 하트 ${HEARTS}개!</h2>
+      <p>대충 막 누르다 <b>틀리면 하트가 하나씩 깨져요.</b><br>하트가 <b>다 깨지면 🗝️ 열쇠 1개</b>가 날아가요!</p>
+      <p>📖 문제를 천천히 읽고 열심히 풀어 봐요.<br>💡 정말 모르겠으면 힌트를 봐요. 힌트를 본 뒤에는 틀려도 하트가 안 깨져요.</p>`,
+    [['알겠어요! 열심히 풀게요 💪', () => greetZone(subj, z, true), 'ok']]);
+    speak(say);
+    return;
+  }
+  z.fresh = false;
+  greetZone(subj, z, heartsOn);
+}
+
+function greetZone(subj, z, heartsOn) {
+  const area = `zone:${subj}`;
   const s = SUBJECT[subj];
   const times = prog.stamps[subj] | 0;
   if (subj === 'job') {
@@ -896,7 +914,7 @@ function enterZone(subj, jobId = null, stagePick = null) {
   if (sn) world.setBoardText(area, `${sn[(z.stage | 0) % sn.length].length > 16 ? sn[(z.stage | 0) % sn.length].split(' ')[0] : sn[(z.stage | 0) % sn.length]} · 상자 3개를 열면 다음 단계! · ${me.grade}학년`);
   else if (s.stages) world.setBoardText(area, `스테이지 ${(z.stage | 0) + 1} · 상자 3개를 열면 다음 스테이지! · ${me.grade}학년`);
   else world.setBoardText(area, times ? `도장 ✅ · 또 깨면 열쇠 하나 더! · ${me.grade}학년` : `보물 상자 3개를 열면 열쇠! · ${me.grade}학년`);
-  toast(`${s.host} ${s.hostName}: "${s.hello}"`, 5200);
+  toast(`${s.host} ${s.hostName}: "${s.hello}"${heartsOn ? ` · 🧡 하트 ${z.hearts}개 남았어요` : ''}`, 5200);
   speak(s.hello);
 }
 
@@ -925,7 +943,6 @@ function openPz(pz, { title, color, onSolved, zone = null }) {
     onSolved: (st) => { bgm.duck(1); world.paused = false; prompt(world.near); onSolved(st); },
     onWrong: (info) => heartWrong(zone, info || {}),
     hearts: zone ? zone.hearts : null,
-    heartTip: !!zone && !store.get(`hearttip.${me.name}`, '') && (store.set(`hearttip.${me.name}`, '1'), true),
     onClose: () => { bgm.duck(1); world.paused = false; prompt(world.near); },
   });
   $('puzzle').querySelector('.pz-icon[aria-label="힌트 보기"]')?.addEventListener('click', () => sendEv({ kind: 'hint' }));
