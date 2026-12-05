@@ -1703,21 +1703,30 @@ export class World {
     const g0 = ground(x0, y0); const g1 = ground(x1, y1);
     if (!g0 || !g1) return;
     if (!this.pan) { this.pan = { x: 0, z: 0 }; this.panLast = { x: this.pos.x, z: this.pos.z }; }
+    this.recenter = false;
     const p = this.pan;
     p.x += g0.x - g1.x; p.z += g0.z - g1.z;
     const R = this.area === 'plaza' ? 60 : 8; const d = Math.hypot(p.x, p.z);
     if (d > R) { p.x *= R / d; p.z *= R / d; }
   }
-  // 캐릭터가 화면 밖으로 나가려 하면 그만큼만 화면을 옮긴다
-  keepInView(lx, lz) {
-    const g = (nx, ny) => { this.panRay.setFromCamera(new THREE.Vector2(nx, ny), this.camera); return this.panRay.ray.intersectPlane(this.panPlane, new THREE.Vector3()); };
-    const c0 = g(0, 0); const xr = g(0.55, 0); const zt = g(0, 0.4); const zb = g(0, -0.5);
-    if (!c0 || !xr || !zt || !zb) return;
-    // 화면 크기는 지금 카메라로 재고, 가운데는 카메라가 가려는 곳으로 (카메라가 늦게 따라와도 넘치지 않게)
-    const ex = xr.x - c0.x; const cx = this.pos.x - lx; const cz = this.pos.z - lz;
-    if (cx > ex) this.pan.x += cx - ex; else if (cx < -ex) this.pan.x += cx + ex;
-    if (cz < zt.z - c0.z) this.pan.z += cz - (zt.z - c0.z); else if (cz > zb.z - c0.z) this.pan.z += cz - (zb.z - c0.z);
-    if (Math.hypot(this.pan.x, this.pan.z) < 0.05) { this.pan = null; this.panLast = null; }
+  // 둘러본 화면:
+  // - 캐릭터가 화면 가운데 쪽으로 걸어가면 화면은 가만히 (가운데에 오면 다시 평소처럼 따라간다)
+  // - 가운데에서 멀어지는 쪽으로 걸어가 바깥쪽에 닿으면 화면이 캐릭터보다 빠르게 부드럽게 미끄러져 캐릭터를 가운데로 데려온다
+  keepInView(mx, mz, dt) {
+    const p = this.pan; const dx = -p.x; const dz = -p.z; // 화면 가운데에서 본 캐릭터 위치
+    if (Math.hypot(dx, dz) < 0.6) { this.pan = null; this.panLast = null; this.recenter = false; return; }
+    const moving = Math.hypot(mx, mz) > 1e-4;
+    if (moving) {
+      const g = (nx, ny) => { this.panRay.setFromCamera(new THREE.Vector2(nx, ny), this.camera); return this.panRay.ray.intersectPlane(this.panPlane, new THREE.Vector3()); };
+      const c0 = g(0, 0); const xr = g(0.45, 0); const zt = g(0, 0.3); const zb = g(0, -0.4);
+      if (c0 && xr && zt && zb) {
+        const ex = xr.x - c0.x;
+        const out = Math.abs(dx) > ex || dz < zt.z - c0.z || dz > zb.z - c0.z;
+        const away = mx * dx + mz * dz > 0;
+        if (out && away) this.recenter = true; else if (!away) this.recenter = false;
+      }
+    }
+    if (this.recenter) { const k = Math.exp(-dt * 2.4); p.x *= k; p.z *= k; }
   }
   // 보기: 'normal'(내 캐릭터 따라가기) · 'all'(섬 전체) · 섬 id(그 섬만)
   get overview() { return this.view !== 'normal'; }
@@ -2032,11 +2041,11 @@ export class World {
       // 화면을 끌어 지도를 둘러보는 중이면 그만큼 옮겨서 본다
       // 둘러본 화면은 그대로 두고, 캐릭터가 화면 가장자리에 가까워질 때만 살살 따라간다
       if (this.pan) {
-        const pl = this.panLast;
-        if (pl) { this.pan.x -= this.pos.x - pl.x; this.pan.z -= this.pos.z - pl.z; }
+        const pl = this.panLast; const mx = pl ? this.pos.x - pl.x : 0; const mz = pl ? this.pos.z - pl.z : 0;
+        this.pan.x -= mx; this.pan.z -= mz;
         this.panLast = { x: this.pos.x, z: this.pos.z };
-        if (!this.steer) this.keepInView(look.x + this.pan.x, look.z + this.pan.z);
-        look.x += this.pan.x; look.z += this.pan.z;
+        if (this.steer) this.recenter = false; else this.keepInView(mx, mz, dt);
+        if (this.pan) { look.x += this.pan.x; look.z += this.pan.z; }
       }
     }
     const k = (this.view !== 'normal' || this.spectating === 'plaza') && !this.flying ? 1 : (this.camera.aspect < 1 ? 1.45 : 1) * (this.flying ? 1 : this.zoom);
