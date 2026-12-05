@@ -6,6 +6,7 @@ import { CoasterRide, COASTER_EXIT, COASTER_STATION, GIFT_SHOP, GEM_SPOT } from 
 import { VikingRide, VIKING_EXIT, VIKING_STATION, VIKING_GEM_SPOT } from './viking.js';
 import { WheelRide, WHEEL_EXIT, WHEEL_STATION, WHEEL_GEM_SPOT } from './wheel.js';
 import { CarouselRide, CAROUSEL_EXIT, CAROUSEL_STATION, CAROUSEL_GEM_SPOT } from './carousel.js';
+import { DropRide, DROP_EXIT, DROP_STATION, DROP_GEM_SPOT } from './drop.js';
 import { BumperRide, BUMPER_EXIT, BUMPER_STATION, BUMPER_GEM_SPOT, BUMPER_SEATS } from './bumper.js';
 import { GIFTS, GIFT, GIFT_CATS, cleanGift } from './gifts.js';
 import { ISLANDS, islandAt } from './islands.js';
@@ -594,6 +595,7 @@ function interact(it) {
     case 'wheel': return askRide('wheel');
     case 'bumper': return askRide('bumper');
     case 'carousel': return askRide('carousel');
+    case 'drop': return askRide('drop');
     case 'ticket': return openTicket();
     case 'giftshop': return openShop();
     default: return null;
@@ -643,6 +645,14 @@ const RIDES = {
     modes: { fast: '🐴 말 타고 보기', slow: '🎥 밖에서 보기' },
     note: '🐴 말 타고 보기는 말 위에서 화면을 끌어 둘러봐요. 🎥 밖에서 보기는 빙글빙글 도는 회전목마를 밖에서 봐서 어지럽지 않아요.',
     stat: (r) => `🔄 <b>${r.laps}바퀴</b> 돌았어요 · 🐴 히힝!`,
+  },
+  drop: {
+    emoji: '🗼', name: '구름 자이로드롭', unit: '자이로드롭', spot: DROP_GEM_SPOT, Cls: DropRide, built: () => world.dropBuilt, station: DROP_STATION, exit: DROP_EXIT,
+    desc: '빙글빙글 돌면서 구름 위 꼭대기까지 올라가요. 두근두근… 그리고 슝~ 떨어져요! (약 30초)',
+    gemHow: '올라갈 때와 꼭대기에서 의자 앞 구름 속에 나타나는 보석을 눌러 모아요.',
+    modes: { fast: '⚡ 꼭대기에서 슝!', slow: '🐢 중간에서 살살' },
+    note: '⚡ 꼭대기에서 슝!은 가장 높이 올라가서 의자에 앉아 내 눈으로 봐요. 🐢 중간에서 살살은 반만 올라가 천천히 떨어지고, 밖에서 보여 줘서 덜 무서워요.',
+    stat: (r) => `⬆️ 가장 높이 <b>${r.maxH}m</b> · ⬇️ 가장 빠를 때 <b>${r.maxV}km/h</b>`,
   },
 };
 const MODES = { fast: '⚡ 씽씽 모드', slow: '🐢 살살 모드' };
@@ -817,7 +827,7 @@ function openShop(cat = shopCat) {
     <p>놀이기구에서 모은 보석으로 사요. 칸마다 하나씩 켤 수 있고, 친구 화면에도 보여요!</p>
     <p class="gs-have">💎 가진 보석 <b>${w}</b>개</p>
     <div class="gs-tabs">${tabs}</div><div class="gs-grid">${cards}</div>
-    <p class="m-small">보석은 🎢 롤러코스터 💎 ${GEM_SPOT}, 🏴‍☠️ 바이킹 💎 ${VIKING_GEM_SPOT}, 🎡 관람차 💎 ${WHEEL_GEM_SPOT}, 🚗 범퍼카 💎 ${BUMPER_GEM_SPOT}, 🎠 회전목마 💎 ${CAROUSEL_GEM_SPOT}에서 모아요. 3개를 다 잡으면 보너스 +1!</p>`, [['닫기', null, 'ghost']]);
+    <p class="m-small">보석은 🎢 롤러코스터 💎 ${GEM_SPOT}, 🏴‍☠️ 바이킹 💎 ${VIKING_GEM_SPOT}, 🎡 관람차 💎 ${WHEEL_GEM_SPOT}, 🚗 범퍼카 💎 ${BUMPER_GEM_SPOT}, 🎠 회전목마 💎 ${CAROUSEL_GEM_SPOT}, 🗼 자이로드롭 💎 ${DROP_GEM_SPOT}에서 모아요. 3개를 다 잡으면 보너스 +1!</p>`, [['닫기', null, 'ghost']]);
   const m = $('modal');
   m.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => openShop(b.dataset.cat)));
   m.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => {

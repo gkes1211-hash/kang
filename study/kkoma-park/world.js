@@ -12,6 +12,7 @@ import { buildCoaster, nearTrack } from './coaster.js';
 import { buildViking, VIKING } from './viking.js';
 import { buildWheel, WHEEL } from './wheel.js';
 import { buildCarousel, CAROUSEL } from './carousel.js';
+import { buildDrop, DROP } from './drop.js';
 import { buildBumper, BUMPER } from './bumper.js';
 import { giftFx, attachGifts, tickGifts, giftEmote, buildMiniCoaster } from './giftfx.js';
 
@@ -1092,6 +1093,7 @@ export class World {
     this.wheelBuilt = buildWheel(this, area);
     this.bumperBuilt = buildBumper(this, area);
     this.carouselBuilt = buildCarousel(this, area);
+    this.dropBuilt = buildDrop(this, area);
     // 🪧 범퍼카 가는 길 표지판: 나무 화살표가 진짜 방향을 가리킨다 (화면을 돌려도 맞게)
     const wayPost = (x, z, tx, tz, lines = ['🚗 범퍼카']) => {
       this.P(box(0.18, 2.6, 0.18), '#7a4a24', x, 1.3, z); this.addObstacle(area, { x, z, r: 0.3 });
@@ -1101,7 +1103,7 @@ export class World {
       const t = makeSprite(lines, 0.7 * lines.length, { size: 48, bg: '#ffffff' }); t.position.set(x, 2.75 + 0.35 * lines.length, z); this.add(t);
     };
     const both = ['🚗 범퍼카', '🎠 회전목마'];
-    wayPost(106.4, -79.4, 112.6, -84, both); wayPost(111.3, -93.2, 118.6, -95, both); wayPost(116.9, -97.4, 119.2, -88, ['🎠 회전목마']);
+    wayPost(106.4, -79.4, 112.6, -84, both); wayPost(111.3, -93.2, 118.6, -95, both); wayPost(116.9, -97.4, 119.2, -88, ['🎠 회전목마']); wayPost(121.0, -103.3, 124.3, -106.3, ['🗼 자이로드롭']);
     // 나무: 섬 안쪽, 길·건물·광장·빈 땅을 피해서
     const free = (x, z, pad = 2.6) => {
       const isl = islandAt(x, z, 0.1); if (!isl) return false;
@@ -1110,6 +1112,7 @@ export class World {
       if (Math.abs(x - VIKING.x) < 10 && Math.abs(z - VIKING.z) < 7) return false;
       if (Math.abs(x - WHEEL.x) < 10 && Math.abs(z - WHEEL.z) < 6) return false;
       if (Math.hypot(x - CAROUSEL.x, z - CAROUSEL.z) < 8) return false;
+      if (Math.hypot(x - DROP.x, z - DROP.z) < 6) return false;
       if (Math.abs(x - BUMPER.x) < BUMPER.w / 2 + 3 && Math.abs(z - BUMPER.z) < BUMPER.d / 2 + 3) return false;
       if (Math.hypot(x - BALLOON_HILL.x, z - BALLOON_HILL.z) < 8.5) return false;
       for (const [id, b] of Object.entries(blds)) { const [bx, bz] = SLOTS[id]; const w2 = b.userData.w / 2 + 1.8; if (Math.abs(x - bx) < w2 && z - bz > -b.userData.d / 2 - 2 && z - bz < Math.max(b.userData.door[1] + 2.5, b.userData.front + 1.5)) return false; }

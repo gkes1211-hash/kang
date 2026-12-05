@@ -755,6 +755,7 @@ button.gb-b:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--brown
 .wh-hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); background: rgba(255, 248, 234, 0.92); border: 3px solid var(--brown, #5b3a1e); border-radius: 999px; padding: 6px 16px; font-size: 16px; }
 .bp-ui .cst-title { background: #38a6ff !important; color: #fff !important; }
 .cr-ui .cst-title { background: #ff9f43 !important; color: #fff !important; }
+.dr-ui .cst-title { background: #5b6cff !important; color: #fff !important; }
 .bp-stick { position: absolute; left: 22px; bottom: 22px; width: 132px; height: 132px; border-radius: 50%; background: rgba(255, 248, 234, 0.55); border: 4px solid var(--brown, #5b3a1e); pointer-events: auto; touch-action: none; }
 .bp-stick i { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: #38a6ff; border: 4px solid #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3); }
 .bp-help { position: absolute; right: 14px; bottom: 18px; background: rgba(255, 248, 234, 0.9); border: 3px solid var(--brown, #5b3a1e); border-radius: 16px; padding: 6px 12px; font-size: 15px; text-align: center; }
