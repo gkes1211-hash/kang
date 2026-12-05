@@ -257,11 +257,16 @@ function ensureWorld() {
     // 섬 전체 → "돌아가기"(내 캐릭터 쪽으로), 섬 하나 → "전체"(섬 전체로)
     const toAll = v !== 'all';
     b.querySelector('small').textContent = toAll ? '전체' : '돌아가기'; b.title = toAll ? '섬 전체 보기' : '내 캐릭터 쪽으로 돌아가기';
-    // 섬 전체: 안내 글을 먼저 보여 주고, 글이 사라지면 건물 이름 카드를 띄운다
+    // 섬 전체: 처음 한 번만 안내 글을 먼저 보여 주고, 글이 사라지면 건물 이름 카드를 띄운다 (다음부터는 바로)
     clearTimeout(cardsT); showIsleCards(false);
     if (v === 'all') {
-      toast('🗺️ 가고 싶은 건물 이름을 누르면 바로 가요! 섬 이름을 누르면 그 섬을 크게 볼 수 있어요.', 2800);
-      cardsT = setTimeout(() => { if (world.view === 'all') showIsleCards(true); }, 3000);
+      const tipKey = `ovtip.${me.name}`;
+      if (store.get(tipKey, '')) showIsleCards(true);
+      else {
+        store.set(tipKey, '1');
+        toast('🗺️ 가고 싶은 건물 이름을 누르면 바로 가요! 섬 이름을 누르면 그 섬을 크게 볼 수 있어요.', 2800);
+        cardsT = setTimeout(() => { if (world.view === 'all') showIsleCards(true); }, 3000);
+      }
     }
     else if (on) toast('🏠 가고 싶은 건물을 누르면 그 건물 앞으로 바로 가요. 🗺️ 전체를 누르면 다른 섬도 볼 수 있어요.', 4200);
   };
