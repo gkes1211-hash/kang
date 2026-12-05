@@ -236,6 +236,53 @@ function backCloth(p, key) {
   g.putImageData(im, 0, 0);
   const r = { c, x: p.x, y: p.y }; partCache.set(k, r); return r;
 }
+// 뒷모습 신발(뒤꿈치): 밑창(아래쪽)은 그대로 두고, 위쪽은 신발 몸통 색만 남긴다 (끈·리본·앞코·발등 무늬를 지운다)
+// 몸통 색은 위쪽에서 가장 많이 쓰인 색. 흰 끈·앞코에 밀리지 않게 흰색은 반만 센다
+function backShoe(p, key) {
+  if (!p) return p;
+  const k = `bs|${key}`; if (partCache.has(k)) return partCache.get(k);
+  const w = p.c.width; const h = p.c.height;
+  const c = mk(w, h); const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(p.c, 0, 0);
+  const im = g.getImageData(0, 0, w, h); const d = im.data;
+  const A = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : d[(y * w + x) * 4 + 3]);
+  const edge = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.abs(dx) + Math.abs(dy) <= 2 && A(x + dx, y + dy) < 128) return true; return false; };
+  let y0 = h; let y1 = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (A(x, y) >= 128) { if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const soleY = y1 - (y1 - y0) * 0.24; // 이 아래는 밑창
+  // 리본 고리처럼 사방이 막힌 작은 구멍만 메운다 (바깥과 이어진 빈칸 = 두 신발 사이 틈은 그대로)
+  { const out = new Uint8Array(w * h); const st = [];
+    for (let x = 0; x < w; x++) st.push(x, (h - 1) * w + x); for (let y = 0; y < h; y++) st.push(y * w, y * w + w - 1);
+    while (st.length) { const j = st.pop(); if (out[j] || d[j * 4 + 3] >= 128) continue; out[j] = 1; const x = j % w; const y = (j / w) | 0;
+      if (x > 0) st.push(j - 1); if (x < w - 1) st.push(j + 1); if (y > 0) st.push(j - w); if (y < h - 1) st.push(j + w); }
+    for (let j = 0; j < w * h; j++) if (!out[j] && d[j * 4 + 3] < 128) { const i = j * 4; d[i] = d[i + 1] = d[i + 2] = 0; d[i + 3] = 255; } }
+  const lum = (i) => 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+  const lums = []; for (let i = 0; i < d.length; i += 8) if (d[i + 3] >= 128) lums.push(lum(i));
+  lums.sort((a, b) => a - b); const LT = Math.min(60, (lums[lums.length >> 1] || 120) * 0.5);
+  const q = (i) => ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+  const count = new Map(); const sum = new Map(); const upper = [];
+  const cuffY = y1 - y0 >= 60 ? y0 + (y1 - y0) * 0.3 : y0; // 목이 긴 부츠는 윗단(털·테두리)을 살린다
+  for (let y = Math.ceil(cuffY); y < soleY; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4; if (d[i + 3] < 128 || edge(x, y)) continue;
+    upper.push(i);
+    const l = lum(i); if (l < LT) continue;
+    const mx = Math.max(d[i], d[i + 1], d[i + 2]); const mn = Math.min(d[i], d[i + 1], d[i + 2]);
+    const wgt = mx - mn < 25 && mx > 200 ? 0.5 : 1; // 흰 끈·앞코는 반만
+    const kq = q(i); count.set(kq, (count.get(kq) || 0) + wgt);
+    const sm = sum.get(kq) || [0, 0, 0, 0]; sm[0] += d[i]; sm[1] += d[i + 1]; sm[2] += d[i + 2]; sm[3] += 1; sum.set(kq, sm);
+  }
+  if (count.size) {
+    const top = [...count.entries()].sort((a, b) => b[1] - a[1])[0][0]; const sm = sum.get(top);
+    const base = [sm[0] / sm[3], sm[1] / sm[3], sm[2] / sm[3]];
+    const near = 38 ** 2;
+    for (const i of upper) {
+      const dd = (base[0] - d[i]) ** 2 + (base[1] - d[i + 1]) ** 2 + (base[2] - d[i + 2]) ** 2;
+      if (dd <= near && lum(i) >= LT) continue; // 명암은 살린다
+      d[i] = base[0]; d[i + 1] = base[1]; d[i + 2] = base[2];
+    }
+  }
+  g.putImageData(im, 0, 0);
+  const r = { c, x: p.x, y: p.y }; partCache.set(k, r); return r;
+}
 // 뒷모습 머리: 머리 모양(목 위)을 머리카락 색으로 칠한다 (뒷머리 그림이 덮지 못한 틈 메우기)
 function backHead(skin, hairColor, hb = null) {
   const key = `bh|${skin}|${hairColor}|${hb ? hb.c.width + 'x' + hb.y : ''}`;
@@ -297,7 +344,7 @@ export function drawChar(look, view = 'front') {
     put(part(`body${L.skin}`));
     // 옷은 뒷모습용으로 (앞 무늬를 지운 그림)
     put(part(`bot${L.bot}`, 'cloth', colorOf('bot', L.bot)));
-    put(part(`shoe${L.shoe}`, 'cloth', colorOf('shoe', L.shoe))); // 신발은 뒤에서 봐도 비슷해서 앞 그림 그대로 (색이 바뀌지 않게)
+    put(backShoe(part(`shoe${L.shoe}`, 'cloth', colorOf('shoe', L.shoe)), `shoe${L.shoe}|${colorOf('shoe', L.shoe)}`)); // 뒤꿈치 모습
     put(backCloth(part(`top${L.top}`, 'cloth', colorOf('top', L.top)), `top${L.top}|${colorOf('top', L.top)}`));
     acc('neck');
     acc('back');
