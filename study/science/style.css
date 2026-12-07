@@ -135,6 +135,10 @@ button.step:hover { background: #e9f5f2; }
 .bead.iron { background: radial-gradient(circle at 35% 35%, #fff, #6d7880); }
 .bead.plastic { background: radial-gradient(circle at 35% 35%, #fff, #ff7aa2); }
 .tip { font-size: 14px; color: var(--ink-2); margin: 10px 0 0; }
+.slider { display: block; margin-top: 12px; font-weight: 700; font-size: 15px; }
+.slider span { display: block; }
+.slider input { width: 100%; accent-color: var(--ac); height: 28px; cursor: pointer; }
+.slider input:disabled { cursor: not-allowed; opacity: .4; }
 
 /* 섞기 (비빔밥) */
 .mx-bowl { position: absolute; background: #f6efe6; border: 5px solid #c8b79e; border-top-width: 8px; border-radius: 0 0 50% 50% / 0 0 70% 70%; }
