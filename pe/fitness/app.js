@@ -114,29 +114,52 @@ class Counter {
     void S;
   }
 
+  // 팔 벌려 뛰기: 팔이 올라갔다(머리 위) 내려오면 1개. 그 사이에 다리가 한 번 벌어졌으면 OK.
+  // - 손을 들면 손목이 화면 위로 나가거나(멀리 서야 온몸이 보이니까), 빨리 움직여 흐려져 놓치기 쉽다.
+  //   그래서 손목이 흐리게라도 보이면 손목, 아니면 팔꿈치로 재고, 둘 다 방금 높이 있다가 사라졌으면 "아직 위"로 본다.
+  // - 두 팔의 평균으로 재고, 손이 어깨보다 조금만 위로 가도 "위"로 친다.
+  // - 다리는 발이 보일 때만, 이번 동작 동안 한 번이라도 충분히 벌어졌는지 본다.
   jack(pts, S) {
-    if (![11, 12, 15, 16].every((i) => vis(pts, i))) { this.depth = 0; this.setTip('두 팔이 보이게 서요', 0.5); return; }
+    if (!vis(pts, 11) || !vis(pts, 12)) { this.depth = 0; this.setTip('어깨가 보이게 서요', 0.5); return; }
     const shY = (pts[11].y + pts[12].y) / 2;
-    // 두 손목 중 낮은 쪽 기준: 어깨보다 0.6S 아래 = 0, 어깨보다 0.5S 위 = 1
-    const wristY = this.sm('wrist', Math.max(pts[15].y, pts[16].y));
-    const arms = clamp01((shY + 0.6 * S - wristY) / (1.1 * S));
+    const seen = (i) => pts[i] && pts[i].visibility > 0.3; // 흐려도 쓴다
+    this.armKeep = this.armKeep || {};
+    // 0 = 팔이 아래, 1 = 머리 위 (1 넘게도 나온다: 떨림을 줄인 뒤에 0~1 로 자른다)
+    const cap = (v) => Math.max(-0.5, Math.min(1.5, v));
+    const armUp = (w, e) => {
+      let v = null;
+      if (seen(w)) v = cap((shY + 0.6 * S - pts[w].y) / (0.85 * S)); // 손목이 어깨보다 0.25S 위면 1
+      else if (seen(e)) v = cap((shY + 0.3 * S - pts[e].y) / (0.45 * S)); // 팔꿈치가 어깨보다 0.15S 위면 1
+      else if ((this.armKeep[w] ?? 0) > 0.5) v = this.armKeep[w]; // 방금 위에 있다가 사라짐 → 화면 위로 나간 것
+      if (v != null) this.armKeep[w] = v;
+      return v;
+    };
+    const both = [armUp(15, 13), armUp(16, 14)].filter((v) => v != null);
+    if (!both.length) { this.depth = 0; this.setTip('두 팔이 보이게 서요', 0.5); return; }
+    const arms = clamp01(this.sm('arms', both.reduce((a, b) => a + b, 0) / both.length, 0.6));
+    // 다리: 발목이 보이면 벌린 정도 (서 있으면 몸통의 0.3~0.45배, 벌리면 0.9배 넘게)
     const legsSeen = vis(pts, 27) && vis(pts, 28);
     const spread = legsSeen ? this.sm('spread', Math.abs(pts[27].x - pts[28].x) / S) : null;
-    const legs = legsSeen ? clamp01((spread - 0.55) / (0.95 - 0.55)) : 1;
-    this.depth = Math.min(arms, legs);
+    this.rep = this.rep || { legsSeen: false, legsMax: 0 };
+    if (legsSeen) { this.rep.legsSeen = true; this.rep.legsMax = Math.max(this.rep.legsMax, spread); }
+    this.depth = arms;
     if (this.state !== 'open') {
       this.peak = Math.max(this.peak, arms);
-      if (arms >= 1 && legs >= 1) { this.state = 'open'; sfx.pop(); }
-      else if (arms >= 1 && legs < 1) this.setTip('다리도 옆으로 벌려요! ↔️', 0.6);
-      if (arms < 0.15) {
+      if (arms >= 1) { this.state = 'open'; sfx.pop(); }
+      else if (arms < 0.2) {
         if (this.peak > 0.5) this.setTip('팔을 머리 위까지 올려요! ⬆️');
         this.peak = 0;
         this.state = 'closed';
+        this.rep = { legsSeen: false, legsMax: 0 };
       }
-    } else if (arms < 0.2 && (!legsSeen || spread < 0.7)) {
+    } else if (arms < 0.3) {
+      // 팔이 내려왔다: 다리가 보였는데 한 번도 안 벌어졌으면 세지 않고 알려 준다
+      const legsOk = !this.rep.legsSeen || this.rep.legsMax >= 0.7;
+      if (legsOk) this.add(pts);
+      else this.setTip('다리도 옆으로 벌려요! ↔️');
       this.state = 'closed';
       this.peak = 0;
-      this.add(pts);
+      this.rep = { legsSeen: false, legsMax: 0 };
     }
   }
 
