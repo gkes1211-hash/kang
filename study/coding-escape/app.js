@@ -122,7 +122,7 @@
     return `<div class="scr door-scr night">
       <header class="bar">
         <div class="rooms">${ROOMS.map((r, i) => (r === room ? `<span class="room now">${r.icon || '🏭'} ${i + 1}번 방 · ${esc(r.name)}</span>`
-    : `<button class="room${roomOpen(i) ? '' : ' soon'}" data-act="room" data-arg="${i}" aria-label="${i + 1}번 방 ${esc(r.name)}">${roomOpen(i) ? r.icon || '🏭' : '🔒'} ${i + 1}번 방<span class="rn"> · ${esc(r.name)}</span></button>`)).join('')}<button class="room soon" data-act="soon">🔒 ${ROOMS.length + 1}번 방<span class="rn"> · 준비 중</span></button></div>
+    : `<button class="room${roomOpen(i) ? '' : ' soon'}" data-act="room" data-arg="${i}" aria-label="${i + 1}번 방 ${esc(r.name)}">${roomOpen(i) ? r.icon || '🏭' : '🔒'} ${i + 1}번 방<span class="rn"> · ${esc(r.name)}</span></button>`)).join('')}</div>
         <button class="how-btn" data-act="voiceSet">⚙️ 읽기 설정</button>
         <button class="how-btn" data-act="showIntro">❓ 놀이 방법</button>
         ${sfxBtn()}
@@ -583,7 +583,7 @@
 
   const endView = () => {
     const i = roomNo(); const nx = ROOMS[i + 1];
-    const note = nx ? `<p class="soon-note">${i + 2}번 방 「${esc(nx.name)}」${hasJong(nx.name) ? '이' : '가'} 열렸어요!</p>` : '<p class="soon-note">다음 방은 준비 중이에요. 곧 열릴 거예요!</p>';
+    const note = nx ? `<p class="soon-note">${i + 2}번 방 「${esc(nx.name)}」${hasJong(nx.name) ? '이' : '가'} 열렸어요!</p>` : '<p class="soon-note">🎉 모든 방을 탈출했어요! 반복, 조건, 순서와 버그 고치기를 다 해냈어요.</p>';
     const go = nx ? `<button class="cta" data-act="room" data-arg="${i + 1}">${nx.icon || '🏭'} ${i + 2}번 방으로</button><button class="text-btn" data-act="toDoor">공장 문으로</button>`
       : '<button class="cta" data-act="toDoor">🏭 공장 문으로</button>';
     return `<div class="scr end-scr night">
@@ -1220,7 +1220,6 @@
     },
     sfx: () => { S.on = !S.on; rec.sfx = S.on; save(); if (S.on) S.play('click'); render(); },
     open: (i) => openStage(+i),
-    soon: () => { st.bubble = `${ROOMS.length + 1}번 방은 아직 준비 중이야. 곧 열릴 거야!`; render(); say(st.bubble); },
     room: (i) => {
       i = +i;
       if (!roomOpen(i)) { st = { screen: 'door', bubble: `${i}번 방 ${ROOMS[i - 1].name}${hasJong(ROOMS[i - 1].name) ? '을' : '를'} 탈출하면 열려!` }; render(); say(st.bubble); return; }
