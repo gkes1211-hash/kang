@@ -21,9 +21,9 @@
   const clone = (prog) => prog.map((b) => (b.t === 'LOOP' ? { t: 'LOOP', n: b.n, body: b.body.map((x) => ({ t: x.t })) } : { t: b.t }));
 
   // 격자 위에서 반디를 움직여 본다
-  // grid: { rows, cols, start:[r,c], door:[r,c] 또는 없음, walls:['r,c'], toys:['r,c'] }
+  // grid: { rows, cols, start:[r,c], door:[r,c] 또는 없음, walls:['r,c'], toys:['r,c'], order: true 면 toys 순서대로 주워야 해요, faces:{'r,c': 그림} }
   // 돌려주는 것: { steps:[{r,c,act,pick}], ok, why, at:[r,c], stepNo }
-  //   why: 'wall' 벽, 'out' 공장 밖, 'nopick' 빈 곳에서 줍기, 'short' 문까지 못 감, 'toys' 장난감을 다 못 주움
+  //   why: 'wall' 벽, 'out' 공장 밖, 'nopick' 빈 곳에서 줍기, 'order' 순서를 건너뛰고 주움, 'short' 문까지 못 감, 'toys' 장난감을 다 못 주움
   const simulate = (grid, acts) => {
     const walls = new Set(grid.walls || []);
     const toys = new Set(grid.toys || []);
@@ -38,6 +38,7 @@
         r = nr; c = nc; steps.push({ r, c, act: a });
       } else if (a === 'P') {
         if (!toys.has(key(r, c))) return { steps, ok: false, why: 'nopick', at: [r, c], stepNo: i + 1 };
+        if (grid.order) { const want = grid.toys.find((t) => toys.has(t)); if (want !== key(r, c)) return { steps, ok: false, why: 'order', at: [r, c], stepNo: i + 1, want: grid.toys.indexOf(want) + 1, got: grid.toys.indexOf(key(r, c)) + 1 }; }
         toys.delete(key(r, c)); steps.push({ r, c, act: a, pick: key(r, c) });
       } else {
         return { steps, ok: false, why: 'bad', at: [r, c], stepNo: i + 1 };

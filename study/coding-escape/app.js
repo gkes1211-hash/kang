@@ -1,11 +1,11 @@
 // 코딩 방탈출 · 화면과 놀이 흐름
-// 방: 1번 「장난감 공장」(반복, problems.js) · 2번 「과자 공장」(조건, problems2.js) — 1번 방을 탈출하면 2번 방이 열려요.
-// 이야기: 공장 기계 5대가 멈췄어요. 기계마다 고장 난 곳 3군데를 고치면 장난감(과자)이 나오고 문에 불이 하나 켜져요.
+// 방: 1번 「장난감 공장」(반복, problems.js) · 2번 「과자 공장」(조건, problems2.js) · 3번 「로봇 공장」(순서와 버그, problems3.js) — 앞 방을 탈출하면 다음 방이 열려요.
+// 이야기: 공장 기계 5대가 멈췄어요. 기계마다 고장 난 곳 3군데를 고치면 장난감(과자 · 로봇 부품)이 나오고 문에 불이 하나 켜져요.
 // 화면: door(공장 문 · 불 5개) → stageIntro(이번 기계는?) → play(기계 하나 = 고장 3군데) → clear(기계가 움직여요) → end(문 열고 탈출)
 (function () {
   const E = window.Engine; const C = window.Cond; const S = window.Sound;
   const app = document.getElementById('app');
-  const ROOMS = [window.ROOM, window.ROOM2];
+  const ROOMS = [window.ROOM, window.ROOM2, window.ROOM3];
   let room = ROOMS[0]; let STAGES = room.stages;
   const KEY = 'coding-escape-v1';
   const STEP_MS = 430;
@@ -60,6 +60,7 @@
     fill: [], prog: [], loopOpen: false, pickFor: -1, chosen: null, guess: null, lights: [], playing: -1,
     botAt: null, lit: [], taken: [],
     si: 0, placed: {}, slotPick: null, tpos: 0, basket: [], tlit: [], fall: false,
+    seq: [], cards: null, sel: null, del: -1,
   });
   const prob = () => st.boxes[st.box];
 
@@ -101,7 +102,7 @@
     return `<div class="scr door-scr night">
       <header class="bar">
         <div class="rooms">${ROOMS.map((r, i) => (r === room ? `<span class="room now">${r.icon || '🏭'} ${i + 1}번 방 · ${esc(r.name)}</span>`
-    : `<button class="room${roomOpen(i) ? '' : ' soon'}" data-act="room" data-arg="${i}">${roomOpen(i) ? r.icon || '🏭' : '🔒'} ${i + 1}번 방 · ${esc(r.name)}</button>`)).join('')}<button class="room soon" data-act="soon">🔒 ${ROOMS.length + 1}번 방 · 준비 중</button></div>
+    : `<button class="room${roomOpen(i) ? '' : ' soon'}" data-act="room" data-arg="${i}" aria-label="${i + 1}번 방 ${esc(r.name)}">${roomOpen(i) ? r.icon || '🏭' : '🔒'} ${i + 1}번 방<span class="rn"> · ${esc(r.name)}</span></button>`)).join('')}<button class="room soon" data-act="soon">🔒 ${ROOMS.length + 1}번 방<span class="rn"> · 준비 중</span></button></div>
         <button class="how-btn" data-act="showIntro">❓ 놀이 방법</button>
         ${sfxBtn()}
       </header>
@@ -163,7 +164,7 @@
       let cls = 'cell'; let inner = '';
       if (walls.has(k)) cls += ' wall';
       if (g.door && g.door[0] === r && g.door[1] === c) { cls += ' door'; inner = '🚪'; }
-      if (toys.has(k)) { cls += ' toy'; inner = `<span class="toy-e">🧸</span>`; if (b.taken.includes(k)) cls += ' taken'; }
+      if (toys.has(k)) { cls += ' toy'; inner = `<span class="toy-e">${(g.faces && g.faces[k]) || '🧸'}</span>${g.order ? `<em class="ord">${g.toys.indexOf(k) + 1}</em>` : ''}`; if (b.taken.includes(k)) cls += ' taken'; }
       if (b.lit.includes(k)) cls += ' lit';
       if (trail[k]) inner += `<span class="trail">${trail[k]}</span>`;
       if (opts.where) {
@@ -183,7 +184,10 @@
       runs.forEach((acts, k) => {
         acts.forEach((a) => {
           const m = E.MOVE[a];
-          if (mode === 'arrows' && (m || a === 'P')) out[E.key(r, c)] = (out[E.key(r, c)] && a === 'P') ? out[E.key(r, c)] + '🤏' : ARROW[a];
+          if (mode === 'arrows' && (m || a === 'P')) { // 줍고 나서 움직이면 🤏 를 남겨요
+            const k = E.key(r, c); const was = out[k] || '';
+            out[k] = a === 'P' ? was + '🤏' : was.includes('🤏') ? was + ARROW[a] : ARROW[a];
+          }
           if (m) { r += m[0]; c += m[1]; }
         });
         if (mode === 'count' && blk.t === 'LOOP') out[E.key(r, c)] = String(k + 1);
@@ -268,13 +272,13 @@
         return `<div class="two"><div class="side">${scene}</div><div class="side">${progView(p.prog, { n: b.chosen })}<div class="choices n3">${nums}</div></div></div>`;
       }
       case 'where': {
-        const first = { t: 'LOOP', n: 1, body: p.prog[0].body };
-        return `<div class="two"><div class="side">${gridView(p.scene, b, { where: true, ans: p.ans, trail: trailOf(p.scene, [first], 'arrows') })}</div><div class="side">${progView(p.prog)}<p class="tip">도착할 칸을 눌러요</p></div></div>`;
+        const first = p.prog[0].t === 'LOOP' ? [{ t: 'LOOP', n: 1, body: p.prog[0].body }] : p.prog.slice(0, Math.ceil(p.prog.length / 2));
+        return `<div class="two"><div class="side">${gridView(p.scene, b, { where: true, ans: p.ans, trail: trailOf(p.scene, first, 'arrows') })}</div><div class="side">${p.prog[0].t === 'LOOP' ? progView(p.prog) : tapProg(p.prog)}<p class="tip">도착할 칸을 눌러요</p></div></div>`;
       }
       case 'fix':
         return `<div class="two"><div class="side">${gridView(p.grid, b, { trail: trailOf(p.grid, p.sol, 'arrows') })}</div>
           <div class="side">${progView(b.prog, { fix: true })}<p class="tip">블록을 누르면 바뀌어요 · 하나만 바꿀 수 있어요</p><button class="go" data-act="runFix" ${b.running ? 'disabled' : ''}>🔦 출발!</button></div></div>`;
-      default: return body2(p, b);
+      default: return body3(p, b) || body2(p, b);
     }
   };
 
@@ -439,6 +443,78 @@
     </div>`;
   };
 
+
+  // ================= 3번 방 「로봇 공장」: 순서와 버그 =================
+  const cardOf = (s) => { const i = s.indexOf(' '); return [s.slice(0, i), s.slice(i + 1)]; };
+  const cardName = (s) => cardOf(s)[1];
+  const cardIn = (s) => { const [e, n] = cardOf(s); return `<b>${e}</b><small>${esc(n)}</small>`; };
+  const cluesView = (p) => (p.clues ? `<div class="rule clues"><b class="rule-t">📋 규칙</b>${p.clues.map((c) => `<div class="rl">• ${esc(c)}</div>`).join('')}</div>` : '');
+  // 번호가 붙은 블록 줄 (act 가 있으면 누를 수 있어요)
+  const tapProg = (prog, act, clsOf = () => '') => `<div class="prog-ro seq">${prog.map((x, i) => (act
+    ? `<button class="blk tap b-${x.t}${clsOf(i)}" data-act="${act}" data-arg="${i}" ${st.b && st.b.running ? 'disabled' : ''}><em class="no">${i + 1}</em>${BLK[x.t][0]}<small>${blkName(x.t)}</small></button>`
+    : `<span class="blk b-${x.t}${clsOf(i)}"><em class="no">${i + 1}</em>${BLK[x.t][0]}<small>${blkName(x.t)}</small></span>`)).join('')}</div>`;
+  const sameProg = (a, b) => a.length === b.length && a.every((x, i) => x.t === b[i].t);
+  const delAns = (p) => p.prog.findIndex((_, i) => sameProg(p.prog.filter((x, j) => j !== i), p.sol));
+  const delProg = (p, b) => p.prog.filter((_, i) => i !== b.del);
+  const body3 = (p, b) => {
+    const dis = b.running ? 'disabled' : '';
+    const pick = (i) => (b.hintLv >= 3 && i === p.ans ? ' hl' : '') + (b.chosen === i ? (i === p.ans ? ' right' : ' wrong') : '');
+    switch (p.kind) {
+      case 'order': {
+        const n = p.ans.length; const next = p.ans[b.seq.length];
+        const slots = p.ans.map((_, k) => { const c = b.seq[k]; return `<span class="cslot${c != null ? ' filled' : ''}${b.badAt === k ? ' bad' : ''}"><i>${k + 1}</i>${c != null ? cardIn(p.cards[c]) : ''}</span>`; }).join('');
+        const badge = (c) => (b.hintLv >= 2 && c === p.ans[0] ? '<em class="no">1</em>' : b.hintLv >= 2 && c === p.ans[n - 1] ? `<em class="no">${n}</em>` : '');
+        const pool = p.cards.map((c, i) => (b.seq.includes(i) ? '<span class="card ghost"></span>'
+          : `<button class="card tap${b.hintLv >= 3 && c === next ? ' hl' : ''}" data-act="ordPick" data-arg="${i}">${badge(c)}${cardIn(c)}</button>`)).join('');
+        return `<div class="col">${cluesView(p)}<div class="cslots n${n}">${slots}</div><div class="cards">${pool}</div>
+          <button class="soft-btn" data-act="ordUndo" ${b.seq.length ? '' : 'disabled'}>⌫ 하나 빼기</button></div>`;
+      }
+      case 'swap': {
+        const bad = p.cards.map((c, i) => c !== p.ans[i]);
+        const row = b.cards.map((c, i) => `<button class="card tap${b.sel === i ? ' sel' : ''}${b.hintLv >= 3 && bad[i] ? ' hl' : ''}" data-act="swapTap" data-arg="${i}">${b.hintLv >= 2 && bad[i] ? '<em class="no q">?</em>' : ''}${cardIn(c)}<i class="pos">${i + 1}</i></button>`).join('');
+        return `<div class="col"><div class="cards line">${row}</div><p class="tip">${b.sel == null ? '바꿀 카드 두 장을 차례로 눌러요' : '바꿀 카드를 하나 더 눌러요'}</p></div>`;
+      }
+      case 'gap': {
+        const qi = p.row.indexOf('?');
+        const row = p.row.map((c, i) => (c === '?' ? '<span class="card q"><b>❓</b></span>'
+          : `<span class="card${b.hintLv >= 2 && Math.abs(i - qi) === 1 ? ' nb' : ''}">${cardIn(c)}<i class="pos">${i + 1}</i></span>`)).join('');
+        const ch = p.choices.map((c, i) => `<button class="choice card-c${pick(i)}" data-act="choose" data-arg="${i}"><span class="card">${cardIn(c.card)}</span></button>`).join('');
+        return `<div class="col"><div class="cards line">${row}</div><div class="choices n3">${ch}</div></div>`;
+      }
+      case 'seqpick': {
+        const ch = p.choices.map((c, i) => `<button class="choice seq-c${pick(i)}" data-act="choose" data-arg="${i}"><span class="mini-cards">${c.cards.map((x, k) => `<span class="mc${b.hintLv >= 2 && x === p.key ? ' nb' : ''}"><i>${k + 1}</i>${cardIn(x)}</span>`).join('')}</span></button>`).join('');
+        return `<div class="col">${cluesView(p)}<div class="choices stack">${ch}</div></div>`;
+      }
+      case 'gpick': {
+        const ch = p.choices.map((c, i) => `<button class="choice prog-c${pick(i)}" data-act="gchoose" data-arg="${i}" ${dis}>${tapProg(c.prog)}</button>`).join('');
+        return `<div class="two"><div class="side">${gridView(p.grid, b, { trail: trailOf(p.grid, p.choices[p.ans].prog, 'arrows') })}</div><div class="side"><div class="choices stack">${ch}</div></div></div>`;
+      }
+      case 'bugstep':
+        return `<div class="two"><div class="side">${gridView(p.grid, b, { trail: trailOf(p.grid, p.sol, 'arrows') })}</div>
+          <div class="side">${tapProg(p.prog, 'bugTap', pick)}<p class="tip">처음 틀린 블록을 눌러요</p><button class="soft-btn" data-act="bugRun" ${dis}>▶ 먼저 돌려 보기</button></div></div>`;
+      case 'swapfix': {
+        const cls = (i) => (b.sel === i ? ' sel' : '') + (b.prog[i].t !== p.prog[i].t ? ' changed' : '') + (b.hintLv >= 3 && p.prog[i].t !== p.sol[i].t && b.prog[i].t === p.prog[i].t ? ' hl' : '');
+        return `<div class="two"><div class="side">${gridView(p.grid, b, { trail: trailOf(p.grid, p.sol, 'arrows') })}</div>
+          <div class="side">${tapProg(b.prog, 'sfTap', cls)}<p class="tip">${b.sel == null ? '두 블록을 차례로 누르면 자리가 바뀌어요' : '바꿀 블록을 하나 더 눌러요'}</p>
+          <div class="btn-row"><button class="soft-btn" data-act="sfReset" ${dis}>↺ 처음대로</button><button class="go" data-act="runEdit" ${dis}>🔦 출발!</button></div></div></div>`;
+      }
+      case 'delfix': {
+        const da = delAns(p);
+        const cls = (i) => (i === b.del ? ' gone' : '') + (b.hintLv >= 3 && i === da && b.del !== da ? ' hl' : '');
+        return `<div class="two"><div class="side">${gridView(p.grid, b, { trail: trailOf(p.grid, p.sol, 'arrows') })}</div>
+          <div class="side">${tapProg(p.prog, 'delTap', cls)}<p class="tip">${b.del < 0 ? '뺄 블록을 눌러요 · 하나만 뺄 수 있어요' : '다시 누르면 돌아와요'}</p><button class="go" data-act="runEdit" ${dis}>🔦 출발!</button></div></div>`;
+      }
+      default: return '';
+    }
+  };
+  const stageArt3 = (i) => {
+    if (i === 0) return `<div class="cslots demo">${['🦿 다리', '🟦 몸통', '🤖 머리'].map((c, k) => `<span class="cslot filled"><i>${k + 1}</i>${cardIn(c)}</span>`).join('')}</div>`;
+    if (i === 1) return `<div class="art-row"><div class="cards line"><span class="card">${cardIn('🤖 머리')}</span><span class="card">${cardIn('🟦 몸통')}</span></div><span class="arrow">⇄</span><div class="cards line"><span class="card">${cardIn('🟦 몸통')}</span><span class="card">${cardIn('🤖 머리')}</span></div></div>`;
+    if (i === 2) return `<div class="art-row">${tapProg([{ t: 'U' }, { t: 'R' }, { t: 'R' }])}<span class="arrow">→</span><span class="big-e">🚪</span></div>`;
+    if (i === 3) return `<div class="art-row"><span class="strip">${blockChip('R')}${blockChip('R')}${blockChip('L', ' bug')}</span><span class="arrow">→</span><span class="big-e">🐞</span></div>`;
+    return `<div class="art-row"><span class="mini-belt"><span class="mt ordd">🦿<em>1</em></span><span class="mt ordd">🦾<em>2</em></span><span class="mt ordd">🤖<em>3</em></span></span><span class="arrow">→</span><span class="big-e">🚪</span></div>`;
+  };
+
   // 기계 안내 그림
   const stageArt2 = (i) => {
     if (i === 0) return `<div class="art-row">${ruleCard(ROOMS[1].stages[0].problems[0].rule, { small: true })}<span class="arrow">→</span><span class="sorted-demo"><span>🍫 → 🧺</span><span>🍬 → 📦</span></span></div>`;
@@ -542,7 +618,24 @@
       art: () => `<div class="art"><span class="boxes3"><span>🔧</span><span>🔧</span><span>🔧</span></span><span class="arrow">→</span><span class="big-e toy-pop">🍭</span></div>`,
     },
   ];
-  const intro = () => (room === ROOMS[1] ? INTRO2 : INTRO1);
+  const INTRO3 = [
+    {
+      title: '반디가 태어난 로봇 공장',
+      say: '과자 공장 옆에는 커다란 로봇 공장이 있었어. 사실 나 반디도 여기서 태어났대! 그런데 여기도 기계 5대가 멈추고 문이 잠겼어. 같이 고쳐 줄래?',
+      art: () => `<div class="art art-story">${window.bandi('big')}<span class="big-e" aria-hidden="true">🤖</span><div class="mini-door shut"><span>🔒</span></div></div>`,
+    },
+    {
+      title: '순서가 중요해',
+      say: '로봇은 시킨 일을 위에서부터 차례대로 해. 순서가 바뀌면 엉뚱한 일이 생겨. 머리부터 쌓으면 로봇이 무너지겠지?',
+      art: () => `<div class="art"><div class="cslots demo">${['🦿 다리', '🟦 몸통', '🤖 머리'].map((c, k) => `<span class="cslot filled"><i>${k + 1}</i>${cardIn(c)}</span>`).join('')}</div></div>`,
+    },
+    {
+      title: '버그를 찾아 고쳐요',
+      say: '프로그램 속 틀린 곳을 버그라고 해. 버그를 찾아서 바꾸거나 빼면 다시 잘 움직여. 기계 5대를 다 고치면 문이 열려. 자, 고치러 가자!',
+      art: () => `<div class="art"><span class="strip">${blockChip('R')}${blockChip('L', ' bug')}${blockChip('U')}</span><span class="arrow">→</span><span class="strip">${blockChip('R')}${blockChip('R', ' changed')}${blockChip('U')}</span></div>`,
+    },
+  ];
+  const intro = () => [INTRO1, INTRO2, INTRO3][roomNo()] || INTRO1;
   const introView = () => {
     const INTRO = intro();
     const i = st.page; const pg = INTRO[i]; const last = i === INTRO.length - 1;
@@ -565,6 +658,7 @@
   const stageArt = (i) => {
     const t = (x, q) => `<span class="tile sm${q ? ' q' : ''}">${x}</span>`;
     if (room === ROOMS[1]) return stageArt2(i);
+    if (room === ROOMS[2]) return stageArt3(i);
     if (i === 0) return `<div class="belt small">${['🚗', '🧸', '🚗', '🧸'].map((x) => t(x)).join('')}${t('❓', 1)}</div>`;
     if (i === 1) return `<div class="belt small">${['🪀', '🚀', '🪀', '🚀'].map((x) => t(x)).join('')}${t('❓', 1)}${t('❓', 1)}</div>`;
     if (i === 2) return `<div class="art-row"><span class="strip">${['R', 'R', 'R'].map((x) => blockChip(x)).join('')}</span><span class="arrow">→</span>${progView([{ t: 'LOOP', n: 3, body: [{ t: 'R' }] }])}</div>`;
@@ -575,10 +669,12 @@
     pick: ['보고', '눌러서 골라요'],
     blocks: ['블록을 눌러 넣고', '🔁 숫자를 눌러 바꾸고', '🔦 출발!'],
     ifs: ['🔁 반복을 넣고', '❓ 만약 안에 할 일을 넣고', '🔦 출발!'],
+    seq: ['블록을 차례대로 넣고', '🔦 출발!'],
+    bug: ['🐞 틀린 블록을 찾고', '바꾸거나 빼고', '🔦 출발!'],
   };
   const stageIntroView = () => {
     const i = st.stage; const s = STAGES[i];
-    const steps = room === ROOMS[1] ? (i === 4 ? STEPS.ifs : null) : i === 2 || i === 4 ? STEPS.blocks : null;
+    const steps = room === ROOMS[1] ? (i === 4 ? STEPS.ifs : null) : room === ROOMS[2] ? (i === 2 ? STEPS.seq : i === 3 ? STEPS.bug : null) : i === 2 || i === 4 ? STEPS.blocks : null;
     return `<div class="scr stage-intro night">
       <header class="bar"><button class="back" data-act="toDoor">← 문으로</button><span class="grow"></span>${sfxBtn()}</header>
       <div class="si-main">
@@ -610,7 +706,8 @@
   const startBox = () => {
     const p = prob();
     st.b = freshBox();
-    if (p.kind === 'fix') st.b.prog = E.clone(p.prog);
+    if (p.kind === 'fix' || p.kind === 'swapfix') st.b.prog = E.clone(p.prog);
+    if (p.kind === 'swap') st.b.cards = p.cards.slice();
     render(); S.say(p.say);
   };
   const toDoor = () => { stop(); S.hush(); st = { screen: 'door', bubble: '' }; render(); };
@@ -692,7 +789,7 @@
   const add = (t) => {
     const p = prob(); const b = st.b; if (b.running || b.solved) return;
     b.pickFor = -1; b.lights = []; b.over = 0;
-    if (E.count(b.prog) >= p.limit) { b.msg = `블록은 ${p.limit}개까지만! 반복으로 묶어 봐요.`; b.kind = 'info'; S.play('bump'); render(); return; }
+    if (E.count(b.prog) >= p.limit) { b.msg = `블록은 ${p.limit}개까지만!${p.palette.includes('LOOP') ? ' 반복으로 묶어 봐요.' : ' 빼기로 고쳐 봐요.'}`; b.kind = 'info'; S.play('bump'); render(); return; }
     if (t === 'LOOP') {
       if (b.loopOpen) { b.msg = '반복 안에 반복은 넣지 않아요. 먼저 반복을 닫아요.'; b.kind = 'info'; render(); return; }
       b.prog.push({ t: 'LOOP', n: 2, body: [] }); b.loopOpen = true; b.msg = '반복 안에 넣을 블록을 눌러요. 숫자를 누르면 횟수가 바뀌어요.'; b.kind = 'info';
@@ -741,8 +838,10 @@
   const whyText = (res, g) => {
     if (res.why === 'wall') return `앗! ${res.stepNo}번째 걸음에서 벽에 쿵 부딪혔어요.`;
     if (res.why === 'out') return `앗! ${res.stepNo}번째 걸음에서 공장 밖으로 나가려 했어요.`;
-    if (res.why === 'nopick') return `${res.stepNo}번째에서 줍기를 했는데 거기엔 장난감이 없어요.`;
-    if (res.why === 'toys') return `장난감 ${res.left}개를 아직 못 주웠어요.`;
+    const thing = room === ROOMS[2] ? '부품' : '장난감';
+    if (res.why === 'nopick') return `${res.stepNo}번째에서 줍기를 했는데 거기엔 ${thing}이 없어요.`;
+    if (res.why === 'toys') return `${thing} ${res.left}개를 아직 못 주웠어요.`;
+    if (res.why === 'order') return `${res.stepNo}번째에서 ${res.got}번 부품을 주웠어요. ${res.want}번 부품을 먼저 주워야 해요.`;
     if (res.why === 'short') {
       const dr = g.door[0] - res.at[0]; const dc = g.door[1] - res.at[1];
       const parts = [];
@@ -781,7 +880,7 @@
     animate(p.grid, E.expand(b.prog), (res, id) => {
       if (res.ok) { solve(); return; }
       let why = whyText(res, p.grid);
-      if (!E.hasLoop(b.prog)) why += ' 반복 블록을 써 볼까요?';
+      if (!E.hasLoop(b.prog) && p.palette.includes('LOOP')) why += ' 반복 블록을 써 볼까요?';
       fail(why); resetGrid(p.grid, id);
     });
   };
@@ -869,6 +968,77 @@
       if (res.ok) { solve(); return; }
       fail(whyText(res, p.grid));
       resetGrid(p.grid, id);
+    });
+  };
+
+
+  // ---------- 3번 방: 카드 순서 ----------
+  const ordPick = (i) => {
+    const p = prob(); const b = st.b; if (b.solved || b.badAt != null) return;
+    i = +i; if (b.seq.includes(i) || b.seq.length >= p.ans.length) return;
+    b.seq.push(i); b.msg = ''; S.play('put'); render();
+    if (b.seq.length < p.ans.length) return;
+    const k = b.seq.findIndex((c, j) => p.cards[c] !== p.ans[j]);
+    if (k < 0) { solve(); return; }
+    b.badAt = k;
+    fail(`${k + 1}번째 칸에 ${eul(cardName(p.cards[b.seq[k]]))} 놓았는데, 아직 그 차례가 아니에요.`);
+    later(() => { if (!b.solved) { b.seq = b.seq.slice(0, k); b.badAt = null; render(); } }, 1400);
+  };
+  const ordUndo = () => { const b = st.b; if (b.solved || !b.seq.length || b.badAt != null) return; b.seq.pop(); S.play('undo'); render(); };
+  const swapTap = (i) => {
+    const p = prob(); const b = st.b; if (b.solved || b.running) return;
+    i = +i;
+    if (b.sel == null) { b.sel = i; b.msg = ''; S.play('click'); render(); return; }
+    if (b.sel === i) { b.sel = null; render(); return; }
+    const j = b.sel; [b.cards[i], b.cards[j]] = [b.cards[j], b.cards[i]]; b.sel = null; S.play('put');
+    if (b.cards.every((c, k) => c === p.ans[k])) { render(); solve(); return; }
+    b.running = true;
+    const wa = cardName(b.cards[i]); fail(`${wa}${hasJong(wa) ? '과' : '와'} ${eul(cardName(b.cards[j]))} 바꿨는데 아직 순서가 맞지 않아요. 다른 두 카드를 찾아봐요.`);
+    later(() => { if (!b.solved) { b.cards = p.cards.slice(); b.running = false; render(); } }, 1400);
+  };
+
+  // ---------- 3번 방: 블록 순서 · 버그 ----------
+  const gchoose = (i) => {
+    const p = prob(); const b = st.b; if (b.running || b.solved) return;
+    i = +i; b.chosen = i; S.play('click');
+    animate(p.grid, E.expand(p.choices[i].prog), (res, id) => {
+      if (i === p.ans) { solve(); return; }
+      fail('아니에요. ' + p.why[i]); resetGrid(p.grid, id);
+      later(() => { if (runId === id && !b.solved) { b.chosen = null; render(); } }, 1550);
+    });
+  };
+  const bugTap = (i) => {
+    const p = prob(); const b = st.b; if (b.running || b.solved) return;
+    i = +i; b.chosen = i;
+    if (i === p.ans) { solve(); return; }
+    fail(i < p.ans ? `${i + 1}번째 블록은 맞아요. 더 뒤에서 찾아봐요.` : `${i + 1}번째보다 앞에 틀린 블록이 있어요.`);
+  };
+  const bugRun = () => {
+    const p = prob(); const b = st.b; if (b.running || b.solved) return;
+    b.chosen = null;
+    animate(p.grid, E.expand(p.prog), (res, id) => {
+      b.msg = whyText(res, p.grid) + ' 어느 블록이 틀렸을까요?'; b.kind = 'info';
+      S.play('bump'); render(); S.say(b.msg); resetGrid(p.grid, id);
+    });
+  };
+  const sfTap = (i) => {
+    const b = st.b; if (b.running || b.solved) return;
+    i = +i;
+    if (b.sel == null) { b.sel = i; b.msg = ''; S.play('click'); render(); return; }
+    if (b.sel === i) { b.sel = null; render(); return; }
+    const j = b.sel; [b.prog[i], b.prog[j]] = [b.prog[j], b.prog[i]]; b.sel = null; S.play('put'); render();
+  };
+  const sfReset = () => { const b = st.b; if (b.running || b.solved) return; b.prog = E.clone(prob().prog); b.sel = null; b.msg = ''; S.play('undo'); render(); };
+  const delTap = (i) => {
+    const b = st.b; if (b.running || b.solved) return;
+    i = +i; b.del = b.del === i ? -1 : i; b.msg = ''; S.play(b.del < 0 ? 'undo' : 'click'); render();
+  };
+  const runEdit = () => {
+    const p = prob(); const b = st.b; if (b.running || b.solved) return;
+    b.sel = null;
+    animate(p.grid, E.expand(p.kind === 'delfix' ? delProg(p, b) : b.prog), (res, id) => {
+      if (res.ok) { solve(); return; }
+      fail(whyText(res, p.grid)); resetGrid(p.grid, id);
     });
   };
 
@@ -1044,6 +1214,7 @@
     run: () => (prob().kind === 'ifbuild' ? run2() : run()),
     pickN, setLoopN, sortTo, oddbin, slot, tchoose, twhere,
     setn, where, fixTap, runFix,
+    ordPick, ordUndo, swapTap, gchoose, bugTap, bugRun, sfTap, sfReset, delTap, runEdit,
     sayClear,
   };
   app.addEventListener('click', (e) => {

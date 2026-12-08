@@ -447,3 +447,69 @@ button.tc:active { transform: scale(.95); }
 @media (max-width: 760px), (max-aspect-ratio: 4/5) {
   .bar .title { flex-direction: column; gap: 4px; font-size: 17px; text-align: center; }
 }
+
+/* ===== 3번 방 「로봇 공장」: 카드 순서 · 번호 블록 · 버그 ===== */
+.card { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: clamp(92px, 11vw, 122px); min-height: clamp(92px, 12vh, 112px); padding: 10px 6px; border-radius: 18px; background: #fff8e6; color: #3a2a10; box-shadow: 0 5px 0 #0006; transition: transform .12s; }
+.card b { font-size: clamp(34px, 4.6vw, 44px); line-height: 1.1; }
+.card small { font-size: clamp(14px, 1.7vw, 17px); font-weight: 800; line-height: 1.2; text-align: center; }
+button.card:active { transform: translateY(3px); box-shadow: 0 2px 0 #0006; }
+.card.ghost { background: transparent; box-shadow: inset 0 0 0 3px #ffffff1a; }
+.card.sel { background: #d9fff0; box-shadow: 0 0 0 5px var(--mint), 0 5px 0 #0006; transform: translateY(-6px); }
+.card.q { background: #3b3410; box-shadow: inset 0 0 0 3px #ffe06699; color: var(--glow); }
+.card.nb, .mc.nb { box-shadow: 0 0 0 4px var(--mint), 0 5px 0 #0006; }
+.card .pos { position: absolute; left: 8px; top: 6px; font-style: normal; font-size: 13px; font-weight: 800; color: #a07a30; }
+.card > .no, .blk > .no { position: absolute; right: -8px; top: -10px; }
+em.no { font-style: normal; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; background: var(--glow); color: var(--glow-ink); font-size: 15px; font-weight: 900; display: grid; place-items: center; box-shadow: 0 2px 0 #0005; }
+em.no.q { background: var(--bad); color: #3a0d05; }
+.cards { display: flex; gap: clamp(10px, 1.6vw, 16px); justify-content: center; flex-wrap: wrap; }
+.cslots { display: flex; gap: clamp(8px, 1.4vw, 14px); justify-content: center; flex-wrap: wrap; padding: 12px; border-radius: 22px; background: #0006; }
+.cslot { position: relative; width: clamp(92px, 11vw, 122px); min-height: clamp(92px, 12vh, 112px); border-radius: 18px; box-shadow: inset 0 0 0 3px #ffe06666; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #3a2a10; }
+.cslot > i { position: absolute; left: 50%; top: -12px; transform: translateX(-50%); font-style: normal; width: 26px; height: 26px; border-radius: 50%; background: var(--panel2); color: var(--glow); font-size: 15px; font-weight: 900; display: grid; place-items: center; }
+.cslot.filled { background: #fff8e6; box-shadow: 0 0 0 3px var(--mint); }
+.cslot.filled b { font-size: clamp(34px, 4.6vw, 44px); line-height: 1.1; }
+.cslot.filled small { font-size: clamp(14px, 1.7vw, 17px); font-weight: 800; text-align: center; }
+.cslot.bad { box-shadow: 0 0 0 4px var(--bad); animation: shake .4s; }
+.cslots.demo .cslot { width: 84px; min-height: 84px; }
+.cslots.demo .cslot b { font-size: 32px; }
+.cslots.demo .cslot small { font-size: 14px; }
+.rule.clues { max-width: 560px; align-self: center; gap: 4px; }
+.rule.clues .rl { font-size: clamp(17px, 2vw, 20px); }
+.choice.card-c { padding: 8px; background: transparent; box-shadow: none; min-width: 0; min-height: 0; }
+.choice.card-c.right .card { box-shadow: 0 0 0 4px var(--ok); }
+.choice.seq-c { padding: 10px 14px; min-height: 0; }
+.mini-cards { display: flex; gap: 8px; }
+.mc { position: relative; display: inline-flex; flex-direction: column; align-items: center; min-width: 74px; padding: 6px 6px 6px; border-radius: 12px; background: #fff8e6; color: #3a2a10; }
+.mc b { font-size: 28px; line-height: 1.1; }
+.mc small { font-size: 13px; font-weight: 800; }
+.mc > i { position: absolute; left: 5px; top: 3px; font-style: normal; font-size: 11px; font-weight: 800; color: #a07a30; }
+.prog-ro.seq { gap: 10px 12px; padding-top: 10px; }
+.blk { position: relative; }
+.blk.sel { box-shadow: 0 0 0 4px var(--mint), 0 4px 0 #0005; transform: translateY(-5px); }
+.blk.gone { opacity: .35; box-shadow: inset 0 0 0 3px var(--bad); text-decoration: line-through; }
+.blk.right { box-shadow: 0 0 0 4px var(--ok); }
+.blk.wrong { box-shadow: 0 0 0 4px var(--bad); animation: shake .4s; }
+.blk.bug { box-shadow: 0 0 0 4px var(--bad); }
+.blk.bug::after { content: "🐞"; position: absolute; right: -10px; top: -12px; font-size: 20px; }
+.btn-row { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; }
+.cell .ord { position: absolute; right: 3px; top: 2px; font-style: normal; min-width: 22px; height: 22px; border-radius: 11px; background: var(--glow); color: var(--glow-ink); font-size: 13px; font-weight: 900; display: grid; place-items: center; }
+.cell.taken .ord { opacity: .3; }
+.mt.ordd { position: relative; }
+.mt.ordd em { position: absolute; right: -6px; top: -8px; font-style: normal; font-size: 12px; font-weight: 900; width: 20px; height: 20px; border-radius: 50%; background: var(--glow); color: var(--glow-ink); display: grid; place-items: center; }
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .card, .cslot { width: min(78px, calc((100vw - 76px) / 5)); min-height: 80px; }
+  .cslots { padding: 14px 6px 8px; gap: 6px; }
+  .cards { gap: 6px; }
+  .card b, .cslot.filled b { font-size: 30px; }
+  .card small, .cslot.filled small { font-size: 13px; }
+  .mc { min-width: 68px; padding: 8px 4px 5px; }
+  .mc b { font-size: 22px; }
+  .mc small { font-size: 11px; }
+  .mini-cards { gap: 5px; }
+}
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .room:not(.now) .rn { display: none; } /* 폰: 다른 방은 번호만 */
+  .room { padding: 8px 12px; }
+  .door-scr .bar { flex-wrap: wrap; justify-content: flex-end; }
+  .door-scr .rooms { order: 2; flex-basis: 100%; gap: 8px; }
+}
+.si-art .big-e { font-size: 44px; line-height: 1; }
