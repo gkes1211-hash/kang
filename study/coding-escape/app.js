@@ -1,10 +1,12 @@
 // 코딩 방탈출 · 화면과 놀이 흐름
-// 이야기: 공장 기계 5대가 멈췄어요. 기계마다 고장 난 곳 3군데를 고치면 장난감이 나오고 문에 불이 하나 켜져요.
+// 방: 1번 「장난감 공장」(반복, problems.js) · 2번 「과자 공장」(조건, problems2.js) — 1번 방을 탈출하면 2번 방이 열려요.
+// 이야기: 공장 기계 5대가 멈췄어요. 기계마다 고장 난 곳 3군데를 고치면 장난감(과자)이 나오고 문에 불이 하나 켜져요.
 // 화면: door(공장 문 · 불 5개) → stageIntro(이번 기계는?) → play(기계 하나 = 고장 3군데) → clear(기계가 움직여요) → end(문 열고 탈출)
 (function () {
-  const E = window.Engine; const ROOM = window.ROOM; const S = window.Sound;
+  const E = window.Engine; const C = window.Cond; const S = window.Sound;
   const app = document.getElementById('app');
-  const STAGES = ROOM.stages;
+  const ROOMS = [window.ROOM, window.ROOM2];
+  let room = ROOMS[0]; let STAGES = room.stages;
   const KEY = 'coding-escape-v1';
   const STEP_MS = 430;
 
@@ -20,19 +22,35 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // ---------- 기록 (이 기기에만) ----------
+  // { rooms: { 방 id: { cleared:[5], escaped, last } }, room(지금 방), intro, seen:{방 id: 안내 봤음}, sfx }
+  const blankRoom = () => ({ cleared: [false, false, false, false, false], escaped: false, last: {} });
   const load = () => {
-    try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.cleared)) return d; } catch (e) { /* 새로 */ }
-    return { cleared: [false, false, false, false, false], escaped: false, last: {}, sfx: true };
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* 새로 */ }
+    if (!d || typeof d !== 'object') d = { sfx: true };
+    if (!d.rooms) { // 예전 기록(방이 하나뿐일 때)을 1번 방으로 옮겨요
+      d.rooms = {};
+      if (Array.isArray(d.cleared)) d.rooms[ROOMS[0].id] = { cleared: d.cleared, escaped: !!d.escaped, last: d.last || {} };
+      delete d.cleared; delete d.escaped; delete d.last;
+    }
+    ROOMS.forEach((r) => { if (!d.rooms[r.id]) d.rooms[r.id] = blankRoom(); });
+    if (!d.seen) d.seen = {};
+    return d;
   };
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(rec)); } catch (e) { /* 저장 못 함 */ } };
   const rec = load();
-  if (rec.intro == null) rec.intro = rec.cleared.some(Boolean); // 이미 놀던 기기는 안내를 건너뛰어요
+  if (rec.intro == null) rec.intro = rec.rooms[ROOMS[0].id].cleared.some(Boolean); // 이미 놀던 기기는 안내를 건너뛰어요
   S.on = rec.sfx !== false;
-  const nextStage = () => { const i = rec.cleared.indexOf(false); return i < 0 ? -1 : i; };
-  const unlocked = (i) => i === 0 || rec.cleared[i - 1];
+  const roomOpen = (i) => i === 0 || rec.rooms[ROOMS[i - 1].id].escaped;
+  let rr; // 지금 방의 기록
+  const setRoom = (i) => { room = ROOMS[i]; STAGES = room.stages; rr = rec.rooms[room.id]; rec.room = i; save(); };
+  setRoom(rec.room > 0 && rec.room < ROOMS.length && roomOpen(rec.room) ? rec.room : 0);
+  const roomNo = () => ROOMS.indexOf(room);
+  const nextStage = () => { const i = rr.cleared.indexOf(false); return i < 0 ? -1 : i; };
+  const unlocked = (i) => i === 0 || rr.cleared[i - 1];
 
   // ---------- 상태 ----------
-  let st = rec.intro ? { screen: 'door', bubble: '' } : { screen: 'intro', page: 0 };
+  let st = rec.intro && (!roomNo() || rec.seen[room.id]) ? { screen: 'door', bubble: '' } : { screen: 'intro', page: 0 };
   let timers = []; let runId = 0;
   const later = (fn, ms) => { timers.push(setTimeout(fn, ms)); };
   const stop = () => { timers.forEach(clearTimeout); timers = []; runId++; };
@@ -41,30 +59,31 @@
     wrong: 0, hintLv: 0, msg: '', kind: '', running: false, solved: false,
     fill: [], prog: [], loopOpen: false, pickFor: -1, chosen: null, guess: null, lights: [], playing: -1,
     botAt: null, lit: [], taken: [],
+    si: 0, placed: {}, slotPick: null, tpos: 0, basket: [], tlit: [], fall: false,
   });
   const prob = () => st.boxes[st.box];
 
   // 기계마다 ⭐·⭐⭐·⭐⭐⭐ 에서 하나씩, 지난번에 나온 문제는 되도록 빼고
   const draw = (si) => {
-    const last = rec.last[si] || [];
+    const last = rr.last[si] || [];
     const out = [1, 2, 3].map((lv) => {
       const all = STAGES[si].problems.filter((p) => p.lv === lv);
       const fresh = all.filter((p) => !last.includes(p.id));
       const pool = fresh.length ? fresh : all;
       return pool[Math.floor(Math.random() * pool.length)];
     });
-    rec.last[si] = out.map((p) => p.id); save();
+    rr.last[si] = out.map((p) => p.id); save();
     return out;
   };
 
   // ---------- 화면 그리기 ----------
   const sfxBtn = () => `<button class="ic-btn" data-act="sfx" aria-label="효과음 ${S.on ? '끄기' : '켜기'}">${S.on ? '🔔' : '🔕'}</button>`;
-  const shelf = (newAt = -1) => `<div class="shelf" aria-label="찾은 장난감">${STAGES.map((s, i) => `<span class="slot${rec.cleared[i] ? ' has' : ''}${i === newAt ? ' new' : ''}" title="${esc(s.toyName)}">${rec.cleared[i] ? s.toy : ''}</span>`).join('')}</div>`;
+  const shelf = (newAt = -1) => `<div class="shelf" aria-label="찾은 장난감">${STAGES.map((s, i) => `<span class="slot${rr.cleared[i] ? ' has' : ''}${i === newAt ? ' new' : ''}" title="${esc(s.toyName)}">${rr.cleared[i] ? s.toy : ''}</span>`).join('')}</div>`;
 
   const doorBubble = () => {
     const nx = nextStage();
-    const opened = rec.cleared.filter(Boolean).length;
-    return rec.escaped ? '우리가 탈출했어! 기계를 골라 다시 고쳐 봐도 돼.'
+    const opened = rr.cleared.filter(Boolean).length;
+    return rr.escaped ? '우리가 탈출했어! 기계를 골라 다시 고쳐 봐도 돼.'
       : opened === 0 ? '공장 기계가 모두 멈췄어. 노란 버튼을 눌러 1번 기계부터 고쳐 보자! 기계를 고치면 문에 불이 하나 켜져.'
         : nx < 0 ? '기계를 다 고쳤어! 문에 불이 다 켜졌어. 문을 열러 가자.'
           : `기계 ${5 - opened}대만 더 고치면 나갈 수 있어!`;
@@ -74,14 +93,15 @@
     const bubble = st.bubble || doorBubble();
     st.bubbleNow = bubble;
     const locks = STAGES.map((s, i) => {
-      const cls = rec.cleared[i] ? 'on' : i === nx ? 'now' : unlocked(i) ? 'open' : 'lock';
+      const cls = rr.cleared[i] ? 'on' : i === nx ? 'now' : unlocked(i) ? 'open' : 'lock';
       return `<button class="lk ${cls}" data-act="open" data-arg="${i}"><i></i><span><small>${i + 1}번 기계</small>${esc(s.name)}</span></button>`;
     }).join('');
     const cta = nx >= 0 ? `<button class="cta" data-act="open" data-arg="${nx}">🔧 ${nx + 1}번 기계 고치기</button>`
-      : rec.escaped ? '' : '<button class="cta" data-act="ending">🚪 문 열기</button>';
+      : rr.escaped ? '' : '<button class="cta" data-act="ending">🚪 문 열기</button>';
     return `<div class="scr door-scr night">
       <header class="bar">
-        <div class="rooms"><span class="room now">🏭 1번 방 · ${esc(ROOM.name)}</span><button class="room soon" data-act="soon">🔒 2번 방 · 준비 중</button></div>
+        <div class="rooms">${ROOMS.map((r, i) => (r === room ? `<span class="room now">${r.icon || '🏭'} ${i + 1}번 방 · ${esc(r.name)}</span>`
+    : `<button class="room${roomOpen(i) ? '' : ' soon'}" data-act="room" data-arg="${i}">${roomOpen(i) ? r.icon || '🏭' : '🔒'} ${i + 1}번 방 · ${esc(r.name)}</button>`)).join('')}<button class="room soon" data-act="soon">🔒 ${ROOMS.length + 1}번 방 · 준비 중</button></div>
         <button class="how-btn" data-act="showIntro">❓ 놀이 방법</button>
         ${sfxBtn()}
       </header>
@@ -90,10 +110,10 @@
           <div class="bubble"><span>${esc(bubble)}</span><button class="ic-btn sm" data-act="sayBubble" aria-label="읽어 주기">🔊</button></div>
           ${window.bandi('big')}
         </div>
-        <div class="bigdoor${rec.escaped ? ' escaped' : ''}"><div class="locks">${locks}</div></div>
+        <div class="bigdoor${rr.escaped ? ' escaped' : ''}"><div class="locks">${locks}</div></div>
         <div class="cta-wrap">${cta}</div>
       </div>
-      <footer class="shelf-row"><span>기계가 만든 장난감</span>${shelf()}</footer>
+      <footer class="shelf-row"><span>기계가 만든 ${room.thing || '장난감'}</span>${shelf()}</footer>
     </div>`;
   };
 
@@ -113,7 +133,8 @@
     return `<span class="${cls}">${face}</span>`;
   }).join('')}</div>`;
 
-  const blockChip = (t, extra = '') => `<span class="blk b-${t}${extra}">${BLK[t][0]}<small>${BLK[t][1]}</small></span>`;
+  const blkName = (t) => (t === 'R' && room === ROOMS[1] ? '앞으로' : BLK[t][1]); // 2번 방 과자 길에서는 오른쪽 = 앞으로
+  const blockChip = (t, extra = '') => `<span class="blk b-${t}${extra}">${BLK[t][0]}<small>${blkName(t)}</small></span>`;
   // 읽기만 하는 프로그램 (보기·문제 안)
   const progView = (prog, opts = {}) => `<div class="prog-ro">${prog.map((b, i) => {
     if (b.t === 'LOOP') {
@@ -253,8 +274,178 @@
       case 'fix':
         return `<div class="two"><div class="side">${gridView(p.grid, b, { trail: trailOf(p.grid, p.sol, 'arrows') })}</div>
           <div class="side">${progView(b.prog, { fix: true })}<p class="tip">블록을 누르면 바뀌어요 · 하나만 바꿀 수 있어요</p><button class="go" data-act="runFix" ${b.running ? 'disabled' : ''}>🔦 출발!</button></div></div>`;
+      default: return body2(p, b);
+    }
+  };
+
+  // ================= 2번 방 「과자 공장」: 조건 =================
+  BLK.HOP = ['🦘', '뛰어넘기'];
+  const NAME = {
+    '🍬': '사탕', '🍫': '초콜릿', '🍪': '쿠키', '🍭': '막대사탕', '🕳️': '구멍',
+    '🔴': '빨간 동그라미 젤리', '🟥': '빨간 네모 젤리', '🟡': '노란 동그라미 젤리', '🟨': '노란 네모 젤리',
+    '🔵': '파란 동그라미 젤리', '🟦': '파란 네모 젤리', '🟢': '초록 동그라미 젤리', '🟩': '초록 네모 젤리',
+  };
+  const nm = (x) => NAME[x] || x;
+  const eun = (w) => w + (hasJong(w) ? '은' : '는');
+  const binOf = (id) => ROOMS[1].bins[id];
+  const binFace = (id) => `<span class="bin-f">${binOf(id)[0]} ${binOf(id)[1]}</span>`;
+  // 조건 글자: 🍫이면 · 빨간색이면 · 동그라미면
+  const ifWord = (c) => { const w = C.condWord(c); return w + (C.TREATS.includes(w) || /[^가-힣]$/.test(w) || hasJong(w) ? '이면' : '면'); };
+  const ruleCard = (rule, opts = {}) => `<div class="rule${opts.small ? ' small' : ''}"><b class="rule-t">📋 규칙</b>${rule.rules.map((r, i) => `<div class="rl${opts.hl === i ? ' on' : ''}"><span>${i ? '아니고 만약' : '만약'}</span><b>${esc(ifWord(r.c))}</b><span>→</span>${binFace(r.to)}</div>`).join('')}
+    <div class="rl else${opts.hl === -1 ? ' on' : ''}"><span>${rule.rules.length > 1 ? '둘 다 아니면' : '아니면'}</span><span>→</span>${binFace(rule.else)}</div></div>`;
+  // 젤리 밑에 붙이는 이름표 (힌트 2)
+  const tag = (x) => (C.COLOR[x] ? `${C.COLOR[x]} · ${C.SHAPE[x]}` : nm(x));
+  const itemEl = (x, opts = {}) => `<span class="it${opts.big ? ' big' : ''}">${x}${opts.tag ? `<em>${esc(tag(x))}</em>` : ''}</span>`;
+  const binsView = (result, b, opts = {}) => `<div class="bins">${Object.keys(result).map((id) => `<div class="bin"><div class="bin-h">${binFace(id)}</div><div class="bin-in">${result[id].map((x, k) => (opts.odd
+    ? `<button class="it-btn${b.hintLv >= 3 && opts.ans[0] === id && opts.ans[1] === k ? ' hl' : ''}${b.chosen === id + ':' + k ? ' wrong' : ''}" data-act="oddbin" data-arg="${id}:${k}">${itemEl(x, { tag: b.hintLv >= 2 })}</button>`
+    : itemEl(x, { tag: b.hintLv >= 2 && opts.tags }))).join('') || '<small>비어 있어요</small>'}</div></div>`).join('')}</div>`;
+
+  // 조건 칩: 🍬 위면 · 앞에 🕳️이면
+  const condText = (c) => { const i = c.indexOf(':'); const k = c.slice(0, i); const v = c.slice(i + 1); return k === 'on' ? `${v} 위면` : `앞에 ${v}이면`; };
+  const condSay = (c) => { const i = c.indexOf(':'); const k = c.slice(0, i); const v = nm(c.slice(i + 1)); return k === 'on' ? `${v} 위면` : `앞에 ${v}${hasJong(v) ? '이면' : '면'}`; };
+  const condChip = (c, fill) => (c === '?' ? `<b class="cond blank${fill ? ' filled' : ''}">${fill ? esc(condText(fill)) : '❓'}</b>` : `<b class="cond">${esc(condText(c))}</b>`);
+  // 블록 그리기 (반복 · 만약 · 빈칸). ed: 블록 만들기 편집 중일 때 { open: 열린 반복, pend: 채울 만약 }
+  const view2 = (list, opts = {}, ed = null) => list.map((b, i) => {
+    if (b.t === 'LOOP') {
+      if (ed && ed.top) {
+        const open = ed.loopOpen && i === list.length - 1;
+        const picker = ed.pickFor === i ? `<div class="nums">${[2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<button class="n${k === b.n ? ' sel' : ''}" data-act="setLoopN" data-arg="${i}:${k}">${k}</button>`).join('')}</div>` : '';
+        return `<div class="loop${open ? ' open' : ''}"><button class="loop-head" data-act="pickN" data-arg="${i}">🔁 <b class="num">${b.n}</b>번 반복 <small>숫자 누르기</small></button>${picker}
+          <div class="loop-body">${view2(b.body, opts, { ...ed, top: false })}${open && !ed.pend && ed.room ? '<span class="slot-in">여기에 넣어요</span>' : ''}</div></div>`;
+      }
+      return `<div class="loop ro"><div class="loop-head">🔁 <b class="num">${b.n}</b>번 반복</div><div class="loop-body">${view2(b.body, opts, ed)}</div></div>`;
+    }
+    if (b.t === 'IF') {
+      const pend = ed && ed.pend === b;
+      const slotIn = '<span class="slot-in">할 일</span>';
+      const part = (xs, first) => (xs.length ? view2(xs, opts, ed) : pend && (first || b.body.length) ? slotIn : '<span class="slot-in dim">할 일</span>');
+      return `<div class="ifb${pend ? ' open' : ''}"><div class="if-head">❓ 만약 ${condChip(b.c, opts.fillCond)}</div><div class="if-body">${part(b.body, true)}</div>${b.else ? `<div class="if-else">아니면</div><div class="if-body">${part(b.else, false)}</div>` : ''}</div>`;
+    }
+    if (b.t === '?') return opts.fillAct ? blockChip(opts.fillAct, ' filled') : '<span class="blk blank">❓</span>';
+    return blockChip(b.t);
+  }).join('');
+  const prog2 = (prog, opts = {}) => `<div class="prog-ro">${view2(prog, opts)}</div>`;
+  const fillSlot = (prog, v) => JSON.parse(JSON.stringify(prog), (k, x) => {
+    if (x && typeof x === 'object' && x.t === '?') return { t: v };
+    if (x && typeof x === 'object' && x.t === 'IF' && x.c === '?') return { ...x, c: v };
+    return x;
+  });
+  const isCond = (o) => o.includes(':');
+  // 힌트 2: 정답대로 갈 때 칸마다 할 일 (→ 앞으로, 🦘 뛰어넘기, 🤏 줍기)
+  const marksOf = (w, prog) => {
+    const r = C.run(w, prog); const m = {}; let pos = 0;
+    r.steps.forEach((s) => {
+      if (s.pick) m[s.pos] = (m[s.pos] || '') + '🤏';
+      else { m[pos] = (m[pos] || '') + (s.act === 'HOP' ? '🦘' : '→'); pos = s.pos; }
+    });
+    return m;
+  };
+  // 힌트 2 (어디에 설까): 반복을 한 번 돌 때마다 서는 칸에 번호
+  const iterMarks = (w, prog) => {
+    const lp = prog[0]; const m = {};
+    for (let k = 1; k <= lp.n; k++) { const r = C.run(w, [{ ...lp, n: k }]); m[r.pos] = (m[r.pos] ? m[r.pos] + '·' : '') + k; }
+    return m;
+  };
+  // 과자 길: 칸마다 과자·구멍·문, 그 위에 반디, 아래에 바구니
+  const trackView = (w, b, opts = {}) => {
+    const cells = w.cells.map((x, i) => {
+      let cls = 'tc'; let inner = '';
+      if (x === '🕳️') { cls += ' hole'; inner = '<span class="ti">🕳️</span>'; }
+      else if (x === '🚪') { cls += ' door'; inner = '<span class="ti">🚪</span>'; }
+      else if (x) { inner = `<span class="ti${b.taken.includes(i) ? ' taken' : ''}">${x}</span>`; }
+      if (b.tlit.includes(i)) cls += ' lit';
+      if (opts.marks && b.hintLv >= 2 && opts.marks[i]) inner += `<span class="mk">${opts.marks[i]}</span>`;
+      if (opts.where) {
+        if (b.guess === i) cls += ' guess';
+        if (b.hintLv >= 3 && i === opts.ans) cls += ' hl';
+        return `<button class="${cls}" data-act="twhere" data-arg="${i}" aria-label="${i + 1}번째 칸"><em class="no">${i + 1}</em>${inner}</button>`;
+      }
+      return `<div class="${cls}">${inner}</div>`;
+    }).join('');
+    const bot = `<div class="tbot${b.fall ? ' fall' : ''}" style="--c:${b.tpos || 0}">${window.bandi('mini')}</div>`;
+    const basket = opts.noBasket ? '' : `<div class="basket">🧺 <span>${b.basket.length ? b.basket.join('') : '<small>담은 과자 없음</small>'}</span></div>`;
+    return `<div class="track-wrap"><div class="track" style="--n:${w.cells.length}">${cells}${bot}</div>${basket}</div>`;
+  };
+  const optFace = (o) => (isCond(o) ? `<b class="cond">${esc(condText(o))}</b>` : blockChip(o));
+
+  const body2 = (p, b) => {
+    switch (p.kind) {
+      case 'sort': {
+        const x = p.items[b.si];
+        const line = x != null ? C.whichLine(p.rule, x) : null;
+        const right = x != null ? C.sortOne(p.rule, x) : null;
+        const queue = p.items.map((y, i) => `<span class="q-it${i < b.si ? ' gone' : i === b.si ? ' now' : ''}">${y}</span>`).join('');
+        const now = x != null ? `<div class="now-item">${itemEl(x, { big: true, tag: b.hintLv >= 2 })}</div>` : '';
+        const bins = p.bins.map((id) => `<button class="bin bin-btn${b.hintLv >= 3 && id === right ? ' hl' : ''}" data-act="sortTo" data-arg="${id}"><div class="bin-h">${binFace(id)}</div><div class="bin-in">${(b.placed[id] || []).join('')}</div></button>`).join('');
+        return `<div class="col">${ruleCard(p.rule, { hl: b.hintLv >= 2 && p.rule.rules.length > 1 ? line : null })}<div class="queue">${queue}</div>${now}<div class="bins">${bins}</div></div>`;
+      }
+      case 'rpick': {
+        let top = '';
+        if (p.ask === 'rule') top = binsView(p.result, b, { tags: true });
+        else if (p.ask === 'bin') top = `<div class="art-row">${ruleCard(p.rule)}<div class="now-item">${itemEl(p.item, { big: true, tag: b.hintLv >= 2 })}</div></div>`;
+        else top = `<div class="art-row">${ruleCard(p.rule)}<div class="now-item target">${binFace(p.bin)}<small>에 들어갈 것은?</small></div></div>`;
+        const face = (c) => (c.rule ? ruleCard(c.rule, { small: true }) : c.bin ? binFace(c.bin) : itemEl(c.item, { big: true, tag: b.hintLv >= 2 }));
+        const ch = p.choices.map((c, i) => `<button class="choice${c.rule ? ' rule-c' : ''}${b.hintLv >= 3 && i === p.ans ? ' hl' : ''}${b.chosen === i ? (i === p.ans ? ' right' : ' wrong') : ''}" data-act="choose" data-arg="${i}">${face(c)}</button>`).join('');
+        return `<div class="col">${top}<div class="choices n${p.choices.length}${p.choices[0].rule ? ' rules' : ''}">${ch}</div></div>`;
+      }
+      case 'oddbin':
+        return `<div class="col">${ruleCard(p.rule)}${binsView(p.result, b, { odd: true, ans: p.ans })}</div>`;
+      case 'ifslot': {
+        const sol = fillSlot(p.prog, p.options[p.ans]);
+        const pick = b.slotPick;
+        const opts = p.options.map((o, i) => `<button class="choice opt${b.hintLv >= 3 && i === p.ans ? ' hl' : ''}${pick === o ? ' sel' : ''}" data-act="slot" data-arg="${i}" ${b.running ? 'disabled' : ''}>${optFace(o)}</button>`).join('');
+        return `<div class="two"><div class="side">${trackView(p.world, b, { marks: marksOf(p.world, sol) })}</div>
+          <div class="side">${prog2(p.prog, pick ? (isCond(pick) ? { fillCond: pick } : { fillAct: pick }) : {})}<p class="tip">❓ 빈칸에 넣을 것을 골라요. 고르면 반디가 출발해요</p><div class="choices n${p.options.length}">${opts}</div></div></div>`;
+      }
+      case 'tpick': {
+        const okAsk = p.ask === 'ok';
+        const marks = marksOf(p.world, okAsk ? p.choices[p.ans].prog : p.prog);
+        const face = (c) => (c.prog ? prog2(c.prog) : c.items ? `<span class="mini-belt">${c.items.map((x) => `<span class="mt">${x}</span>`).join('')}</span>` : `<span class="big-n">${c.n}<small>${p.ask === 'hops' ? '번' : '개'}</small></span>`);
+        const ch = p.choices.map((c, i) => `<button class="choice${c.prog ? ' prog-c' : ''}${b.hintLv >= 3 && i === p.ans ? ' hl' : ''}${b.chosen === i ? (i === p.ans ? ' right' : ' wrong') : ''}" data-act="tchoose" data-arg="${i}" ${b.running ? 'disabled' : ''}>${face(c)}</button>`).join('');
+        return `<div class="two"><div class="side">${trackView(p.world, b, { marks })}</div>
+          <div class="side">${okAsk ? '' : prog2(p.prog)}<div class="choices n${p.choices.length}${okAsk ? ' stack' : ''}">${ch}</div></div></div>`;
+      }
+      case 'twhere':
+        return `<div class="two"><div class="side">${trackView(p.world, b, { where: true, ans: p.ans, marks: iterMarks(p.world, p.prog), noBasket: true })}</div>
+          <div class="side">${prog2(p.prog)}<p class="tip">반디가 설 칸을 눌러요</p></div></div>`;
+      case 'ifbuild':
+        return `<div class="two"><div class="side">${trackView(p.world, b, { marks: marksOf(p.world, p.sol) })}</div>${editor2(p, b)}</div>`;
       default: return '';
     }
+  };
+
+  // 블록 만들기 편집기 (만약 안에는 할 일 블록 하나씩)
+  const contOf = (b) => (b.loopOpen ? b.prog[b.prog.length - 1].body : b.prog);
+  const pendingIf = (b) => { const c = contOf(b); const x = c[c.length - 1]; return x && x.t === 'IF' && (!x.body.length || (x.else && !x.else.length)) ? x : null; };
+  const palFace = (t) => {
+    if (t === 'LOOP') return '🔁<small>반복</small>';
+    if (t.startsWith('IFE:')) return `❓<small>만약 ${esc(condText(t.slice(4)))} · 아니면</small>`;
+    if (t.startsWith('IF:')) return `❓<small>만약 ${esc(condText(t.slice(3)))}</small>`;
+    return `${BLK[t][0]}<small>${blkName(t)}</small>`;
+  };
+  const editor2 = (p, b) => {
+    const used = C.count(b.prog);
+    const dots = Array.from({ length: p.limit }, (_, i) => `<i class="${i < used ? 'on' : ''}"></i>`).join('');
+    const pend = pendingIf(b);
+    const prog = view2(b.prog, {}, { top: true, loopOpen: b.loopOpen, pickFor: b.pickFor, pend, room: used < p.limit });
+    const pal = p.palette.map((t) => `<button class="pal b-${t.includes(':') ? 'IF' : t}" data-act="add" data-arg="${t}" ${b.running ? 'disabled' : ''}>${palFace(t)}</button>`).join('');
+    return `<div class="editor">
+      <div class="prog-box"><div class="prog-head"><span>내 블록</span><span class="dots" aria-label="블록 ${used}개 / ${p.limit}개">${dots}<b>${used} / ${p.limit}</b></span></div>
+        <div class="prog">${prog || '<span class="empty">아래 블록을 눌러서 넣어요</span>'}</div>
+        ${b.loopOpen ? '<button class="close-loop" data-act="closeLoop">✓ 반복 닫기</button>' : ''}
+      </div>
+      <div class="palette">${pal}<button class="pal undo" data-act="undo" ${b.running ? 'disabled' : ''}>⌫<small>빼기</small></button></div>
+      <button class="go" data-act="run" ${b.running ? 'disabled' : ''}>🔦 출발!</button>
+    </div>`;
+  };
+
+  // 기계 안내 그림
+  const stageArt2 = (i) => {
+    if (i === 0) return `<div class="art-row">${ruleCard(ROOMS[1].stages[0].problems[0].rule, { small: true })}<span class="arrow">→</span><span class="sorted-demo"><span>🍫 → 🧺</span><span>🍬 → 📦</span></span></div>`;
+    if (i === 1) return `<div class="art-row"><span class="sorted-demo"><span>🧺 🔴🔴</span><span>📦 🟡🔵</span></span><span class="arrow">→</span><span class="big-n">📋<small>❓</small></span></div>`;
+    if (i === 2) return `<div class="art-row">${prog2([{ t: 'LOOP', n: 3, body: [{ t: 'R' }, { t: 'IF', c: 'on:🍬', body: [{ t: '?' }] }] }])}</div>`;
+    if (i === 3) return `<div class="art-row"><span class="mini-belt"><span class="mt">🤖</span><span class="mt">🍬</span><span class="mt">🍫</span><span class="mt">🍬</span></span><span class="arrow">→</span><span class="big-n">🧺<small>❓</small></span></div>`;
+    return `<div class="art-row"><span class="limit-dots">블록 <i class="on"></i><i class="on"></i><i class="on"></i><i></i> 4개까지</span><span class="arrow">→</span>${prog2([{ t: 'LOOP', n: 7, body: [{ t: 'R' }, { t: 'IF', c: 'on:🍬', body: [{ t: 'P' }] }] }])}</div>`;
   };
 
   const playView = () => {
@@ -279,7 +470,7 @@
     const s = STAGES[st.stage];
     const last = st.stage === STAGES.length - 1;
     const primary = !last ? `<button class="cta" data-act="open" data-arg="${st.stage + 1}">다음 기계로 →</button>`
-      : !rec.escaped ? '<button class="cta" data-act="ending">🚪 문 열기</button>'
+      : !rr.escaped ? '<button class="cta" data-act="ending">🚪 문 열기</button>'
         : '<button class="cta" data-act="toDoor">🏭 문으로</button>';
     return `<div class="scr clear-scr night">
       <button class="ic-btn corner" data-act="sayClear" aria-label="읽어 주기">🔊</button>
@@ -292,18 +483,24 @@
     </div>`;
   };
 
-  const endView = () => `<div class="scr end-scr night">
+  const endView = () => {
+    const i = roomNo(); const nx = ROOMS[i + 1];
+    const note = nx ? `<p class="soon-note">${i + 2}번 방 「${esc(nx.name)}」${hasJong(nx.name) ? '이' : '가'} 열렸어요!</p>` : '<p class="soon-note">다음 방은 준비 중이에요. 곧 열릴 거예요!</p>';
+    const go = nx ? `<button class="cta" data-act="room" data-arg="${i + 1}">${nx.icon || '🏭'} ${i + 2}번 방으로</button><button class="text-btn" data-act="toDoor">공장 문으로</button>`
+      : '<button class="cta" data-act="toDoor">🏭 공장 문으로</button>';
+    return `<div class="scr end-scr night">
       <div class="light"></div>
       <div class="exit"><div class="leaf l"></div><div class="leaf r"></div><div class="out">${window.bandi('big walk')}<span class="kid">🧒</span></div></div>
-      <h2>장난감 공장 탈출!</h2>
+      <h2>${esc(room.name)} 탈출!</h2>
       <p class="praise">반디와 함께 기계 5대를 모두 고쳤어요.</p>
-      <div class="shelf-row center"><span>찾은 장난감</span>${shelf()}</div>
-      <p class="soon-note">2번 방은 준비 중이에요. 곧 열릴 거예요!</p>
-      <div class="actions"><button class="cta" data-act="toDoor">🏭 공장 문으로</button></div>
+      <div class="shelf-row center"><span>찾은 ${room.thing || '장난감'}</span>${shelf()}</div>
+      ${note}
+      <div class="actions">${go}</div>
     </div>`;
+  };
 
   // ---------- 처음 안내 (이야기 → 목표 → 기계 고치는 법 → 도와주는 버튼) ----------
-  const INTRO = [
+  const INTRO1 = [
     {
       title: '멈춰 버린 장난감 공장',
       say: '안녕! 나는 반디야. 밤에 장난감 공장에 들어왔는데, 기계가 모두 멈추고 불이 꺼지고 문까지 잠겨 버렸어. 우리 같이 기계를 고치고 탈출하자!',
@@ -328,10 +525,29 @@
         <li><span class="ic-btn ok" aria-hidden="true">🙂</span><b>틀려도 괜찮아요. 다시 해 봐요</b></li></ul>`,
     },
   ];
+  const INTRO2 = [
+    {
+      title: '달콤한 과자 공장',
+      say: '장난감 공장을 나왔더니 옆에 과자 공장이 있었어. 들어가 보니 여기도 기계 5대가 멈추고 문이 잠겼어. 이번에도 같이 고치자!',
+      art: () => `<div class="art art-story">${window.bandi('big')}<span class="big-e" aria-hidden="true">🍬</span><div class="mini-door shut"><span>🔒</span></div></div>`,
+    },
+    {
+      title: '만약 ~이면',
+      say: '과자 공장 기계는 보고 나서 할 일을 골라. 만약 빨간 젤리면 바구니, 아니면 상자! 이렇게 보고 고르는 걸 조건이라고 해.',
+      art: () => `<div class="art">${ruleCard(ROOMS[1].stages[0].problems[1].rule)}<span class="arrow">→</span><span class="sorted-demo"><span>🔴 → 🧺</span><span>🟡 → 📦</span></span></div>`,
+    },
+    {
+      title: '이번에도 기계 5대',
+      say: '1번 방처럼 기계마다 고장 난 곳 3군데를 고치면 과자가 나와. 5대를 다 고치면 문이 열려. 자, 기계를 고치러 가자!',
+      art: () => `<div class="art"><span class="boxes3"><span>🔧</span><span>🔧</span><span>🔧</span></span><span class="arrow">→</span><span class="big-e toy-pop">🍭</span></div>`,
+    },
+  ];
+  const intro = () => (room === ROOMS[1] ? INTRO2 : INTRO1);
   const introView = () => {
+    const INTRO = intro();
     const i = st.page; const pg = INTRO[i]; const last = i === INTRO.length - 1;
     return `<div class="scr intro-scr night">
-      <header class="bar"><span class="room now">🔦 코딩 방탈출</span><span class="grow"></span>${last ? '' : '<button class="text-btn" data-act="introDone">건너뛰기</button>'}</header>
+      <header class="bar"><span class="room now">${roomNo() ? `${room.icon} ${roomNo() + 1}번 방 · ${esc(room.name)}` : '🔦 코딩 방탈출'}</span><span class="grow"></span>${last ? '' : '<button class="text-btn" data-act="introDone">건너뛰기</button>'}</header>
       <div class="intro-card" data-page="${i}">
         <div class="art-wrap">${pg.art()}</div>
         <h2>${esc(pg.title)}</h2>
@@ -348,6 +564,7 @@
   // ---------- 기계를 고치기 전: 이번 기계는? ----------
   const stageArt = (i) => {
     const t = (x, q) => `<span class="tile sm${q ? ' q' : ''}">${x}</span>`;
+    if (room === ROOMS[1]) return stageArt2(i);
     if (i === 0) return `<div class="belt small">${['🚗', '🧸', '🚗', '🧸'].map((x) => t(x)).join('')}${t('❓', 1)}</div>`;
     if (i === 1) return `<div class="belt small">${['🪀', '🚀', '🪀', '🚀'].map((x) => t(x)).join('')}${t('❓', 1)}${t('❓', 1)}</div>`;
     if (i === 2) return `<div class="art-row"><span class="strip">${['R', 'R', 'R'].map((x) => blockChip(x)).join('')}</span><span class="arrow">→</span>${progView([{ t: 'LOOP', n: 3, body: [{ t: 'R' }] }])}</div>`;
@@ -357,10 +574,11 @@
   const STEPS = {
     pick: ['보고', '눌러서 골라요'],
     blocks: ['블록을 눌러 넣고', '🔁 숫자를 눌러 바꾸고', '🔦 출발!'],
+    ifs: ['🔁 반복을 넣고', '❓ 만약 안에 할 일을 넣고', '🔦 출발!'],
   };
   const stageIntroView = () => {
     const i = st.stage; const s = STAGES[i];
-    const steps = i === 2 || i === 4 ? STEPS.blocks : null;
+    const steps = room === ROOMS[1] ? (i === 4 ? STEPS.ifs : null) : i === 2 || i === 4 ? STEPS.blocks : null;
     return `<div class="scr stage-intro night">
       <header class="bar"><button class="back" data-act="toDoor">← 문으로</button><span class="grow"></span>${sfxBtn()}</header>
       <div class="si-main">
@@ -419,8 +637,8 @@
     S.play('ding'); render(); S.say(b.msg);
     later(() => {
       if (st.box < 2) { st.box++; startBox(); return; }
-      const first = !rec.cleared[st.stage];
-      rec.cleared[st.stage] = true; save();
+      const first = !rr.cleared[st.stage];
+      rr.cleared[st.stage] = true; save();
       st.screen = 'clear'; st.first = first;
       S.play('tada'); render(); sayClear();
     }, 1400);
@@ -654,30 +872,177 @@
     });
   };
 
+  // ---------- 2번 방: 나누기 · 고르기 ----------
+  const binName = (id) => binOf(id)[1];
+  const sortWhy = (rule, x, bin) => {
+    const line = C.whichLine(rule, x); const to = C.sortOne(rule, x);
+    const c = rule.rules[line] && rule.rules[line].c;
+    const w = c && c.is ? nm(c.is) + (hasJong(nm(c.is)) ? '이면' : '면') : c && ifWord(c); // 읽어 줄 때도 들리게 그림 대신 이름으로
+    if (line >= 0) return `아니에요. ${eun(nm(x))} 「만약 ${w}」 줄에 맞아서 ${binName(to)}로 가요.`;
+    return `아니에요. ${eun(nm(x))} 어느 만약에도 맞지 않아서 아니면 쪽, ${binName(to)}로 가요.`;
+  };
+  const sortTo = (bin) => {
+    const p = prob(); const b = st.b; if (b.solved) return;
+    const x = p.items[b.si]; if (x == null) return;
+    if (C.sortOne(p.rule, x) !== bin) { fail(sortWhy(p.rule, x, bin)); return; }
+    (b.placed[bin] = b.placed[bin] || []).push(x); b.si++; b.msg = '';
+    S.play('put');
+    if (b.si >= p.items.length) { solve(); return; }
+    render();
+  };
+  const oddbin = (arg) => {
+    const p = prob(); const b = st.b; if (b.solved) return;
+    const [bin, k] = arg.split(':'); const x = p.result[bin][+k];
+    b.chosen = arg;
+    if (bin === p.ans[0] && +k === p.ans[1]) { solve(); return; }
+    fail(`${eun(nm(x))} ${binName(bin)}에 맞게 들어갔어요. 다른 과자를 찾아봐요.`);
+  };
+
+  // ---------- 2번 방: 과자 길 위에서 움직이기 ----------
+  const whyT = (res, w) => {
+    if (res.why === 'hole') return `앗! ${res.stepNo}번째에 구멍에 빠졌어요.`;
+    if (res.why === 'out') return '앗! 길 밖으로 나가려 했어요.';
+    if (res.why === 'nopick') return `${res.stepNo}번째에 줍기를 했는데 거기엔 과자가 없어요.`;
+    if (res.why === 'short') return `반디가 문까지 못 갔어요. ${w.door - res.pos}칸 더 가야 해요.`;
+    if (res.why === 'left') return `${nm(w.want)} ${res.left}개를 아직 못 담았어요.`;
+    if (res.why === 'wrong') return `담으면 안 되는 ${eul(nm(res.wrongItem))} 담았어요. ${eul(nm(w.want))}만 담아요.`;
+    return '반디가 너무 오래 움직였어요.';
+  };
+  const animateT = (w, prog, done) => {
+    const b = st.b; const res = C.run(w, prog); const id = ++runId;
+    b.running = true; b.msg = ''; b.tpos = 0; b.taken = []; b.basket = []; b.tlit = [0]; b.fall = false;
+    render();
+    res.steps.forEach((s, i) => later(() => {
+      if (runId !== id) return;
+      if (s.pick) { b.taken.push(s.pos); b.basket.push(s.pick); S.play('pick'); }
+      else { b.tpos = s.pos; if (!b.tlit.includes(s.pos)) b.tlit.push(s.pos); if (s.fall) { b.fall = true; S.play('bump'); } else S.play(s.act === 'HOP' ? 'jump' : 'step'); }
+      render();
+    }, 250 + i * STEP_MS));
+    later(() => { if (runId !== id) return; b.running = false; done(res, id); }, 250 + res.steps.length * STEP_MS + 200);
+  };
+  const resetT = (id, more) => later(() => {
+    if (runId !== id || st.b.solved) return;
+    Object.assign(st.b, { tpos: 0, taken: [], basket: [], tlit: [], fall: false }, more || {}); render();
+  }, 1600);
+  const slot = (i) => {
+    const p = prob(); const b = st.b; if (b.running || b.solved) return;
+    const o = p.options[+i]; b.slotPick = o; S.play('click');
+    animateT(p.world, fillSlot(p.prog, o), (res, id) => {
+      if (res.ok) { solve(); return; }
+      fail(whyT(res, p.world)); resetT(id, { slotPick: null });
+    });
+  };
+  const tchoose = (i) => {
+    const p = prob(); const b = st.b; if (b.running || b.solved) return;
+    i = +i; b.chosen = i; S.play('click');
+    animateT(p.world, p.ask === 'ok' ? p.choices[i].prog : p.prog, (res, id) => {
+      if (i === p.ans) { solve(); return; }
+      fail('아니에요. ' + p.why[i]); resetT(id, { chosen: null });
+    });
+  };
+  const twhere = (k) => {
+    const p = prob(); const b = st.b; if (b.running || b.solved) return;
+    b.guess = +k; S.play('click');
+    animateT(p.world, p.prog, (res, id) => {
+      if (+k === p.ans) { solve(); return; }
+      fail(`반디는 ${p.ans + 1}번째 칸에 섰어요. 고른 칸이 아니에요.`); resetT(id, { guess: null });
+    });
+  };
+
+  // ---------- 2번 방: 블록 만들기 ----------
+  const add2 = (t) => {
+    const p = prob(); const b = st.b; if (b.running || b.solved) return;
+    b.pickFor = -1;
+    if (C.count(b.prog) >= p.limit) { b.msg = `블록은 ${p.limit}개까지만! 반복과 만약으로 줄여 봐요.`; b.kind = 'info'; S.play('bump'); render(); return; }
+    const pend = pendingIf(b); const cont = contOf(b);
+    if (t === 'LOOP' || t.includes(':')) {
+      if (pend) { b.msg = '만약 블록에 할 일을 먼저 넣어요.'; b.kind = 'info'; render(); return; }
+      if (t === 'LOOP') {
+        if (b.loopOpen) { b.msg = '반복 안에 반복은 넣지 않아요. 먼저 반복을 닫아요.'; b.kind = 'info'; render(); return; }
+        b.prog.push({ t: 'LOOP', n: 2, body: [] }); b.loopOpen = true; b.msg = '반복 안에 넣을 블록을 눌러요. 숫자를 누르면 횟수가 바뀌어요.'; b.kind = 'info';
+      } else {
+        const els = t.startsWith('IFE:');
+        cont.push(els ? { t: 'IF', c: t.slice(4), body: [], else: [] } : { t: 'IF', c: t.slice(3), body: [] });
+        b.msg = els ? '만약일 때 할 일과 아니면 할 일을 차례로 눌러요.' : '만약일 때 할 일을 눌러요.'; b.kind = 'info';
+      }
+    } else if (pend) {
+      if (!pend.body.length) pend.body.push({ t }); else pend.else.push({ t });
+      b.msg = pendingIf(b) ? '이제 아니면 할 일을 눌러요.' : '';
+    } else { cont.push({ t }); b.msg = ''; }
+    S.play('click'); render();
+  };
+  const undo2 = () => {
+    const b = st.b; if (b.running || b.solved || !b.prog.length) return;
+    const last = b.prog[b.prog.length - 1];
+    if (last.t === 'LOOP' && !b.loopOpen) b.loopOpen = true;
+    const cont = contOf(b);
+    if (!cont.length) { b.prog.pop(); b.loopOpen = false; }
+    else {
+      const x = cont[cont.length - 1];
+      if (x.t === 'IF' && x.else && x.else.length) x.else.pop();
+      else if (x.t === 'IF' && x.body.length) x.body.pop();
+      else cont.pop();
+    }
+    b.pickFor = -1; b.msg = ''; S.play('undo'); render();
+  };
+  const closeLoop2 = () => {
+    const b = st.b; const last = b.prog[b.prog.length - 1];
+    if (pendingIf(b)) { b.msg = '만약 블록에 할 일을 먼저 넣어요.'; b.kind = 'info'; render(); return; }
+    if (last && last.t === 'LOOP' && !last.body.length) { b.msg = '반복 안에 블록을 먼저 넣어요.'; b.kind = 'info'; render(); return; }
+    b.loopOpen = false; b.msg = ''; S.play('click'); render();
+  };
+  const emptyIf = (list) => list.some((x) => (x.t === 'IF' && (!x.body.length || (x.else && !x.else.length))) || (x.t === 'LOOP' && emptyIf(x.body)));
+  const run2 = () => {
+    const p = prob(); const b = st.b; if (b.running || b.solved) return;
+    if (!b.prog.length) { b.msg = '블록을 먼저 넣어 줘!'; b.kind = 'info'; render(); return; }
+    if (emptyIf(b.prog)) { b.msg = '만약 블록에 할 일이 비어 있어요.'; b.kind = 'info'; render(); return; }
+    if (b.prog.some((x) => x.t === 'LOOP' && !x.body.length)) { b.msg = '빈 반복이 있어요. 반복 안에 블록을 넣어요.'; b.kind = 'info'; render(); return; }
+    b.pickFor = -1; b.loopOpen = false;
+    animateT(p.world, b.prog, (res, id) => {
+      if (res.ok) { solve(); return; }
+      let why = whyT(res, p.world);
+      if (!C.hasIf(b.prog)) why += ' 만약 블록을 써 볼까요?';
+      else if (!C.hasLoop(b.prog)) why += ' 반복 블록을 써 볼까요?';
+      fail(why); resetT(id);
+    });
+  };
+
   // ---------- 버튼 ----------
   const ACT = {
     sfx: () => { S.on = !S.on; rec.sfx = S.on; save(); if (S.on) S.play('click'); render(); },
     open: (i) => openStage(+i),
-    soon: () => { st.bubble = '2번 방은 아직 준비 중이야. 곧 열릴 거야!'; render(); S.say(st.bubble); },
+    soon: () => { st.bubble = `${ROOMS.length + 1}번 방은 아직 준비 중이야. 곧 열릴 거야!`; render(); S.say(st.bubble); },
+    room: (i) => {
+      i = +i;
+      if (!roomOpen(i)) { st = { screen: 'door', bubble: `${i}번 방 ${ROOMS[i - 1].name}${hasJong(ROOMS[i - 1].name) ? '을' : '를'} 탈출하면 열려!` }; render(); S.say(st.bubble); return; }
+      stop(); S.hush(); setRoom(i);
+      if (!rec.seen[room.id] && i > 0) { st = { screen: 'intro', page: 0 }; render(); S.say(intro()[0].say); return; }
+      st = { screen: 'door', bubble: '' }; render(); S.say(doorBubble());
+    },
     sayBubble: () => S.say(st.bubbleNow),
     toDoor,
     ending: () => {
-      stop(); rec.escaped = true; save();
+      stop(); rr.escaped = true; save();
       st = { screen: 'end' }; render(); S.play('door', true);
-      S.say('장난감 공장 탈출! 반디와 함께 기계 다섯 대를 모두 고쳤어요.');
+      const nx = ROOMS[roomNo() + 1];
+      S.say(`${room.name} 탈출! 반디와 함께 기계 다섯 대를 모두 고쳤어요.${nx ? ` ${roomNo() + 2}번 방 ${nx.name}${hasJong(nx.name) ? '이' : '가'} 열렸어요!` : ''}`);
     },
     sayQ: () => S.say(prob().say),
     showIntro: () => { stop(); S.hush(); st = { screen: 'intro', page: 0 }; render(); },
-    introNext: () => { st.page = Math.min(INTRO.length - 1, st.page + 1); S.play('click'); render(); S.say(INTRO[st.page].say); },
-    introPrev: () => { st.page = Math.max(0, st.page - 1); render(); S.say(INTRO[st.page].say); },
-    introDone: () => { rec.intro = true; save(); S.hush(); st = { screen: 'door', bubble: '' }; render(); S.say(doorBubble()); },
-    sayIntro: () => S.say(INTRO[st.page].say),
+    introNext: () => { st.page = Math.min(intro().length - 1, st.page + 1); S.play('click'); render(); S.say(intro()[st.page].say); },
+    introPrev: () => { st.page = Math.max(0, st.page - 1); render(); S.say(intro()[st.page].say); },
+    introDone: () => { rec.intro = true; rec.seen[room.id] = true; save(); S.hush(); st = { screen: 'door', bubble: '' }; render(); S.say(doorBubble()); },
+    sayIntro: () => S.say(intro()[st.page].say),
     sayHow: () => { const s = STAGES[st.stage]; S.say(`${st.stage + 1}번 기계, ${s.name}. ${s.how}`); },
     startStage,
     hint: showHint,
     choose: (i) => choose(+i),
     fillAdd, fillUndo, odd, playRow, listen,
-    add, undo, closeLoop, pickN, setLoopN, run,
+    add: (t) => (prob().kind === 'ifbuild' ? add2(t) : add(t)),
+    undo: () => (prob().kind === 'ifbuild' ? undo2() : undo()),
+    closeLoop: () => (prob().kind === 'ifbuild' ? closeLoop2() : closeLoop()),
+    run: () => (prob().kind === 'ifbuild' ? run2() : run()),
+    pickN, setLoopN, sortTo, oddbin, slot, tchoose, twhere,
     setn, where, fixTap, runFix,
     sayClear,
   };

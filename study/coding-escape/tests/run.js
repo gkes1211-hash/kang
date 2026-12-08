@@ -159,6 +159,115 @@ stages.forEach((st, si) => {
   });
 });
 
+// ================= 2번 방 「과자 공장」: 조건 =================
+const C = require('../cond.js');
+const ROOM2 = require('../problems2.js');
+const NUMN = [2, 3, 4, 5, 6, 7, 8, 9];
+// 빈칸('?')을 v 로 바꾼 프로그램
+const fillSlot = (prog, v) => JSON.parse(JSON.stringify(prog), (k, x) => {
+  if (x && typeof x === 'object' && x.t === '?') return { t: v };
+  if (x && typeof x === 'object' && x.t === 'IF' && x.c === '?') return { ...x, c: v };
+  return x;
+});
+const slots = (prog) => (JSON.stringify(prog).match(/"(t|c)":"\?"/g) || []).length;
+// 블록 limit 개 이하로 만들 수 있는 모든 프로그램 (만약은 칸마다 블록 하나, 반복 안에 반복은 없음)
+const allIfPrograms = (palette, limit) => {
+  const simple = palette.filter((t) => !t.includes(':') && t !== 'LOOP');
+  const elems = simple.map((t) => ({ b: { t }, cost: 1 }));
+  palette.filter((t) => t.startsWith('IF:')).forEach((t) => simple.forEach((s) => elems.push({ b: { t: 'IF', c: t.slice(3), body: [{ t: s }] }, cost: 2 })));
+  palette.filter((t) => t.startsWith('IFE:')).forEach((t) => simple.forEach((s) => simple.forEach((e) => elems.push({ b: { t: 'IF', c: t.slice(4), body: [{ t: s }], else: [{ t: e }] }, cost: 3 }))));
+  const seqs = []; // 반복 안에 넣을 줄 (비용과 함께)
+  const mk = (cur, cost, max) => { if (cur.length) seqs.push({ list: cur, cost }); elems.forEach((e) => { if (cost + e.cost <= max) mk(cur.concat(e.b), cost + e.cost, max); }); };
+  mk([], 0, limit - 1);
+  const out = [];
+  const go = (prog, left) => {
+    if (prog.length) out.push(prog);
+    elems.forEach((e) => { if (e.cost <= left) go(prog.concat(e.b), left - e.cost); });
+    if (palette.includes('LOOP')) seqs.forEach((q) => { if (q.cost + 1 <= left) NUMN.forEach((n) => go(prog.concat({ t: 'LOOP', n, body: q.list }), left - 1 - q.cost)); });
+  };
+  go([], limit);
+  return out;
+};
+const binsOf = (rule) => [...new Set([...rule.rules.map((r) => r.to), rule.else])];
+const sortAll = (rule, result) => Object.entries(result).every(([bin, xs]) => xs.every((x) => C.sortOne(rule, x) === bin));
+
+check('2번 방', ROOM2.stages.length === 5, '기계는 5대여야 해요');
+ROOM2.stages.forEach((st, si) => {
+  const where0 = `2번 방 ${si + 1}번 기계`;
+  for (const k of ['name', 'toy', 'toyName', 'lesson', 'how']) check(where0, filled(st[k]), `${k} 가 비었어요`);
+  check(where0, !EMOJI.test(st.how) && st.how.length <= 60, '기계 안내는 그림 글자 없이 60자 이하');
+  check(where0, st.problems.length === 7, `문제는 7개 (${st.problems.length})`);
+  [1, 2, 3].forEach((lv) => check(where0, st.problems.some((p) => p.lv === lv), `⭐${lv} 문제가 없어요`));
+  st.problems.forEach((p) => {
+    const w = `${where0} ${p.id}`;
+    check(w, !ids.has('2-' + p.id), 'id 가 겹쳐요'); ids.add('2-' + p.id);
+    check(w, filled(p.q) && p.q.length <= 34, `질문이 비었거나 길어요 (${(p.q || '').length}자)`);
+    check(w, filled(p.say) && !EMOJI.test(p.say), '읽어 주는 글이 비었거나 그림 글자가 섞였어요');
+    check(w, Array.isArray(p.hints) && p.hints.length === 3 && p.hints.every((h) => filled(h) && h.length <= 70), '힌트는 70자 이하 3개');
+    if (p.why) check(w, p.why.length === p.choices.length && p.why.every((y, i) => (i === p.ans ? y === '' : filled(y))), '틀린 보기마다 이유가 있어야 해요');
+    switch (p.kind) {
+      case 'sort': {
+        const used = new Set(p.items.map((x) => C.sortOne(p.rule, x)));
+        check(w, same([...binsOf(p.rule)].sort(), [...p.bins].sort()), '규칙의 담는 곳과 bins 가 달라요');
+        check(w, p.bins.every((b) => used.has(b)), '과자가 하나도 안 가는 곳이 있어요');
+        break;
+      }
+      case 'rpick': {
+        p.choices.forEach((c, i) => {
+          let ok;
+          if (p.ask === 'rule') ok = sortAll(c.rule, p.result);
+          else if (p.ask === 'bin') ok = C.sortOne(p.rule, p.item) === c.bin;
+          else if (p.ask === 'into') ok = C.sortOne(p.rule, c.item) === p.bin;
+          check(w, ok === (i === p.ans), `보기 ${i + 1} ${i === p.ans ? '이 정답이 아니에요' : '도 정답이에요'}`);
+        });
+        break;
+      }
+      case 'oddbin': {
+        const bad = [];
+        Object.entries(p.result).forEach(([bin, xs]) => xs.forEach((x, k) => { if (C.sortOne(p.rule, x) !== bin) bad.push([bin, k]); }));
+        check(w, bad.length === 1 && same(bad[0], p.ans), `잘못 들어간 과자가 ${bad.length}개예요`);
+        break;
+      }
+      case 'ifslot': {
+        check(w, slots(p.prog) === 1, '빈칸은 하나여야 해요');
+        p.options.forEach((o, i) => {
+          const r = C.run(p.world, fillSlot(p.prog, o));
+          check(w, r.ok === (i === p.ans), `${o} 가 ${i === p.ans ? `안 풀려요 (${r.why})` : '도 풀려요 (답이 둘)'}`);
+        });
+        break;
+      }
+      case 'tpick': {
+        if (p.ask === 'ok') {
+          p.choices.forEach((c, i) => { const r = C.run(p.world, c.prog); check(w, r.ok === (i === p.ans), `보기 ${i + 1} 판단이 틀려요 (${r.why})`); });
+          break;
+        }
+        const r = C.run(p.world, p.prog);
+        check(w, r.ok, `블록대로 가다가 멈춰요 (${r.why})`);
+        const val = p.ask === 'count' ? r.basket.length : p.ask === 'hops' ? r.hops : r.basket;
+        p.choices.forEach((c, i) => check(w, same(p.ask === 'basket' ? c.items : c.n, val) === (i === p.ans), `보기 ${i + 1} 판단이 틀려요 (답은 ${JSON.stringify(val)})`));
+        break;
+      }
+      case 'twhere': {
+        const r = C.run(p.world, p.prog);
+        check(w, r.ok && r.pos === p.ans, `도착 칸이 달라요 (${r.pos}, ${r.why})`);
+        check(w, p.world.door < 0, '어디에 설까 문제에는 문이 없어야 해요');
+        break;
+      }
+      case 'ifbuild': {
+        const r = C.run(p.world, p.sol);
+        check(w, r.ok, `정답 블록으로 못 가요 (${r.why})`);
+        check(w, C.count(p.sol) <= p.limit, `정답이 블록 수를 넘어요 (${C.count(p.sol)})`);
+        const sols = allIfPrograms(p.palette, p.limit).filter((q) => C.run(p.world, q).ok);
+        check(w, sols.length >= 1, '풀 수 있는 방법이 없어요');
+        const cheat = sols.find((q) => !C.hasIf(q) || !C.hasLoop(q));
+        check(w, !cheat, `반복이나 만약 없이도 풀려요: ${JSON.stringify(cheat)}`);
+        break;
+      }
+      default: check(w, false, `모르는 종류: ${p.kind}`);
+    }
+  });
+});
+
 // 앱 파일이 오프라인 저장 목록(sw.js)에 다 들어 있는지
 const ROOT = path.join(__dirname, '..');
 const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
