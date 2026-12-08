@@ -30,6 +30,7 @@
       {
         name: '무늬 찾기', toy: '🚗', toyName: '자동차',
         lesson: '똑같은 게 되풀이되는 걸 무늬라고 해요',
+        how: '벨트 위 장난감이 똑같이 되풀이돼요. 무늬를 보고 다음에 올 것을 골라요.',
         problems: [
           {
             id: '1a', lv: 1, kind: 'pick', unit: 2,
@@ -92,6 +93,7 @@
       {
         name: '이어 만들기', toy: '🪀', toyName: '요요',
         lesson: '되풀이되는 한 마디를 찾으면 다음을 알 수 있어요',
+        how: '되풀이되는 한 마디를 찾아서 빈칸을 채우고, 무늬를 망가뜨린 칸도 찾아요.',
         problems: [
           {
             id: '2a', lv: 1, kind: 'fill', unit: 2,
@@ -156,6 +158,7 @@
       {
         name: '반복 묶기', toy: '🧸', toyName: '곰 인형',
         lesson: '똑같은 게 되풀이되면 🔁 반복으로 묶어요',
+        how: '똑같은 블록이 길게 늘어서 있어요. 블록을 눌러 넣고 반복으로 짧게 묶어요.',
         problems: [
           {
             id: '3a', lv: 1, kind: 'loopify', unit: 1,
@@ -207,6 +210,7 @@
       {
         name: '몇 번일까?', toy: '🚀', toyName: '로켓',
         lesson: '반복 횟수는 몇 번 되풀이되는지 세면 돼요',
+        how: '반복 블록의 물음표 자리에 몇 번이 들어갈지 세어서 골라요.',
         problems: [
           {
             id: '4a', lv: 1, kind: 'setn',
@@ -263,6 +267,7 @@
       {
         name: '블록 아끼기', toy: '🎁', toyName: '선물 상자',
         lesson: '반복을 쓰면 적은 블록으로 멀리 가요',
+        how: '블록 개수가 정해져 있어요. 반복을 써서 반디를 문까지 보내요.',
         problems: [
           {
             id: '5a', lv: 1, kind: 'build',
