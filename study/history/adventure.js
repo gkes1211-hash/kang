@@ -14,7 +14,20 @@ H.makeAdventure = (api) => {
   const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dayStr(d); };
   const me = () => S.explorer || { name: '탐험', av: '🧒' };
   const fill = (s) => s.replace(/\{name\}/g, me().name);
-  const say = (text) => { if (S.autoRead && canSpeak) speak(text.replace(/[^\p{L}\p{N}\s.,!?…'"~·()-]/gu, ' ')); };
+  // 자동 읽어 주기 켜고 끄기 (모험 화면 위쪽 버튼)
+  const readOn = () => (S.autoRead !== undefined ? S.autoRead : canSpeak);
+  const readBtn = () => (canSpeak ? `<button class="rd ${readOn() ? 'on' : ''}" id="rd" aria-pressed="${readOn()}" title="말풍선 자동 읽어 주기" aria-label="말풍선 자동 읽어 주기 ${readOn() ? '켜짐' : '꺼짐'}">${readOn() ? '🔊<span class="t"> 읽기 켬</span>' : '🔇<span class="t"> 읽기 끔</span>'}</button>` : '');
+  const bindReadBtn = (getText) => {
+    const b = document.getElementById('rd');
+    if (!b) return;
+    b.onclick = () => {
+      S.autoRead = !readOn(); save();
+      b.outerHTML = readBtn(); bindReadBtn(getText);
+      if (S.autoRead) { const t = getText && getText(); if (t) speak(t); } else hush();
+      toast(S.autoRead ? '🔊 말풍선을 읽어 줄게요' : '🔇 읽어 주기를 껐어요');
+    };
+  };
+  const say = (text) => { if (readOn() && canSpeak) speak(text.replace(/[^\p{L}\p{N}\s.,!?…'"~·()-]/gu, ' ')); };
 
   // ---------------------------------------------------------------- 무대 그림
   const sprite = (p) => `<span class="sp ${p.a || ''}" style="left:${p.x}%;top:${p.y}%;font-size:${p.s || 48}px">${p.e}</span>`;
@@ -108,7 +121,7 @@ H.makeAdventure = (api) => {
     const frame = (sc, inner) => {
       const who = cast[sc.who] || cast.me;
       const dots = A.scenes.map((_, k) => `<span class="${k < i ? 'past' : k === i ? 'now' : ''}"></span>`).join('');
-      return `${header(`${A.emoji} ${esc(A.title.split(':')[0])}`)}
+      return `${header(`${A.emoji} ${esc(A.title.split(':')[0])}`, readBtn())}
         <div class="adv">
           <div class="dots" aria-label="${i + 1} / ${A.scenes.length} 장면">${dots}</div>
           ${inner.stage}
@@ -121,6 +134,7 @@ H.makeAdventure = (api) => {
     const bindCommon = (sc) => {
       const b = document.getElementById('sayb');
       if (b) b.onclick = () => speak(document.getElementById('say').textContent);
+      bindReadBtn(() => { const el = document.getElementById('say'); return el && el.textContent; });
       say(fill(sc.say));
     };
     const next = () => { stop(); hush(); i++; if (i < A.scenes.length) scene(); else finish(); };
