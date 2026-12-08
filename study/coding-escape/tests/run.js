@@ -268,6 +268,88 @@ ROOM2.stages.forEach((st, si) => {
   });
 });
 
+// ================= 3번 방 「로봇 공장」: 순서와 고치기 =================
+const ROOM3 = require('../problems3.js');
+const okRun = (g, prog) => E.simulate(g, prog.map((b) => b.t)).ok;
+const swaps = (list) => { const out = []; for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const q = list.slice(); [q[i], q[j]] = [q[j], q[i]]; out.push(q); } return out; };
+const cardOk = (c) => typeof c === 'string' && /^\S+ \S/.test(c);
+check('3번 방', ROOM3.stages.length === 5, '기계는 5대여야 해요');
+ROOM3.stages.forEach((st, si) => {
+  const where0 = `3번 방 ${si + 1}번 기계`;
+  for (const k of ['name', 'toy', 'toyName', 'lesson', 'how']) check(where0, filled(st[k]), `${k} 가 비었어요`);
+  check(where0, !EMOJI.test(st.how) && st.how.length <= 60, '기계 안내는 그림 글자 없이 60자 이하');
+  check(where0, st.problems.length === 7, `문제는 7개 (${st.problems.length})`);
+  [1, 2, 3].forEach((lv) => check(where0, st.problems.some((p) => p.lv === lv), `⭐${lv} 문제가 없어요`));
+  st.problems.forEach((p) => {
+    const w = `${where0} ${p.id}`;
+    check(w, !ids.has('3-' + p.id), 'id 가 겹쳐요'); ids.add('3-' + p.id);
+    check(w, filled(p.q) && p.q.length <= 34, `질문이 비었거나 길어요 (${(p.q || '').length}자)`);
+    check(w, filled(p.say) && !EMOJI.test(p.say), '읽어 주는 글이 비었거나 그림 글자가 섞였어요');
+    check(w, Array.isArray(p.hints) && p.hints.length === 3 && p.hints.every((h) => filled(h) && h.length <= 70), '힌트는 70자 이하 3개');
+    if (p.why) check(w, p.why.length === p.choices.length && p.why.every((y, i) => (i === p.ans ? y === '' : filled(y))), '틀린 보기마다 이유가 있어야 해요');
+    if (p.clues) check(w, p.clues.every((c) => filled(c) && !EMOJI.test(c)), '규칙 글이 비었거나 그림 글자가 섞였어요');
+    const prog = p.prog && p.prog.map((b) => b.t);
+    switch (p.kind) {
+      case 'order':
+        check(w, p.cards.every(cardOk) && same([...p.cards].sort(), [...p.ans].sort()), '카드와 정답 카드가 달라요');
+        check(w, !same(p.cards, p.ans) && new Set(p.ans).size === p.ans.length, '처음부터 맞는 순서이거나 같은 카드가 있어요');
+        break;
+      case 'swap': {
+        const fixes = swaps(p.cards).filter((q) => same(q, p.ans));
+        check(w, p.cards.every(cardOk) && !same(p.cards, p.ans) && fixes.length === 1, '두 장만 바꿔서 맞는 순서가 되지 않아요');
+        break;
+      }
+      case 'gap':
+        check(w, p.row.filter((x) => x === '?').length === 1 && p.choices.every((c) => cardOk(c.card)), '빈칸은 하나, 보기는 카드여야 해요');
+        check(w, new Set(p.choices.map((c) => c.card)).size === p.choices.length && p.ans >= 0 && p.ans < p.choices.length, '보기가 겹치거나 정답 번호가 밖이에요');
+        break;
+      case 'seqpick':
+        check(w, new Set(p.choices.map((c) => c.cards.join('|'))).size === p.choices.length, '보기 순서가 겹쳐요');
+        check(w, p.choices.every((c) => same([...c.cards].sort(), [...p.choices[0].cards].sort())), '보기마다 카드가 달라요 (순서만 달라야 해요)');
+        break;
+      case 'where': {
+        const r = E.simulate(p.scene, prog);
+        check(w, r.ok && same(r.at, p.ans), `도착 칸이 달라요 (${r.at})`);
+        break;
+      }
+      case 'build':
+        check(w, okRun(p.grid, p.sol) && p.sol.length <= p.limit, '정답 블록으로 못 가거나 블록 수를 넘어요');
+        check(w, !p.palette.includes('LOOP'), '3번 방 블록 만들기에는 반복이 없어요');
+        break;
+      case 'gpick':
+        p.choices.forEach((c, i) => check(w, okRun(p.grid, c.prog) === (i === p.ans), `보기 ${i + 1} 판단이 틀려요`));
+        break;
+      case 'bugstep': {
+        const sol = p.sol.map((b) => b.t);
+        check(w, !okRun(p.grid, p.prog) && okRun(p.grid, p.sol), '버그 블록이 이미 풀리거나 정답이 안 풀려요');
+        const first = prog.findIndex((t, i) => t !== sol[i]);
+        check(w, first === p.ans, `처음 틀린 블록이 ${first + 1}번째예요`);
+        break;
+      }
+      case 'fix': {
+        check(w, !okRun(p.grid, p.prog) && okRun(p.grid, p.sol), '고장 난 블록이 이미 풀리거나 고친 블록이 안 풀려요');
+        const wins = [];
+        prog.forEach((t0, i) => p.options.forEach((t) => { if (t === t0) return; const q = prog.slice(); q[i] = t; if (E.simulate(p.grid, q).ok) wins.push(q); }));
+        check(w, wins.length === 1 && same(wins[0], p.sol.map((b) => b.t)), `블록 하나 바꿔서 풀리는 방법이 ${wins.length}개예요`);
+        break;
+      }
+      case 'swapfix': {
+        check(w, !okRun(p.grid, p.prog), '버그 블록이 이미 풀려요');
+        const wins = new Set(swaps(prog).filter((q) => E.simulate(p.grid, q).ok).map((q) => q.join(',')));
+        check(w, wins.size === 1 && wins.has(p.sol.map((b) => b.t).join(',')), `두 블록 바꿔서 풀리는 방법이 ${wins.size}개예요`);
+        break;
+      }
+      case 'delfix': {
+        check(w, !okRun(p.grid, p.prog), '버그 블록이 이미 풀려요');
+        const wins = new Set(prog.map((_, i) => prog.filter((__, j) => j !== i)).filter((q) => E.simulate(p.grid, q).ok).map((q) => q.join(',')));
+        check(w, wins.size === 1 && wins.has(p.sol.map((b) => b.t).join(',')), `블록 하나 빼서 풀리는 방법이 ${wins.size}개예요`);
+        break;
+      }
+      default: check(w, false, `모르는 종류: ${p.kind}`);
+    }
+  });
+});
+
 // 앱 파일이 오프라인 저장 목록(sw.js)에 다 들어 있는지
 const ROOT = path.join(__dirname, '..');
 const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');

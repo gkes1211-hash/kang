@@ -2,7 +2,7 @@
 // 파일을 새로 만들면 아래 FILES 에도 넣어 주세요. (tests/run.js 가 빠진 파일이 없는지 확인해요)
 // 기록(고친 기계, 나온 장난감)은 여기가 아니라 브라우저의 localStorage('coding-escape-v1')에 따로 저장돼요.
 const PREFIX = 'coding-escape-';
-const CACHE = `${PREFIX}v3`;
+const CACHE = `${PREFIX}v4`;
 const FILES = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const FILES = [
   './problems.js',
   './cond.js',
   './problems2.js',
+  './problems3.js',
   './sound.js',
   './bandi.js',
   './app.js',
