@@ -71,7 +71,7 @@ README.md                              부모님도 읽을 수 있는 설명
 
 | 앱 | 폴더 | 검사 |
 |---|---|---|
-| 과학 실험실 | `study/science/` | `node study/science/tests/run.js`, 브라우저: `node study/science/tests/play.js [u1 u2 …] [--shots 폴더]` |
+| 과학 실험실 | `study/science/` | `node study/science/tests/run.js`, 브라우저: `node study/science/tests/play.js [u1 u2 …] [--shots 폴더]`, 단원평가 준비: `node study/science/tests/play-exam.js` |
 | 5학년 2학기 수학 | `study/math5/` | `node study/math5/tests/run.js` |
 | 6학년 1학기 수학 | `study/math6-1/` (학년 고르기: `study/math/`) | `node study/math6-1/tests/run.js` |
 | 역사 탐험대 | `study/history/` | `node study/history/tests/run.js` |

@@ -174,7 +174,7 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
       }
       if (u.wrap) {
         try {
-          await p.click('[data-go="map"]'); await p.click(`.fin.open[data-arg="${u.id}"]`);
+          await p.click('[data-go="map"]'); await p.click(`.fin.open[data-go="wrap"][data-arg="${u.id}"]`);
           await p.waitForSelector('.sum'); await p.click('#wq');
           await answer(await p.evaluate(({ sid, uid }) => SCI.semesters[sid].wrap[uid].quiz, { sid, uid: u.id }));
           await p.waitForSelector('.finish'); console.log(`✓ ${sid}-${u.id} 단원 마무리`);

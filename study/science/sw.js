@@ -2,12 +2,13 @@
 // 파일을 새로 만들면 아래 FILES 에도 넣어 주세요. (tests/run.js 가 빠진 파일이 없는지 확인해요)
 // 기록(별, 용어 카드)은 여기가 아니라 브라우저의 localStorage('science-v1')에 따로 저장돼요.
 const PREFIX = 'science-';
-const CACHE = `${PREFIX}v4`;
+const CACHE = `${PREFIX}v5`;
 const FILES = [
   './',
   './index.html',
   './style.css',
   './app.js',
+  './exam.js',
   './lab.js',
   './lab-heat.js',
   './lab-energy.js',
@@ -18,6 +19,10 @@ const FILES = [
   './data/5-2/u2.js',
   './data/5-2/u3.js',
   './data/5-2/u4.js',
+  './data/5-2/exam-u1.js',
+  './data/5-2/exam-u2.js',
+  './data/5-2/exam-u3.js',
+  './data/5-2/exam-u4.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
