@@ -55,6 +55,7 @@ README.md                              부모님도 읽을 수 있는 설명
 - **새 앱을 만들면**: 알맞은 주제 폴더에 넣고 ① 그 주제의 `index.html` 목록에 카드 ② 맨 앞 `index.html`의 그 주제 카드 아래 작은 글(앱 이름 목록) ③ 저장소 `README.md`의 표와 폴더 트리, 세 곳에 더해요. 앱 첫 화면에는 "← 🎒 학습 앱 모음" 버튼(`menu-link.js` 또는 앱 코드의 `menuLink`)을 넣어요.
 - **아이콘**: `icons/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`(180). Playwright로 색 바탕 + 이모지를 찍어서 만들 수 있어요 (Noto Color Emoji 글꼴이 있어요).
 - 글꼴은 기기 글꼴(`"Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR"`), 한국어 줄바꿈은 `word-break: keep-all`.
+- **디자인**: 새 앱의 첫 시안을 만들 때와 화면 품질을 점검할 때(폰·태블릿 화면 맞춤, 키보드 초점, 글자 대비, 움직임 줄이기 설정)는 `frontend-design` 스킬을 써요.
 
 ## 5. 확인하고 올리기
 
@@ -83,5 +84,6 @@ README.md                              부모님도 읽을 수 있는 설명
 
 - 교과서 목차 사진으로 새 단원·새 학기 만들기 → `textbook-unit`
 - 문제집·시험지 사진으로 오답 연습 만들기 → `photo-wrong-answers`
+- 새 앱의 첫 시안, 화면 품질 점검 → `frontend-design` (Anthropic 공식)
 - 브라우저 자동 확인 방법 → `webapp-testing` (Anthropic 공식)
 - 스킬을 고치거나 새로 만들기 → `skill-creator` (계정에 기본으로 들어 있는 Anthropic 공식 스킬)
