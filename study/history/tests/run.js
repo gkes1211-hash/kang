@@ -186,6 +186,10 @@ for (const [era, R] of Object.entries(H.rulers || {})) {
 check('왕', H.rulers.joseon && H.rulers.joseon.list.length === 27, '조선 왕은 27명이에요');
 check('왕', H.rulers.goryeo && H.rulers.goryeo.list.length === 34, '고려 왕은 34명이에요');
 
+// 곁가지 표시 (진도 따라가기 추천에 씀)
+for (const id of H.sideIds || []) check('곁가지', H.adventures.some((a) => a.id === id), `곁가지 ${id} 모험이 없어요`);
+check('곁가지', (H.sideIds || []).length > 0 && H.adventures.length - H.sideIds.length > 0, '큰 줄기와 곁가지가 모두 있어야 해요');
+
 // 인터넷 없이 열기 (sw.js 가 모든 파일을 담는지)
 const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');

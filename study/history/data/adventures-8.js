@@ -471,3 +471,4 @@ H.adventures.push(
     ],
   },
 );
+H.sideIds = (H.sideIds || []).concat(['gaya', 'geunchogo', 'ansi', 'sambyeolcho', 'donguibogam', 'silhak', 'dokdo']);

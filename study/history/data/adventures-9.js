@@ -468,3 +468,4 @@ H.adventures.push(
     ],
   },
 );
+H.sideIds = (H.sideIds || []).concat(['muryeong', 'wonhyo', 'munikjeom', 'choemuseon', 'saimdang', 'gukchae', 'worldcup']);

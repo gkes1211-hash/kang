@@ -457,3 +457,4 @@ H.adventures.push(
     ],
   },
 );
+H.sideIds = (H.sideIds || []).concat(['mural', 'gongmin', 'tongsinsa', 'hamel', 'dongnip', 'daehan', 'goldcampaign']);
