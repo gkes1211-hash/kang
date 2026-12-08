@@ -73,6 +73,12 @@ for (const sid of SCI.order) {
         if (r.lab.scene === 'nested' || r.lab.scene === 'lamp') check(w, run.series.length === 2, '이 장면은 선이 2개');
       });
     }
+    if (r.lab.kit === 'psychro') {
+      r.lab.problems.forEach((P) => { const row = r.lab.table[P.dry]; check(w, row && P.dry - P.wet >= 0 && P.dry - P.wet < row.length, `습도표에 건구 ${P.dry}, 차 ${P.dry - P.wet} 칸이 없어요`); });
+      Object.values(r.lab.table).forEach((row) => check(w, row[0] === 100 && row.every((v, i) => !i || v < row[i - 1]), '습도표 한 줄은 100에서 점점 작아져야 해요'));
+    }
+    const need = { condense: ['dew', 'dewWait', 'dewDone', 'fogGo', 'fog', 'fogDone', 'cloudGo', 'cloud', 'cloudDone'], pressure: ['start', 's1done', 'mapGo', 'map', 'high', 'low', 'end'], breeze: ['start', 'day', 'dayDone', 'nightGo', 'night', 'end'], psychro: ['start', 'col', 'wrongRow', 'wrongCol', 'cell', 'wrongCell', 'got', 'slide', 'high', 'low', 'end'] }[r.lab.kit];
+    if (need) check(w, need.every((k) => filled(r.lab.lines[k])), `${r.lab.kit} 말풍선이 모두 있어야 해요`);
     if (r.lab.kit === 'renew') check(w, ['start', 'm1done', 'm2', 'm2done', 'm3', 'battery', 'end'].every((k) => filled(r.lab.lines[k])), 'renew 말풍선이 모두 있어야 해요');
     if (r.lab.kit === 'conduct') check(w, r.lab.rods.length === 3 && r.lab.rods[0][1] > r.lab.rods[1][1] && r.lab.rods[1][1] > r.lab.rods[2][1], '막대 3개, 빠른 순서대로');
     if (r.lab.kit === 'mix') check(w, r.lab.items.length >= 3, '섞기 재료는 3개 이상 (돋보기로 3가지를 찾아요)');
