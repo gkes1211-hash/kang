@@ -513,3 +513,15 @@ em.no.q { background: var(--bad); color: #3a0d05; }
   .door-scr .rooms { order: 2; flex-basis: 100%; gap: 8px; }
 }
 .si-art .big-e { font-size: 44px; line-height: 1; }
+/* 자동 읽기 켜기/끄기 */
+.ic-btn.voice.off { position: relative; opacity: .7; }
+.ic-btn.voice.off::after { content: ""; position: absolute; width: 34px; height: 4px; border-radius: 2px; background: var(--bad); transform: rotate(-45deg); box-shadow: 0 0 0 2px var(--panel); }
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50; padding: 12px 22px; border-radius: 999px; background: #fff8e6; color: #3a2a10; font-size: 18px; font-weight: 800; box-shadow: 0 6px 20px #0008; white-space: nowrap; animation: toastIn .25s ease-out; }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 12px); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .bar { gap: 8px; }
+  .bar > .ic-btn, .bar .ic-btn.voice { width: 44px; height: 44px; font-size: 20px; }
+  .ic-btn.voice.off::after { width: 30px; }
+  .back { white-space: nowrap; padding: 10px 12px; font-size: 16px; }
+}

@@ -41,6 +41,8 @@
   const rec = load();
   if (rec.intro == null) rec.intro = rec.rooms[ROOMS[0].id].cleared.some(Boolean); // 이미 놀던 기기는 안내를 건너뛰어요
   S.on = rec.sfx !== false;
+  // 자동 읽기: 끄면 화면이 바뀔 때 읽지 않아요. 🔊 버튼을 누르면 그때만 읽어요 (수업 시간에 조용히)
+  const say = (t) => { if (rec.voice !== false) S.say(t); };
   const roomOpen = (i) => i === 0 || rec.rooms[ROOMS[i - 1].id].escaped;
   let rr; // 지금 방의 기록
   const setRoom = (i) => { room = ROOMS[i]; STAGES = room.stages; rr = rec.rooms[room.id]; rec.room = i; save(); };
@@ -78,7 +80,8 @@
   };
 
   // ---------- 화면 그리기 ----------
-  const sfxBtn = () => `<button class="ic-btn" data-act="sfx" aria-label="효과음 ${S.on ? '끄기' : '켜기'}">${S.on ? '🔔' : '🔕'}</button>`;
+  const voiceBtn = () => `<button class="ic-btn voice${rec.voice === false ? ' off' : ''}" data-act="voice" aria-label="자동 읽기 ${rec.voice === false ? '켜기' : '끄기'}" aria-pressed="${rec.voice !== false}">🗣️</button>`;
+  const sfxBtn = () => voiceBtn() + `<button class="ic-btn" data-act="sfx" aria-label="효과음 ${S.on ? '끄기' : '켜기'}">${S.on ? '🔔' : '🔕'}</button>`;
   const shelf = (newAt = -1) => `<div class="shelf" aria-label="찾은 장난감">${STAGES.map((s, i) => `<span class="slot${rr.cleared[i] ? ' has' : ''}${i === newAt ? ' new' : ''}" title="${esc(s.toyName)}">${rr.cleared[i] ? s.toy : ''}</span>`).join('')}</div>`;
 
   const doorBubble = () => {
@@ -597,6 +600,7 @@
       say: '글을 읽어 주는 버튼과 힌트 버튼이 있어. 틀려도 괜찮아. 다시 해 보면 돼. 자, 기계를 고치러 가자!',
       art: () => `<ul class="helps">
         <li><span class="ic-btn" aria-hidden="true">🔊</span><b>누르면 글을 읽어 줘요</b></li>
+        <li><span class="ic-btn" aria-hidden="true">🗣️</span><b>자동으로 읽어 주기를 끄고 켜요</b></li>
         <li><span class="hint-btn" aria-hidden="true">💡 힌트</span><b>막히면 눌러요. 점점 자세해져요</b></li>
         <li><span class="ic-btn ok" aria-hidden="true">🙂</span><b>틀려도 괜찮아요. 다시 해 봐요</b></li></ul>`,
     },
@@ -640,7 +644,7 @@
     const INTRO = intro();
     const i = st.page; const pg = INTRO[i]; const last = i === INTRO.length - 1;
     return `<div class="scr intro-scr night">
-      <header class="bar"><span class="room now">${roomNo() ? `${room.icon} ${roomNo() + 1}번 방 · ${esc(room.name)}` : '🔦 코딩 방탈출'}</span><span class="grow"></span>${last ? '' : '<button class="text-btn" data-act="introDone">건너뛰기</button>'}</header>
+      <header class="bar"><span class="room now">${roomNo() ? `${room.icon} ${roomNo() + 1}번 방 · ${esc(room.name)}` : '🔦 코딩 방탈출'}</span><span class="grow"></span>${voiceBtn()}${last ? '' : '<button class="text-btn" data-act="introDone">건너뛰기</button>'}</header>
       <div class="intro-card" data-page="${i}">
         <div class="art-wrap">${pg.art()}</div>
         <h2>${esc(pg.title)}</h2>
@@ -689,7 +693,10 @@
     </div>`;
   };
 
-  const render = () => {
+  let toastMsg = ''; let toastT = null;
+  const toast = (m) => { toastMsg = m; clearTimeout(toastT); toastT = setTimeout(() => { toastMsg = ''; const el = app.querySelector('.toast'); if (el) el.remove(); }, 2600); };
+  const render = () => { renderScreen(); if (toastMsg) app.insertAdjacentHTML('beforeend', `<div class="toast" role="status">${esc(toastMsg)}</div>`); };
+  const renderScreen = () => {
     if (st.screen === 'intro') { app.innerHTML = introView(); return; }
     if (st.screen === 'stageIntro') { app.innerHTML = stageIntroView(); return; }
     app.innerHTML = st.screen === 'play' ? playView() : st.screen === 'clear' ? clearView() : st.screen === 'end' ? endView() : doorView();
@@ -697,10 +704,10 @@
 
   // ---------- 기계·고장 흐름 ----------
   const openStage = (i) => {
-    if (!unlocked(i)) { st.bubble = '앞 기계를 먼저 고쳐야 해.'; render(); S.say(st.bubble); return; }
+    if (!unlocked(i)) { st.bubble = '앞 기계를 먼저 고쳐야 해.'; render(); say(st.bubble); return; }
     stop(); S.hush();
     st = { screen: 'stageIntro', stage: i, boxes: draw(i), box: 0, roomHints: 0, b: null };
-    render(); S.say(`${i + 1}번 기계, ${STAGES[i].name}. ${STAGES[i].how}`);
+    render(); say(`${i + 1}번 기계, ${STAGES[i].name}. ${STAGES[i].how}`);
   };
   const startStage = () => { S.hush(); st.screen = 'play'; startBox(); };
   const startBox = () => {
@@ -708,7 +715,7 @@
     st.b = freshBox();
     if (p.kind === 'fix' || p.kind === 'swapfix') st.b.prog = E.clone(p.prog);
     if (p.kind === 'swap') st.b.cards = p.cards.slice();
-    render(); S.say(p.say);
+    render(); say(p.say);
   };
   const toDoor = () => { stop(); S.hush(); st = { screen: 'door', bubble: '' }; render(); };
 
@@ -719,19 +726,19 @@
     let msg = why;
     if (b.wrong >= 2) { b.hintLv = Math.min(3, b.hintLv + 1); msg += ' ' + hintText(b.hintLv); }
     b.msg = msg; b.kind = 'bad';
-    S.play('bump'); render(); S.say(msg);
+    S.play('bump'); render(); say(msg);
   };
   const showHint = () => {
     const b = st.b; if (b.solved || b.running) return;
     b.hintLv = Math.min(3, b.hintLv + 1);
     b.msg = hintText(b.hintLv); b.kind = 'hint';
-    render(); S.say(b.msg);
+    render(); say(b.msg);
   };
   const solve = () => {
     const b = st.b; b.solved = true; b.running = false;
     st.roomHints += b.hintLv;
     b.msg = st.box < 2 ? '딩동댕! 한 군데 고쳤어요.' : '딩동댕! 마지막 고장까지 고쳤어요!'; b.kind = 'ok';
-    S.play('ding'); render(); S.say(b.msg);
+    S.play('ding'); render(); say(b.msg);
     later(() => {
       if (st.box < 2) { st.box++; startBox(); return; }
       const first = !rr.cleared[st.stage];
@@ -740,9 +747,9 @@
       S.play('tada'); render(); sayClear();
     }, 1400);
   };
-  const sayClear = () => {
+  const sayClear = (force) => {
     const s = STAGES[st.stage];
-    S.say(`${st.stage + 1}번 기계가 다시 움직여요! ${st.roomHints ? '힌트를 보고 끝까지 해냈어요!' : '힌트 없이 혼자 해냈어요!'} ${iga(s.toyName)} 나왔어요. ${s.lesson}`);
+    (force ? S.say : say)(`${st.stage + 1}번 기계가 다시 움직여요! ${st.roomHints ? '힌트를 보고 끝까지 해냈어요!' : '힌트 없이 혼자 해냈어요!'} ${iga(s.toyName)} 나왔어요. ${s.lesson}`);
   };
 
   // ---------- 고르기 · 채우기 · 틀린 칸 ----------
@@ -1018,7 +1025,7 @@
     b.chosen = null;
     animate(p.grid, E.expand(p.prog), (res, id) => {
       b.msg = whyText(res, p.grid) + ' 어느 블록이 틀렸을까요?'; b.kind = 'info';
-      S.play('bump'); render(); S.say(b.msg); resetGrid(p.grid, id);
+      S.play('bump'); render(); say(b.msg); resetGrid(p.grid, id);
     });
   };
   const sfTap = (i) => {
@@ -1179,15 +1186,21 @@
 
   // ---------- 버튼 ----------
   const ACT = {
+    voice: () => {
+      rec.voice = rec.voice === false; save();
+      if (rec.voice) S.say('자동 읽기를 켰어요.'); else S.hush();
+      toast(rec.voice ? '🗣️ 자동 읽기 켬' : '🤫 자동 읽기 끔 · 🔊 를 누르면 읽어 줘요');
+      render();
+    },
     sfx: () => { S.on = !S.on; rec.sfx = S.on; save(); if (S.on) S.play('click'); render(); },
     open: (i) => openStage(+i),
-    soon: () => { st.bubble = `${ROOMS.length + 1}번 방은 아직 준비 중이야. 곧 열릴 거야!`; render(); S.say(st.bubble); },
+    soon: () => { st.bubble = `${ROOMS.length + 1}번 방은 아직 준비 중이야. 곧 열릴 거야!`; render(); say(st.bubble); },
     room: (i) => {
       i = +i;
-      if (!roomOpen(i)) { st = { screen: 'door', bubble: `${i}번 방 ${ROOMS[i - 1].name}${hasJong(ROOMS[i - 1].name) ? '을' : '를'} 탈출하면 열려!` }; render(); S.say(st.bubble); return; }
+      if (!roomOpen(i)) { st = { screen: 'door', bubble: `${i}번 방 ${ROOMS[i - 1].name}${hasJong(ROOMS[i - 1].name) ? '을' : '를'} 탈출하면 열려!` }; render(); say(st.bubble); return; }
       stop(); S.hush(); setRoom(i);
-      if (!rec.seen[room.id] && i > 0) { st = { screen: 'intro', page: 0 }; render(); S.say(intro()[0].say); return; }
-      st = { screen: 'door', bubble: '' }; render(); S.say(doorBubble());
+      if (!rec.seen[room.id] && i > 0) { st = { screen: 'intro', page: 0 }; render(); say(intro()[0].say); return; }
+      st = { screen: 'door', bubble: '' }; render(); say(doorBubble());
     },
     sayBubble: () => S.say(st.bubbleNow),
     toDoor,
@@ -1195,13 +1208,13 @@
       stop(); rr.escaped = true; save();
       st = { screen: 'end' }; render(); S.play('door', true);
       const nx = ROOMS[roomNo() + 1];
-      S.say(`${room.name} 탈출! 반디와 함께 기계 다섯 대를 모두 고쳤어요.${nx ? ` ${roomNo() + 2}번 방 ${nx.name}${hasJong(nx.name) ? '이' : '가'} 열렸어요!` : ''}`);
+      say(`${room.name} 탈출! 반디와 함께 기계 다섯 대를 모두 고쳤어요.${nx ? ` ${roomNo() + 2}번 방 ${nx.name}${hasJong(nx.name) ? '이' : '가'} 열렸어요!` : ''}`);
     },
     sayQ: () => S.say(prob().say),
     showIntro: () => { stop(); S.hush(); st = { screen: 'intro', page: 0 }; render(); },
-    introNext: () => { st.page = Math.min(intro().length - 1, st.page + 1); S.play('click'); render(); S.say(intro()[st.page].say); },
-    introPrev: () => { st.page = Math.max(0, st.page - 1); render(); S.say(intro()[st.page].say); },
-    introDone: () => { rec.intro = true; rec.seen[room.id] = true; save(); S.hush(); st = { screen: 'door', bubble: '' }; render(); S.say(doorBubble()); },
+    introNext: () => { st.page = Math.min(intro().length - 1, st.page + 1); S.play('click'); render(); say(intro()[st.page].say); },
+    introPrev: () => { st.page = Math.max(0, st.page - 1); render(); say(intro()[st.page].say); },
+    introDone: () => { rec.intro = true; rec.seen[room.id] = true; save(); S.hush(); st = { screen: 'door', bubble: '' }; render(); say(doorBubble()); },
     sayIntro: () => S.say(intro()[st.page].say),
     sayHow: () => { const s = STAGES[st.stage]; S.say(`${st.stage + 1}번 기계, ${s.name}. ${s.how}`); },
     startStage,
@@ -1215,7 +1228,7 @@
     pickN, setLoopN, sortTo, oddbin, slot, tchoose, twhere,
     setn, where, fixTap, runFix,
     ordPick, ordUndo, swapTap, gchoose, bugTap, bugRun, sfTap, sfReset, delTap, runEdit,
-    sayClear,
+    sayClear: () => sayClear(true),
   };
   app.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]');
