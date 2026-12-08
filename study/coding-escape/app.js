@@ -1,5 +1,6 @@
 // 코딩 방탈출 · 화면과 놀이 흐름
-// 화면: door(공장 문 · 자물쇠 5개) → play(판 하나 = 상자 3개) → clear(판 탈출) → end(문 열고 탈출)
+// 이야기: 공장 기계 5대가 멈췄어요. 기계마다 고장 난 곳 3군데를 고치면 장난감이 나오고 문에 불이 하나 켜져요.
+// 화면: door(공장 문 · 불 5개) → stageIntro(이번 기계는?) → play(기계 하나 = 고장 3군데) → clear(기계가 움직여요) → end(문 열고 탈출)
 (function () {
   const E = window.Engine; const ROOM = window.ROOM; const S = window.Sound;
   const app = document.getElementById('app');
@@ -14,6 +15,7 @@
   // 받침에 따라 조사 고르기 (자동차를 / 로켓을)
   const hasJong = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 !== 0; };
   const eul = (w) => w + (hasJong(w) ? '을' : '를');
+  const iga = (w) => w + (hasJong(w) ? '이' : '가');
   const iya = (w) => w + (hasJong(w) ? '이어야' : '여야');
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -42,7 +44,7 @@
   });
   const prob = () => st.boxes[st.box];
 
-  // 판마다 ⭐·⭐⭐·⭐⭐⭐ 에서 하나씩, 지난번에 나온 문제는 되도록 빼고
+  // 기계마다 ⭐·⭐⭐·⭐⭐⭐ 에서 하나씩, 지난번에 나온 문제는 되도록 빼고
   const draw = (si) => {
     const last = rec.last[si] || [];
     const out = [1, 2, 3].map((lv) => {
@@ -62,10 +64,10 @@
   const doorBubble = () => {
     const nx = nextStage();
     const opened = rec.cleared.filter(Boolean).length;
-    return rec.escaped ? '우리가 탈출했어! 판을 골라 다시 놀아도 돼.'
-      : opened === 0 ? '노란 버튼을 눌러 1판부터 시작해! 판을 깨면 자물쇠에 불이 켜져.'
-        : nx < 0 ? '자물쇠가 다 켜졌어! 문을 열러 가자.'
-          : `자물쇠 ${5 - opened}개만 더 열면 나갈 수 있어!`;
+    return rec.escaped ? '우리가 탈출했어! 기계를 골라 다시 고쳐 봐도 돼.'
+      : opened === 0 ? '공장 기계가 모두 멈췄어. 노란 버튼을 눌러 1번 기계부터 고쳐 보자! 기계를 고치면 문에 불이 하나 켜져.'
+        : nx < 0 ? '기계를 다 고쳤어! 문에 불이 다 켜졌어. 문을 열러 가자.'
+          : `기계 ${5 - opened}대만 더 고치면 나갈 수 있어!`;
   };
   const doorView = () => {
     const nx = nextStage();
@@ -73,9 +75,9 @@
     st.bubbleNow = bubble;
     const locks = STAGES.map((s, i) => {
       const cls = rec.cleared[i] ? 'on' : i === nx ? 'now' : unlocked(i) ? 'open' : 'lock';
-      return `<button class="lk ${cls}" data-act="open" data-arg="${i}"><i></i><span>${i + 1} ${esc(s.name)}</span></button>`;
+      return `<button class="lk ${cls}" data-act="open" data-arg="${i}"><i></i><span><small>${i + 1}번 기계</small>${esc(s.name)}</span></button>`;
     }).join('');
-    const cta = nx >= 0 ? `<button class="cta" data-act="open" data-arg="${nx}">🔦 ${nx + 1}판 열기</button>`
+    const cta = nx >= 0 ? `<button class="cta" data-act="open" data-arg="${nx}">🔧 ${nx + 1}번 기계 고치기</button>`
       : rec.escaped ? '' : '<button class="cta" data-act="ending">🚪 문 열기</button>';
     return `<div class="scr door-scr night">
       <header class="bar">
@@ -91,7 +93,7 @@
         <div class="bigdoor${rec.escaped ? ' escaped' : ''}"><div class="locks">${locks}</div></div>
         <div class="cta-wrap">${cta}</div>
       </div>
-      <footer class="shelf-row"><span>찾은 장난감</span>${shelf()}</footer>
+      <footer class="shelf-row"><span>기계가 만든 장난감</span>${shelf()}</footer>
     </div>`;
   };
 
@@ -262,7 +264,7 @@
     return `<div class="scr play-scr night">
       <header class="bar">
         <button class="back" data-act="toDoor">← 문으로</button>
-        <div class="title"><b>${st.stage + 1}판 · ${esc(s.name)}</b><span class="boxes" aria-label="상자 ${st.box + 1} / 3">📦 ${boxes}</span></div>
+        <div class="title"><b>${st.stage + 1}번 기계 · ${esc(s.name)}</b><span class="boxes" aria-label="고장 난 곳 ${st.box + 1} / 3">🔧 ${boxes}</span></div>
         ${sfxBtn()}
       </header>
       <div class="ask">${window.bandi('face')}<p>${esc(p.q)}</p>
@@ -276,16 +278,16 @@
   const clearView = () => {
     const s = STAGES[st.stage];
     const last = st.stage === STAGES.length - 1;
-    const primary = !last ? `<button class="cta" data-act="open" data-arg="${st.stage + 1}">다음 판으로 →</button>`
+    const primary = !last ? `<button class="cta" data-act="open" data-arg="${st.stage + 1}">다음 기계로 →</button>`
       : !rec.escaped ? '<button class="cta" data-act="ending">🚪 문 열기</button>'
         : '<button class="cta" data-act="toDoor">🏭 문으로</button>';
     return `<div class="scr clear-scr night">
       <button class="ic-btn corner" data-act="sayClear" aria-label="읽어 주기">🔊</button>
       <div class="hero"><span class="toy">${s.toy}</span></div>
-      <h2>${st.stage + 1}판 탈출 성공!</h2>
+      <h2>${st.stage + 1}번 기계가 다시 움직여요!</h2>
       <p class="praise">${st.roomHints ? '힌트를 보고 끝까지 해냈어요!' : '힌트 없이 혼자 해냈어요!'}</p>
       <p class="lesson">${esc(s.lesson)}</p>
-      <div class="shelf-row center"><span>${esc(eul(s.toyName))} 찾았어요</span>${shelf(st.stage)}</div>
+      <div class="shelf-row center"><span>${esc(iga(s.toyName))} 나왔어요</span>${shelf(st.stage)}</div>
       <div class="actions">${primary}<button class="text-btn" data-act="open" data-arg="${st.stage}">한 번 더 하기</button></div>
     </div>`;
   };
@@ -294,32 +296,32 @@
       <div class="light"></div>
       <div class="exit"><div class="leaf l"></div><div class="leaf r"></div><div class="out">${window.bandi('big walk')}<span class="kid">🧒</span></div></div>
       <h2>장난감 공장 탈출!</h2>
-      <p class="praise">반디와 함께 자물쇠 5개를 모두 열었어요.</p>
+      <p class="praise">반디와 함께 기계 5대를 모두 고쳤어요.</p>
       <div class="shelf-row center"><span>찾은 장난감</span>${shelf()}</div>
       <p class="soon-note">2번 방은 준비 중이에요. 곧 열릴 거예요!</p>
       <div class="actions"><button class="cta" data-act="toDoor">🏭 공장 문으로</button></div>
     </div>`;
 
-  // ---------- 처음 안내 (이야기 → 목표 → 판 깨는 법 → 도와주는 버튼) ----------
+  // ---------- 처음 안내 (이야기 → 목표 → 기계 고치는 법 → 도와주는 버튼) ----------
   const INTRO = [
     {
-      title: '불 꺼진 장난감 공장',
-      say: '안녕! 나는 반디야. 밤에 장난감 공장에 들어왔는데 문이 잠겨 버렸어. 우리 같이 탈출하자!',
-      art: () => `<div class="art art-story">${window.bandi('big')}<div class="mini-door shut"><span>🔒</span></div></div>`,
+      title: '멈춰 버린 장난감 공장',
+      say: '안녕! 나는 반디야. 밤에 장난감 공장에 들어왔는데, 기계가 모두 멈추고 불이 꺼지고 문까지 잠겨 버렸어. 우리 같이 기계를 고치고 탈출하자!',
+      art: () => `<div class="art art-story">${window.bandi('big')}<span class="big-e stopped" aria-hidden="true">⚙️</span><div class="mini-door shut"><span>🔒</span></div></div>`,
     },
     {
-      title: '자물쇠 5개를 열어요',
-      say: '큰 문에 자물쇠가 5개 있어. 판을 하나 깰 때마다 자물쇠에 불이 하나씩 켜져. 5개가 다 켜지면 문이 열려!',
+      title: '기계 5대를 고쳐요',
+      say: '공장에 멈춘 기계가 5대 있어. 기계를 하나 고칠 때마다 큰 문에 불이 하나씩 켜져. 5대를 다 고치면 문이 열려!',
       art: () => `<div class="art"><div class="mini-door"><div class="mini-locks">${STAGES.map((s, i) => `<i style="--d:${0.4 + i * 0.5}s">${i + 1}</i>`).join('')}</div></div><span class="arrow">→</span><div class="mini-door open"><span>✨</span></div></div>`,
     },
     {
-      title: '판마다 상자 3개',
-      say: '판마다 상자가 3개 있어. 상자 속 문제를 풀면 상자가 열려. 3개를 다 열면 장난감을 하나 받아!',
-      art: () => `<div class="art"><span class="boxes3"><span>📦</span><span>📦</span><span>📦</span></span><span class="arrow">→</span><span class="big-e toy-pop">🚗</span></div>`,
+      title: '기계마다 고장 3군데',
+      say: '기계마다 고장 난 곳이 3군데 있어. 문제를 하나 풀면 한 군데가 고쳐져. 3군데를 다 고치면 기계가 움직여서 장난감이 나와!',
+      art: () => `<div class="art"><span class="boxes3"><span>🔧</span><span>🔧</span><span>🔧</span></span><span class="arrow">→</span><span class="big-e toy-pop">🚗</span></div>`,
     },
     {
       title: '이렇게 도와줄게',
-      say: '글을 읽어 주는 버튼과 힌트 버튼이 있어. 틀려도 괜찮아. 다시 해 보면 돼. 자, 탈출 시작!',
+      say: '글을 읽어 주는 버튼과 힌트 버튼이 있어. 틀려도 괜찮아. 다시 해 보면 돼. 자, 기계를 고치러 가자!',
       art: () => `<ul class="helps">
         <li><span class="ic-btn" aria-hidden="true">🔊</span><b>누르면 글을 읽어 줘요</b></li>
         <li><span class="hint-btn" aria-hidden="true">💡 힌트</span><b>막히면 눌러요. 점점 자세해져요</b></li>
@@ -338,12 +340,12 @@
       <div class="intro-nav">
         ${i ? '<button class="text-btn" data-act="introPrev">← 이전</button>' : '<span></span>'}
         <span class="dots-nav">${INTRO.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span>
-        ${last ? '<button class="cta" data-act="introDone">🔦 탈출 시작!</button>' : '<button class="cta" data-act="introNext">다음 →</button>'}
+        ${last ? '<button class="cta" data-act="introDone">🔧 고치러 가자!</button>' : '<button class="cta" data-act="introNext">다음 →</button>'}
       </div>
     </div>`;
   };
 
-  // ---------- 판에 들어가기 전: 이번 판은? ----------
+  // ---------- 기계를 고치기 전: 이번 기계는? ----------
   const stageArt = (i) => {
     const t = (x, q) => `<span class="tile sm${q ? ' q' : ''}">${x}</span>`;
     if (i === 0) return `<div class="belt small">${['🚗', '🧸', '🚗', '🧸'].map((x) => t(x)).join('')}${t('❓', 1)}</div>`;
@@ -362,14 +364,14 @@
     return `<div class="scr stage-intro night">
       <header class="bar"><button class="back" data-act="toDoor">← 문으로</button><span class="grow"></span>${sfxBtn()}</header>
       <div class="si-main">
-        <span class="si-tag">${i + 1}판 · 자물쇠 ${i + 1}</span>
+        <span class="si-tag">🔧 ${i + 1}번 기계</span>
         <h2>${esc(s.name)}</h2>
         <div class="si-row">${window.bandi('big')}<div class="bubble wide"><span>${esc(s.how)}</span><button class="ic-btn sm" data-act="sayHow" aria-label="읽어 주기">🔊</button></div></div>
         <div class="si-art">${stageArt(i)}</div>
         ${steps ? `<ol class="steps">${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
-        <p class="si-prize">📦 상자 3개를 열면 <b>${s.toy} ${esc(s.toyName)}</b></p>
+        <p class="si-prize">고장 난 곳 3군데를 고치면 <b>${s.toy} ${esc(s.toyName)}</b>${hasJong(s.toyName) ? '이' : '가'} 나와요</p>
       </div>
-      <div class="actions"><button class="cta" data-act="startStage">📦 첫 상자 열기</button></div>
+      <div class="actions"><button class="cta" data-act="startStage">🔧 고치기 시작</button></div>
     </div>`;
   };
 
@@ -379,12 +381,12 @@
     app.innerHTML = st.screen === 'play' ? playView() : st.screen === 'clear' ? clearView() : st.screen === 'end' ? endView() : doorView();
   };
 
-  // ---------- 판·상자 흐름 ----------
+  // ---------- 기계·고장 흐름 ----------
   const openStage = (i) => {
-    if (!unlocked(i)) { st.bubble = '앞 자물쇠를 먼저 열어야 해.'; render(); S.say(st.bubble); return; }
+    if (!unlocked(i)) { st.bubble = '앞 기계를 먼저 고쳐야 해.'; render(); S.say(st.bubble); return; }
     stop(); S.hush();
     st = { screen: 'stageIntro', stage: i, boxes: draw(i), box: 0, roomHints: 0, b: null };
-    render(); S.say(`${i + 1}판, ${STAGES[i].name}. ${STAGES[i].how}`);
+    render(); S.say(`${i + 1}번 기계, ${STAGES[i].name}. ${STAGES[i].how}`);
   };
   const startStage = () => { S.hush(); st.screen = 'play'; startBox(); };
   const startBox = () => {
@@ -413,7 +415,7 @@
   const solve = () => {
     const b = st.b; b.solved = true; b.running = false;
     st.roomHints += b.hintLv;
-    b.msg = st.box < 2 ? '딩동댕! 상자가 열렸어요.' : '딩동댕! 마지막 상자까지 열었어요!'; b.kind = 'ok';
+    b.msg = st.box < 2 ? '딩동댕! 한 군데 고쳤어요.' : '딩동댕! 마지막 고장까지 고쳤어요!'; b.kind = 'ok';
     S.play('ding'); render(); S.say(b.msg);
     later(() => {
       if (st.box < 2) { st.box++; startBox(); return; }
@@ -425,7 +427,7 @@
   };
   const sayClear = () => {
     const s = STAGES[st.stage];
-    S.say(`${st.stage + 1}판 탈출 성공! ${st.roomHints ? '힌트를 보고 끝까지 해냈어요!' : '힌트 없이 혼자 해냈어요!'} ${eul(s.toyName)} 찾았어요. ${s.lesson}`);
+    S.say(`${st.stage + 1}번 기계가 다시 움직여요! ${st.roomHints ? '힌트를 보고 끝까지 해냈어요!' : '힌트 없이 혼자 해냈어요!'} ${iga(s.toyName)} 나왔어요. ${s.lesson}`);
   };
 
   // ---------- 고르기 · 채우기 · 틀린 칸 ----------
@@ -662,7 +664,7 @@
     ending: () => {
       stop(); rec.escaped = true; save();
       st = { screen: 'end' }; render(); S.play('door', true);
-      S.say('장난감 공장 탈출! 반디와 함께 자물쇠 다섯 개를 모두 열었어요.');
+      S.say('장난감 공장 탈출! 반디와 함께 기계 다섯 대를 모두 고쳤어요.');
     },
     sayQ: () => S.say(prob().say),
     showIntro: () => { stop(); S.hush(); st = { screen: 'intro', page: 0 }; render(); },
@@ -670,7 +672,7 @@
     introPrev: () => { st.page = Math.max(0, st.page - 1); render(); S.say(INTRO[st.page].say); },
     introDone: () => { rec.intro = true; save(); S.hush(); st = { screen: 'door', bubble: '' }; render(); S.say(doorBubble()); },
     sayIntro: () => S.say(INTRO[st.page].say),
-    sayHow: () => { const s = STAGES[st.stage]; S.say(`${st.stage + 1}판, ${s.name}. ${s.how}`); },
+    sayHow: () => { const s = STAGES[st.stage]; S.say(`${st.stage + 1}번 기계, ${s.name}. ${s.how}`); },
     startStage,
     hint: showHint,
     choose: (i) => choose(+i),
