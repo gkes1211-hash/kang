@@ -24,12 +24,13 @@
   };
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(rec)); } catch (e) { /* 저장 못 함 */ } };
   const rec = load();
+  if (rec.intro == null) rec.intro = rec.cleared.some(Boolean); // 이미 놀던 기기는 안내를 건너뛰어요
   S.on = rec.sfx !== false;
   const nextStage = () => { const i = rec.cleared.indexOf(false); return i < 0 ? -1 : i; };
   const unlocked = (i) => i === 0 || rec.cleared[i - 1];
 
   // ---------- 상태 ----------
-  let st = { screen: 'door', bubble: '' };
+  let st = rec.intro ? { screen: 'door', bubble: '' } : { screen: 'intro', page: 0 };
   let timers = []; let runId = 0;
   const later = (fn, ms) => { timers.push(setTimeout(fn, ms)); };
   const stop = () => { timers.forEach(clearTimeout); timers = []; runId++; };
@@ -58,13 +59,17 @@
   const sfxBtn = () => `<button class="ic-btn" data-act="sfx" aria-label="효과음 ${S.on ? '끄기' : '켜기'}">${S.on ? '🔔' : '🔕'}</button>`;
   const shelf = (newAt = -1) => `<div class="shelf" aria-label="찾은 장난감">${STAGES.map((s, i) => `<span class="slot${rec.cleared[i] ? ' has' : ''}${i === newAt ? ' new' : ''}" title="${esc(s.toyName)}">${rec.cleared[i] ? s.toy : ''}</span>`).join('')}</div>`;
 
-  const doorView = () => {
+  const doorBubble = () => {
     const nx = nextStage();
     const opened = rec.cleared.filter(Boolean).length;
-    const bubble = st.bubble || (rec.escaped ? '우리가 탈출했어! 판을 골라 다시 놀아도 돼.'
-      : opened === 0 ? '불 꺼진 공장에 갇혔어! 자물쇠 5개를 열면 나갈 수 있어.'
+    return rec.escaped ? '우리가 탈출했어! 판을 골라 다시 놀아도 돼.'
+      : opened === 0 ? '노란 버튼을 눌러 1판부터 시작해! 판을 깨면 자물쇠에 불이 켜져.'
         : nx < 0 ? '자물쇠가 다 켜졌어! 문을 열러 가자.'
-          : `자물쇠 ${5 - opened}개만 더 열면 나갈 수 있어!`);
+          : `자물쇠 ${5 - opened}개만 더 열면 나갈 수 있어!`;
+  };
+  const doorView = () => {
+    const nx = nextStage();
+    const bubble = st.bubble || doorBubble();
     st.bubbleNow = bubble;
     const locks = STAGES.map((s, i) => {
       const cls = rec.cleared[i] ? 'on' : i === nx ? 'now' : unlocked(i) ? 'open' : 'lock';
@@ -75,6 +80,7 @@
     return `<div class="scr door-scr night">
       <header class="bar">
         <div class="rooms"><span class="room now">🏭 1번 방 · ${esc(ROOM.name)}</span><button class="room soon" data-act="soon">🔒 2번 방 · 준비 중</button></div>
+        <button class="how-btn" data-act="showIntro">❓ 놀이 방법</button>
         ${sfxBtn()}
       </header>
       <div class="door-stage">
@@ -294,7 +300,82 @@
       <div class="actions"><button class="cta" data-act="toDoor">🏭 공장 문으로</button></div>
     </div>`;
 
+  // ---------- 처음 안내 (이야기 → 목표 → 판 깨는 법 → 도와주는 버튼) ----------
+  const INTRO = [
+    {
+      title: '불 꺼진 장난감 공장',
+      say: '안녕! 나는 반디야. 밤에 장난감 공장에 들어왔는데 문이 잠겨 버렸어. 우리 같이 탈출하자!',
+      art: () => `<div class="art art-story">${window.bandi('big')}<div class="mini-door shut"><span>🔒</span></div></div>`,
+    },
+    {
+      title: '자물쇠 5개를 열어요',
+      say: '큰 문에 자물쇠가 5개 있어. 판을 하나 깰 때마다 자물쇠에 불이 하나씩 켜져. 5개가 다 켜지면 문이 열려!',
+      art: () => `<div class="art"><div class="mini-door"><div class="mini-locks">${STAGES.map((s, i) => `<i style="--d:${0.4 + i * 0.5}s">${i + 1}</i>`).join('')}</div></div><span class="arrow">→</span><div class="mini-door open"><span>✨</span></div></div>`,
+    },
+    {
+      title: '판마다 상자 3개',
+      say: '판마다 상자가 3개 있어. 상자 속 문제를 풀면 상자가 열려. 3개를 다 열면 장난감을 하나 받아!',
+      art: () => `<div class="art"><span class="boxes3"><span>📦</span><span>📦</span><span>📦</span></span><span class="arrow">→</span><span class="big-e toy-pop">🚗</span></div>`,
+    },
+    {
+      title: '이렇게 도와줄게',
+      say: '글을 읽어 주는 버튼과 힌트 버튼이 있어. 틀려도 괜찮아. 다시 해 보면 돼. 자, 탈출 시작!',
+      art: () => `<ul class="helps">
+        <li><span class="ic-btn" aria-hidden="true">🔊</span><b>누르면 글을 읽어 줘요</b></li>
+        <li><span class="hint-btn" aria-hidden="true">💡 힌트</span><b>막히면 눌러요. 점점 자세해져요</b></li>
+        <li><span class="ic-btn ok" aria-hidden="true">🙂</span><b>틀려도 괜찮아요. 다시 해 봐요</b></li></ul>`,
+    },
+  ];
+  const introView = () => {
+    const i = st.page; const pg = INTRO[i]; const last = i === INTRO.length - 1;
+    return `<div class="scr intro-scr night">
+      <header class="bar"><span class="room now">🔦 코딩 방탈출</span><span class="grow"></span>${last ? '' : '<button class="text-btn" data-act="introDone">건너뛰기</button>'}</header>
+      <div class="intro-card" data-page="${i}">
+        <div class="art-wrap">${pg.art()}</div>
+        <h2>${esc(pg.title)}</h2>
+        <div class="bubble wide"><span>${esc(pg.say)}</span><button class="ic-btn sm" data-act="sayIntro" aria-label="읽어 주기">🔊</button></div>
+      </div>
+      <div class="intro-nav">
+        ${i ? '<button class="text-btn" data-act="introPrev">← 이전</button>' : '<span></span>'}
+        <span class="dots-nav">${INTRO.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span>
+        ${last ? '<button class="cta" data-act="introDone">🔦 탈출 시작!</button>' : '<button class="cta" data-act="introNext">다음 →</button>'}
+      </div>
+    </div>`;
+  };
+
+  // ---------- 판에 들어가기 전: 이번 판은? ----------
+  const stageArt = (i) => {
+    const t = (x, q) => `<span class="tile sm${q ? ' q' : ''}">${x}</span>`;
+    if (i === 0) return `<div class="belt small">${['🚗', '🧸', '🚗', '🧸'].map((x) => t(x)).join('')}${t('❓', 1)}</div>`;
+    if (i === 1) return `<div class="belt small">${['🪀', '🚀', '🪀', '🚀'].map((x) => t(x)).join('')}${t('❓', 1)}${t('❓', 1)}</div>`;
+    if (i === 2) return `<div class="art-row"><span class="strip">${['R', 'R', 'R'].map((x) => blockChip(x)).join('')}</span><span class="arrow">→</span>${progView([{ t: 'LOOP', n: 3, body: [{ t: 'R' }] }])}</div>`;
+    if (i === 3) return `<div class="art-row">${progView([{ t: 'LOOP', n: null, body: [{ t: 'R' }] }])}<span class="arrow">→</span><span class="big-n">3<small>번</small></span></div>`;
+    return `<div class="art-row"><span class="limit-dots">블록 <i class="on"></i><i class="on"></i><i></i> 3개까지</span><span class="arrow">→</span>${progView([{ t: 'LOOP', n: 4, body: [{ t: 'R' }, { t: 'D' }] }])}</div>`;
+  };
+  const STEPS = {
+    pick: ['보고', '눌러서 골라요'],
+    blocks: ['블록을 눌러 넣고', '🔁 숫자를 눌러 바꾸고', '🔦 출발!'],
+  };
+  const stageIntroView = () => {
+    const i = st.stage; const s = STAGES[i];
+    const steps = i === 2 || i === 4 ? STEPS.blocks : null;
+    return `<div class="scr stage-intro night">
+      <header class="bar"><button class="back" data-act="toDoor">← 문으로</button><span class="grow"></span>${sfxBtn()}</header>
+      <div class="si-main">
+        <span class="si-tag">${i + 1}판 · 자물쇠 ${i + 1}</span>
+        <h2>${esc(s.name)}</h2>
+        <div class="si-row">${window.bandi('big')}<div class="bubble wide"><span>${esc(s.how)}</span><button class="ic-btn sm" data-act="sayHow" aria-label="읽어 주기">🔊</button></div></div>
+        <div class="si-art">${stageArt(i)}</div>
+        ${steps ? `<ol class="steps">${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
+        <p class="si-prize">📦 상자 3개를 열면 <b>${s.toy} ${esc(s.toyName)}</b></p>
+      </div>
+      <div class="actions"><button class="cta" data-act="startStage">📦 첫 상자 열기</button></div>
+    </div>`;
+  };
+
   const render = () => {
+    if (st.screen === 'intro') { app.innerHTML = introView(); return; }
+    if (st.screen === 'stageIntro') { app.innerHTML = stageIntroView(); return; }
     app.innerHTML = st.screen === 'play' ? playView() : st.screen === 'clear' ? clearView() : st.screen === 'end' ? endView() : doorView();
   };
 
@@ -302,9 +383,10 @@
   const openStage = (i) => {
     if (!unlocked(i)) { st.bubble = '앞 자물쇠를 먼저 열어야 해.'; render(); S.say(st.bubble); return; }
     stop(); S.hush();
-    st = { screen: 'play', stage: i, boxes: draw(i), box: 0, roomHints: 0, b: null };
-    startBox();
+    st = { screen: 'stageIntro', stage: i, boxes: draw(i), box: 0, roomHints: 0, b: null };
+    render(); S.say(`${i + 1}판, ${STAGES[i].name}. ${STAGES[i].how}`);
   };
+  const startStage = () => { S.hush(); st.screen = 'play'; startBox(); };
   const startBox = () => {
     const p = prob();
     st.b = freshBox();
@@ -583,6 +665,13 @@
       S.say('장난감 공장 탈출! 반디와 함께 자물쇠 다섯 개를 모두 열었어요.');
     },
     sayQ: () => S.say(prob().say),
+    showIntro: () => { stop(); S.hush(); st = { screen: 'intro', page: 0 }; render(); },
+    introNext: () => { st.page = Math.min(INTRO.length - 1, st.page + 1); S.play('click'); render(); S.say(INTRO[st.page].say); },
+    introPrev: () => { st.page = Math.max(0, st.page - 1); render(); S.say(INTRO[st.page].say); },
+    introDone: () => { rec.intro = true; save(); S.hush(); st = { screen: 'door', bubble: '' }; render(); S.say(doorBubble()); },
+    sayIntro: () => S.say(INTRO[st.page].say),
+    sayHow: () => { const s = STAGES[st.stage]; S.say(`${st.stage + 1}판, ${s.name}. ${s.how}`); },
+    startStage,
     hint: showHint,
     choose: (i) => choose(+i),
     fillAdd, fillUndo, odd, playRow, listen,

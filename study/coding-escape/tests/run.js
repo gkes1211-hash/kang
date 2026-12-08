@@ -50,7 +50,8 @@ check('방', stages.length === 5, `판은 5개여야 해요 (${stages.length})`)
 const ids = new Set();
 stages.forEach((st, si) => {
   const where0 = `${si + 1}판`;
-  for (const k of ['name', 'toy', 'toyName', 'lesson']) check(where0, filled(st[k]), `${k} 가 비었어요`);
+  for (const k of ['name', 'toy', 'toyName', 'lesson', 'how']) check(where0, filled(st[k]), `${k} 가 비었어요`);
+  check(where0, !EMOJI.test(st.how) && st.how.length <= 60, '판 안내는 그림 글자 없이 60자 이하');
   check(where0, st.problems.length === 7, `문제는 7개 (${st.problems.length})`);
   [1, 2, 3].forEach((lv) => check(where0, st.problems.some((p) => p.lv === lv), `⭐${lv} 문제가 없어요`));
   st.problems.forEach((p) => {
