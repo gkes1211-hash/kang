@@ -7,7 +7,7 @@
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;
   };
-  const Sound = { on: true };
+  const Sound = { on: true, rate: 0.92, pitch: 1.1 }; // 읽는 빠르기·높낮이 (앱에서 바꿔요)
 
   // 둥근 소리 하나 (주파수, 길이, 시작 시각)
   const tone = (f, dur, at = 0, vol = 0.18, type = 'sine', slide = 0) => {
@@ -59,7 +59,7 @@
       const s = root.speechSynthesis; if (!s || !text) return;
       s.cancel();
       const u = new SpeechSynthesisUtterance(String(text).replace(EMOJI, '').replace(/\s+/g, ' ').trim());
-      u.lang = 'ko-KR'; u.rate = 0.92; u.pitch = 1.1;
+      u.lang = 'ko-KR'; u.rate = Sound.rate; u.pitch = Sound.pitch;
       const v = s.getVoices().find((x) => /^ko/i.test(x.lang)); if (v) u.voice = v;
       s.speak(u);
     } catch (e) { /* 목소리 없이 */ }
