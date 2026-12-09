@@ -4,6 +4,7 @@
 import { shuffle, PAINTS } from './content.js';
 import { unlockAudio, beep, note, sfx, speakNow, hush } from './audio.js';
 import { makePuzzle } from './blockplay.js';
+import { ART_RENDER } from './artplay.js';
 import OX_HINTS from './content/hints.js';
 import CHOICE_HINTS from './content/choiceHints.js';
 
@@ -442,6 +443,7 @@ const RENDER = {
   code: (pz, api) => codePuzzle(pz, api),
   turtle: (pz, api) => turtlePuzzle(pz, api),
   bug: (pz, api) => bugPuzzle(pz, api),
+  ...ART_RENDER,
 };
 
 // 바늘 시계
