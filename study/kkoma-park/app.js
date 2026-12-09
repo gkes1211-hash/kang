@@ -603,8 +603,8 @@ function interact(it) {
   }
 }
 
-// ---------------- 🎡 놀이동산: 놀이기구는 탈 때마다 열쇠 1개, 자유이용권(열쇠 10개)이면 오늘 하루 무료 ----------------
-const PASS_PRICE = 10;
+// ---------------- 🎡 놀이동산: 놀이기구는 탈 때마다 열쇠 1개, 자유이용권(열쇠 20개)이면 오늘 하루 무료 ----------------
+const PASS_PRICE = 20;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 const hasPass = () => prog.pass === today();
 let coaster = null; // 지금 타고 있는 놀이기구 (롤러코스터·바이킹)
