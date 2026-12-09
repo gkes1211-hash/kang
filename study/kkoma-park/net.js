@@ -107,11 +107,12 @@ export class Host {
       if (!s && onlineCount >= MAX_STUDENTS) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); return; }
       if (s?.conn && s.conn !== conn) { try { s.conn.close(); } catch { /* 이미 닫힘 */ } }
       const isNew = !s || !s.online;
-      s ||= { pid, right: 0, wrong: 0, hints: 0, flights: 0, x: 0, z: 0, r: 0, a: 'plaza', joined: Date.now() };
+      s ||= { pid, right: 0, wrong: 0, hints: 0, lost: 0, flights: 0, x: 0, z: 0, r: 0, a: 'plaza', joined: Date.now() };
       Object.assign(s, {
         conn, online: true, name: cleanName(m.name), grade: clampGrade(m.grade), look: cleanLook(m.look),
         keys: Math.max(0, Math.min(999, m.keys | 0)), stamps: cleanStamps(m.stamps), last: Date.now(),
       });
+      s.flights = Math.max(s.flights | 0, Math.min(999, m.flights | 0)); // 지금까지 열기구로 탈출한 횟수
       s.color = lookColor(s.look);
       this.students.set(pid, s);
       conn.send({ t: 'welcome', id: pid, frozen: this.frozen });
@@ -130,12 +131,17 @@ export class Host {
       if (m.kind === 'solve') s.right += 1;
       if (m.kind === 'wrong') s.wrong += 1;
       if (m.kind === 'hint') s.hints += 1;
+      if (m.kind === 'lost') s.lost = (s.lost | 0) + 1; // 조심 하트가 다 깨져서 날아간 열쇠
       if (m.kind === 'key') { s.keys = Math.max(0, Math.min(999, m.keys | 0)); s.stamps = cleanStamps(m.stamps); }
       if (m.kind === 'escape') s.flights += 1;
       if (m.kind === 'look') { s.look = cleanLook(m.look); s.color = lookColor(s.look); this.sendRoster(); }
       this.onEvent(s, m);
       if (m.kind === 'key' || m.kind === 'escape') { this.sendRoster(); this.sendAll({ t: 'cheer', id: s.pid, name: s.name, kind: m.kind, subj: m.subj }); }
       this.onRoster();
+    } else if (m.t === 'cst') {
+      // 🎢 롤러코스터 같이 타기: 열차 열기 · 같이 타기 · 출발 · 내리기를 모두에게 알린다
+      if (!['open', 'join', 'go', 'leave'].includes(m.op)) return;
+      this.sendAll({ t: 'cst', op: m.op, id: s.pid, name: s.name, ride: ['viking', 'wheel', 'bumper', 'carousel', 'drop'].includes(m.ride) ? m.ride : 'coaster', mode: m.mode === 'slow' ? 'slow' : 'fast', left: Math.max(0, Math.min(15, Number(m.left) || 0)), lead: typeof m.lead === 'string' ? m.lead.slice(0, 40) : '' });
     } else if (m.t === 'emo') {
       const e = String(m.e || '').slice(0, 8);
       if (EMOTES.includes(e)) this.sendAll({ t: 'emo', id: s.pid, e });
@@ -144,7 +150,7 @@ export class Host {
   }
 
   rosterList() {
-    return [...this.students.values()].filter((s) => s.online).map((s) => ({ id: s.pid, n: s.name, l: s.look, g: s.grade, k: s.keys }));
+    return [...this.students.values()].filter((s) => s.online).map((s) => ({ id: s.pid, n: s.name, l: s.look, g: s.grade, k: s.keys, f: s.flights | 0 }));
   }
   sendRoster() { this.sendAll({ t: 'ros', list: this.rosterList() }); }
   broadcastSnap() {

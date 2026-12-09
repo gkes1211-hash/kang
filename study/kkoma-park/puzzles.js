@@ -3,6 +3,22 @@
 //       melody(건반) color(물감 섞기) move(몸 움직이기) code(블록 코딩)
 import { shuffle, PAINTS } from './content.js';
 import { unlockAudio, beep, note, sfx, speakNow, hush } from './audio.js';
+import { makePuzzle } from './blockplay.js';
+import OX_HINTS from './content/hints.js';
+import CHOICE_HINTS from './content/choiceHints.js';
+
+// 고르기·O/X 문제의 힌트: 문제에 힌트가 없으면 O/X 힌트표 → 풀이(정답 글자는 □로 가린다) 순서로 찾는다
+function clueOf(pz) {
+  if (OX_HINTS[pz.q]) return OX_HINTS[pz.q];
+  if (CHOICE_HINTS[pz.q]) return CHOICE_HINTS[pz.q];
+  if (/몇 개/.test(pz.q) && /\n/.test(pz.q)) return '손가락으로 하나씩 짚으면서 "하나, 둘, 셋…" 소리 내어 세어 봐요.';
+  if (!pz.ex) return '';
+  if (pz.type === 'ox') return pz.ex;
+  const ans = String(pz.opts[pz.a]); const core = ans.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+  let t = pz.ex.split(ans).join('□');
+  if (core.length >= 2) t = t.split(core).join('□');
+  return t.replace(/□/g, '').replace(/[\s.,!?→=+\-×÷()]/g, '').length >= 4 ? t : '';
+}
 
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -30,10 +46,14 @@ function playNote(n, when = 0, dur = 0.38) { note(NOTE_HZ[n], dur, 'triangle', 0
 
 // ------------------------------------------------------------
 // 퍼즐 열기. 결과: onSolved({wrong, hints}) / onClose()
+// hearts: 🧡 조심 하트 (퀴즈형 문제에서만). onWrong({counted}) 가 { hearts, note, lost } 를 돌려주면 그대로 보여 준다
 // ------------------------------------------------------------
-export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSolved, onWrong = () => {}, onClose, solvedBefore = false, voice = true }) {
+export const QUIZ = new Set(['choice', 'listen', 'number', 'order', 'spell', 'ox', 'match', 'sort', 'clock']); // 막 누르면 맞힐 수 있는 문제들
+export const HEARTS = 5;
+export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSolved, onWrong = () => {}, onClose, solvedBefore = false, voice = true, look = null, hearts = null }) {
   unlockAudio();
   hush();
+  if ((pz.type === 'choice' || pz.type === 'ox') && !pz.hint) { const c = clueOf(pz); if (c) pz = { ...pz, hint: c }; }
   host.innerHTML = '';
   host.hidden = false;
   host.style.setProperty('--pz', color);
@@ -43,6 +63,10 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
   const readBtn = el('button', 'pz-icon', '🔊'); readBtn.type = 'button'; readBtn.title = '문제 읽어 주기'; readBtn.setAttribute('aria-label', '문제 읽어 주기');
   const hintBtn = el('button', 'pz-icon', '💡'); hintBtn.type = 'button'; hintBtn.title = '힌트'; hintBtn.setAttribute('aria-label', '힌트 보기');
   const closeBtn = el('button', 'pz-icon', '✕'); closeBtn.type = 'button'; closeBtn.title = '닫기'; closeBtn.setAttribute('aria-label', '닫기');
+  const strict = hearts != null && QUIZ.has(pz.type || 'choice');
+  const heartEl = el('div', 'pz-hearts'); heartEl.title = '조심 하트: 틀리면 하나씩 깨져요. 다 깨지면 열쇠 1개가 날아가요. 💡 힌트를 본 뒤에 틀리면 괜찮아요!';
+  const paintHearts = (n, broke = false) => { heartEl.innerHTML = Array.from({ length: HEARTS }, (_, k) => `<i class="${k < n ? '' : 'off'}${broke && k === n ? ' pop' : ''}">${k < n ? '🧡' : '🤍'}</i>`).join(''); heartEl.classList.toggle('low', n <= 2); };
+  if (strict) { paintHearts(hearts); head.append(heartEl); }
   head.append(readBtn, hintBtn, closeBtn);
   const q = el('div', 'pz-q', nl(pz.q || '').replace(/【(.*?)】/g, '<b class="pill">$1</b>'));
   const body = el('div', 'pz-body');
@@ -54,13 +78,14 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
   let done = false;
   let cleanup = () => {};
   const close = () => { cleanup(); hush(); host.hidden = true; host.innerHTML = ''; };
-  const say = (text, kind = '') => { msg.className = `pz-msg ${kind}`; msg.innerHTML = nl(text); };
+  const say = (text, kind = '') => { msg.className = `pz-msg ${kind}`; msg.innerHTML = nl(text); if (kind === 'hint' || kind === 'bad') msg.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); };
   const shake = () => { card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); };
 
   const api = {
     grade,
     body,
     card,
+    look,
     say,
     win(extra = '') {
       if (done) return;
@@ -80,11 +105,25 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
       stats.wrong += 1;
       sfx.fail();
       shake();
-      onWrong();
-      if (stats.wrong >= 2 && pz.hint && hintLevel === 0) showHint();
-      else say(`🤔 ${text}`, 'bad');
+      const counted = strict && hintLevel === 0; // 힌트를 본 뒤에 틀린 건 하트가 안 깨진다
+      const res = onWrong({ counted }) || {};
+      if (!strict) {
+        if (stats.wrong >= 2 && (pz.hint || api.onHint1) && hintLevel === 0) showHint();
+        else say(`🤔 ${text}`, 'bad');
+        return;
+      }
+      if (typeof res.hearts === 'number') paintHearts(res.hearts, counted && !res.lost);
+      if (res.lost) { const k = el('div', 'pz-lostkey', res.noKey ? '💔' : '🗝️💨'); card.append(k); setTimeout(() => k.remove(), 1600); }
+      // 막 누르기 막기: 2초 동안 잠그고 문제를 다시 읽어 준다
+      body.classList.add('pz-cool'); clearTimeout(api.coolT);
+      api.coolT = setTimeout(() => body.classList.remove('pz-cool'), 2000);
+      if (voice) setTimeout(() => { if (!done) speakNow((pz.q || '').replace(/[^\p{L}\p{N}\s?.,!/×÷+\-=]/gu, ' ')); }, 500);
+      const offer = stats.wrong >= 2 && hintLevel === 0 && (pz.hint || pz.hint2 || api.onHint1 || api.onHint2);
+      say(`🤔 ${text}${res.note ? `\n${res.note}` : ''}${offer && !res.note ? '\n💡 모르겠으면 힌트를 봐요! 힌트를 본 뒤에는 틀려도 하트가 안 깨져요.' : ''}`, 'bad');
+      if (offer) { const hb = el('button', 'pz-hintoffer', '💡 힌트 볼래요'); hb.type = 'button'; hb.addEventListener('click', () => { hintBtn.click(); }); msg.append(hb); }
     },
     hintLevel: () => hintLevel,
+    onHint1: null, // 첫 힌트 때 더 할 일(퍼즐마다). 덧붙일 말을 돌려준다
     onHint2: null, // 두 번째 힌트(퍼즐마다 다르게)
     setCleanup(f) { cleanup = f; },
   };
@@ -94,7 +133,10 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
     if (done) return;
     hintLevel += 1;
     stats.hints += 1;
-    if (hintLevel === 1) say(`💡 ${pz.hint || '천천히 다시 읽어 봐요. 2번 누르면 더 큰 힌트!'}`, 'hint');
+    if (hintLevel === 1) {
+      const extra = api.onHint1?.();
+      say(`${pz.hint ? `💡 ${pz.hint}` : extra ? '' : '💡 천천히 다시 읽어 봐요.'}${extra ? `${pz.hint ? '\n' : ''}${extra}` : ''}${pz.hint2 || api.onHint2 ? '\n💡를 한 번 더 누르면 더 쉬운 힌트!' : ''}`, 'hint');
+    }
     else if (api.onHint2) { api.onHint2(); }
     else say(`💡 ${pz.hint || '천천히 다시 읽어 봐요.'}`, 'hint');
   }
@@ -117,6 +159,7 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
 // ------------------------------------------------------------
 const RENDER = {
   // 🏟️ 체육관: 체육시간 몸놀이 게임을 화면 안에 열고, 목표만큼 해내면 상자가 열린다 (카메라가 꼭 필요하다)
+  make: (pz, api) => makePuzzle(pz, api),
   pegame(pz, api) {
     const G = PE_GAMES[pz.game];
     api.card.classList.add('pz-wide');
@@ -143,7 +186,18 @@ const RENDER = {
       frame.className = 'pz-frame'; frame.title = G.name;
       frame.setAttribute('allow', 'camera; microphone; autoplay; fullscreen');
       frame.src = `../../pe/${pz.game}/?kkoma=${pz.goal}`;
+      // 같은 사이트의 게임 화면이라 모양을 살짝 맞춰 준다: 낮은 화면에서도 시작 단추가 늘 보이게
+      frame.addEventListener('load', () => {
+        try {
+          const d = frame.contentDocument; if (!d || d.getElementById('kkoma-fit')) return;
+          // 게임 페이지는 보안 규칙 때문에 글로 넣은 스타일을 막는다 → 같은 사이트의 CSS 파일로 붙인다
+          const st = d.createElement('link'); st.id = 'kkoma-fit'; st.rel = 'stylesheet'; st.href = '../common/kkoma-embed.css';
+          d.head.append(st);
+        } catch { /* 다른 사이트면 그대로 */ }
+      });
       stage.append(frame);
+      // 게임은 화면 전체를 쓴다 (태블릿 가로 화면에서도 시작 단추가 가려지지 않게)
+      api.card.classList.add('pz-playing'); api.card.parentElement?.classList.add('pz-playing');
       tip.textContent = `${G.how} 게임 화면에서 시작 단추를 누르고, 카메라를 허락해 주세요.`;
     });
   },
@@ -160,11 +214,6 @@ const RENDER = {
       return { b, o };
     });
     api.body.append(grid);
-    api.onHint2 = () => {
-      const wrong = btns.filter((x) => !x.o.ok && !x.b.disabled);
-      shuffle(wrong).slice(0, Math.max(0, wrong.length - 1)).forEach((x) => { x.b.disabled = true; x.b.classList.add('nope'); });
-      api.say('💡 틀린 답을 지웠어요. 남은 것 중에서 골라요!', 'hint');
-    };
   },
 
   // 듣고 고르기 (영어)
@@ -182,11 +231,7 @@ const RENDER = {
     });
     api.body.append(grid);
     setTimeout(() => sayEnglish(pz.say), 300);
-    api.onHint2 = () => {
-      const wrong = btns.filter((x) => !x.o.ok && !x.b.disabled);
-      shuffle(wrong).slice(0, Math.max(0, wrong.length - 1)).forEach((x) => { x.b.disabled = true; x.b.classList.add('nope'); });
-      api.say(`💡 첫 글자는 "${pz.say[0]}"예요.`, 'hint');
-    };
+    api.onHint2 = () => api.say(`💡 첫 글자는 "${pz.say[0]}"예요. 소리를 한 번 더 듣고 골라 봐요.`, 'hint');
   },
 
   // 숫자 자물쇠
@@ -220,7 +265,7 @@ const RENDER = {
     };
     window.addEventListener('keydown', onKey);
     api.setCleanup(() => window.removeEventListener('keydown', onKey));
-    api.onHint2 = () => api.say(`💡 답은 ${pz.a.length}자리 수이고, 첫 숫자는 ${pz.a[0]}이에요.`, 'hint');
+    api.onHint2 = () => api.say(pz.hint2 ? `💡 ${pz.hint2}` : `💡 답은 ${pz.a.length}자리 수이고, 첫 숫자는 ${pz.a[0]}이에요.`, 'hint');
   },
 
   // 순서 맞추기 (글자 카드 포함)
@@ -313,7 +358,7 @@ const RENDER = {
       row.append(b);
     });
     api.body.append(row);
-    api.onHint2 = () => api.say(`💡 ${pz.ex || pz.hint || '천천히 다시 읽어 봐요.'}`, 'hint');
+    api.onHint2 = () => api.say(`💡 문장을 한 부분씩 힌트와 견주어 봐요. 틀린 부분이 하나라도 있으면 "아니에요"예요!${pz.hint || pz.ex ? `\n💡 ${pz.ex && pz.ex !== pz.hint ? pz.ex : pz.hint}` : ''}`, 'hint');
   },
 
   // 짝 맞추기: 왼쪽 하나 → 오른쪽 하나
@@ -521,6 +566,7 @@ function movePuzzle(pz, api) {
 
   camBtn.addEventListener('click', async () => {
     camBtn.disabled = true; camBtn.textContent = '⏳ 카메라 켜는 중…';
+    running = true;
     try {
       const cam = await import('../../pe/common/camera.js');
       stream = await cam.startCamera(video);
@@ -529,7 +575,9 @@ function movePuzzle(pz, api) {
       const sensor = await cam.getSensor(video, 1);
       btnRow.innerHTML = '';
       tip.textContent = info.how;
-      const counter = new RepCounter(pz.ex, cam);
+      // 횟수 세기는 체력왕 운동 카운터와 같이 쓴다 (pe/common/exercise.js: 한 곳만 고치면 둘 다 바뀐다)
+      const { RepCounter } = await import('../../pe/common/exercise.js');
+      const counter = new RepCounter(pz.ex, { onPop: () => sfx.pop() });
       let lastT = performance.now();
       const loop = () => {
         if (!running) return;
@@ -541,7 +589,13 @@ function movePuzzle(pz, api) {
         const r = cam.videoRect(video, W, H);
         if (!r) return;
         cam.drawMirrored(ctx, video, r);
-        const lm = sensor.detect(now)[0];
+        let lm = null;
+        try { lm = sensor.detect(now)[0]; } catch {
+          stop(); stage.hidden = true;
+          camBtn.disabled = false; camBtn.textContent = '📷 카메라 다시 켜기'; btnRow.append(camBtn);
+          api.say('📷 몸 인식이 잠깐 멈췄어요. 카메라 버튼을 다시 눌러 봐요. (세던 횟수는 그대로예요)', 'bad');
+          return;
+        }
         const pts = lm ? cam.toPixels(lm, r) : null;
         if (pts) cam.drawSkeleton(ctx, pts, { width: Math.max(4, W / 160), color: 'rgba(255,255,255,0.9)' });
         const res = counter.update(pts, dt);
@@ -556,56 +610,12 @@ function movePuzzle(pz, api) {
     } catch (err) {
       camBtn.disabled = false; camBtn.textContent = '📷 카메라로 하기';
       stage.hidden = true;
-      api.say(`📷 ${err.message || '카메라를 켤 수 없어요.'}\n카메라 사용을 허락했는지 확인하고 다시 눌러 봐요.`, 'bad');
+      // 몸 인식 엔진 안쪽의 영어 오류는 아이에게 보여 주지 않는다
+      const msg = /[a-z]{4,}/i.test(err.message || '') ? '' : err.message;
+      btnRow.append(camBtn);
+      api.say(`📷 ${msg || '카메라나 몸 인식을 켤 수 없어요.'}\n카메라 사용을 허락했는지 확인하고 다시 눌러 봐요.`, 'bad');
     }
   });
-}
-
-class RepCounter {
-  constructor(ex, cam) { this.ex = ex; this.cam = cam; this.S = 0; this.state = 'up'; this.depth = 0; this.sm = {}; this.peak = 0; this.tip = ''; }
-  smooth(k, v, a = 0.5) { this.sm[k] = this.sm[k] == null ? v : this.sm[k] + (v - this.sm[k]) * a; return this.sm[k]; }
-  update(pts, dt) {
-    const { torso, vis } = this.cam;
-    const s = pts && torso(pts);
-    if (!s) { this.depth = 0; this.tip = '🙋 화면에 몸이 보이게 서요'; return null; }
-    this.S = this.S ? Math.max(this.S * (1 - 0.05 * dt), s) : s;
-    const S = this.S;
-    const c01 = (v) => Math.max(0, Math.min(1, v));
-    if (this.ex === 'squat') {
-      const v = [[23, 25], [24, 26]].filter(([h, k]) => vis(pts, h) && vis(pts, k)).map(([h, k]) => (pts[k].y - pts[h].y) / S);
-      if (!v.length) { this.depth = 0; this.tip = '무릎이 보이게 조금 뒤로 가요 🔙'; return null; }
-      const t = this.smooth('thigh', v.reduce((a, b) => a + b, 0) / v.length);
-      this.depth = c01((0.8 - t) / 0.38);
-      this.tip = this.state === 'down' ? '⬆️ 일어나요!' : '⬇️ 깊이 앉아요!';
-      if (this.state !== 'down') { if (this.depth >= 1) { this.state = 'down'; sfx.pop(); } }
-      else if (this.depth < 0.3) { this.state = 'up'; return 'rep'; }
-      return null;
-    }
-    if (this.ex === 'knee') {
-      // 엉덩이 높이와 무릎 높이를 비교: 무릎이 엉덩이 가까이 올라오면 한 번
-      if (![23, 24, 25, 26].every((i) => vis(pts, i))) { this.depth = 0; this.tip = '무릎이 보이게 조금 뒤로 가요 🔙'; return null; }
-      const lift = (h, k) => c01((0.75 - (pts[k].y - pts[h].y) / S) / 0.5);
-      const l = this.smooth('kl', lift(23, 25)); const r = this.smooth('kr', lift(24, 26));
-      const side = l > r ? 'L' : 'R';
-      this.depth = Math.max(l, r);
-      this.tip = '🦵 무릎을 번갈아 높이!';
-      if (this.depth >= 1 && this.last !== side && this.state !== 'up') { this.state = 'up'; this.last = side; return 'rep'; }
-      if (this.depth < 0.35) this.state = 'down';
-      return null;
-    }
-    if (![11, 12, 15, 16].every((i) => vis(pts, i))) { this.depth = 0; this.tip = '두 팔이 보이게 서요 🙆'; return null; }
-    const shY = (pts[11].y + pts[12].y) / 2;
-    const wristY = this.smooth('wrist', Math.max(pts[15].y, pts[16].y));
-    const arms = c01((shY + 0.6 * S - wristY) / (1.1 * S));
-    const legsSeen = vis(pts, 27) && vis(pts, 28);
-    const spread = legsSeen ? this.smooth('spread', Math.abs(pts[27].x - pts[28].x) / S) : null;
-    const legs = legsSeen ? c01((spread - 0.55) / 0.4) : 1;
-    this.depth = Math.min(arms, legs);
-    this.tip = this.state === 'open' ? '⬇️ 팔 내리고 다리 모아요!' : '🙆 팔은 위로, 다리는 옆으로!';
-    if (this.state !== 'open') { if (arms >= 1 && legs >= 1) { this.state = 'open'; sfx.pop(); } }
-    else if (arms < 0.2) { this.state = 'closed'; return 'rep'; }
-    return null;
-  }
 }
 
 // ------------------------------------------------------------
@@ -620,6 +630,33 @@ const BLOCKS = {
 };
 BLOCKS.loop = BLOCKS.turn;
 const ICON = { N: '⬆️', S: '⬇️', W: '⬅️', E: '➡️', F: '⬆️', L: '↩️', R: '↪️' };
+
+// 엔트리처럼 세로로 쌓인 블록: 맨 위 시작 블록, 반복은 ㄷ자로 감싼다. 다음 블록이 놓일 자리를 점선으로 보여 준다
+const LABEL = { N: '⬆️ 위쪽으로 한 칸 가기', S: '⬇️ 아래쪽으로 한 칸 가기', W: '⬅️ 왼쪽으로 한 칸 가기', E: '➡️ 오른쪽으로 한 칸 가기', F: '⬆️ 앞으로 한 칸 가기', L: '↩️ 왼쪽으로 돌기', R: '↪️ 오른쪽으로 돌기' };
+function drawStack(host, prog, open, label, empty) {
+  host.innerHTML = '';
+  const col = el('div', 'bp-script');
+  col.append(el('div', 'bp-blk k-ev hat', '▶ 시작하기 버튼을 클릭했을 때'));
+  const slot = () => el('div', 'bp-slot', '＋ 다음 블록은 여기에');
+  const list = (blocks, isOpen) => {
+    const box2 = el('div', 'bp-list');
+    for (const b of blocks) {
+      if (b.op === 'loop') {
+        const c = el('div', 'bp-c c-flow');
+        c.append(el('div', 'bp-blk k-flow', `🔁 <b class="bv">${b.n}</b>번 반복하기`));
+        const inner = el('div', 'bp-in'); inner.append(list(b.body, open.includes(b) && open[open.length - 1] === b)); if (!b.body.length && !open.includes(b)) inner.append(el('div', 'bp-slot dim', '(비어 있음)'));
+        c.append(inner, el('div', 'bp-foot k-flow'));
+        box2.append(c);
+      } else box2.append(el('div', 'bp-blk k-move', label(b)));
+    }
+    if (isOpen) box2.append(slot());
+    return box2;
+  };
+  col.append(list(prog, !open.length));
+  host.append(col);
+  if (!prog.length) host.append(el('div', 'bp-tip', empty));
+  host.scrollTop = host.scrollHeight;
+}
 
 export function countBlocks(prog) { return prog.reduce((n, b) => n + 1 + (b.op === 'loop' ? countBlocks(b.body) : 0), 0); }
 export function runProgram(level, prog, maxSteps = 300) {
@@ -672,11 +709,13 @@ function codePuzzle(pz, api) {
   }));
   const robot = el('div', 'robot', '<span>🤖</span><i></i>');
   board.append(robot);
-  const progEl = el('div', 'pz-prog');
+  const progEl = el('div', 'pz-stack');
   const info = el('div', 'pz-info');
   const palette = el('div', 'pz-palette');
   const actions = el('div', 'pz-actions');
-  api.body.append(board, info, progEl, palette, actions);
+  const side = el('div', 'pz-side'); side.append(progEl, info);
+  const top2 = el('div', 'pz-code'); top2.append(board, side);
+  api.body.append(top2, palette, actions);
 
   const start = runProgram(level, [])[0];
   function place(p, animate = true) {
@@ -692,10 +731,7 @@ function codePuzzle(pz, api) {
 
   const target = () => { let list = prog; for (const o of open) list = o.body; return list; };
   function draw() {
-    const render = (list, depth) => list.map((b) => (b.op === 'loop'
-      ? `<span class="loop${open.includes(b) ? ' open' : ''}">🔁${b.n} [ ${render(b.body, depth + 1)}${open.includes(b) ? '<b class="caret">▌</b>' : ''} ]</span>`
-      : `<span class="blk">${ICON[b.op]}</span>`)).join(' ');
-    progEl.innerHTML = prog.length ? render(prog, 0) + (open.length ? '' : ' <b class="caret">▌</b>') : '<em>아래 블록을 눌러 명령을 만들어요</em>';
+    drawStack(progEl, prog, open, (b) => LABEL[b.op], '👇 아래 블록을 눌러 명령을 쌓아요');
     const n = countBlocks(prog);
     info.textContent = `블록 ${n}${level.limit ? ` / ${limit}개까지` : '개'}${open.length ? '  ·  반복 안에 넣는 중' : ''}`;
     info.classList.toggle('full', n >= limit);
@@ -708,7 +744,7 @@ function codePuzzle(pz, api) {
     draw();
   }
   for (const [op, icon, label] of BLOCKS[mode]) {
-    const b = el('button', 'blockbtn', `${icon}<small>${label}</small>`); b.type = 'button';
+    const b = el('button', 'blockbtn k-move', `${icon}<small>${label}</small>`); b.type = 'button';
     b.addEventListener('click', () => add({ op }));
     palette.append(b);
   }
@@ -873,7 +909,7 @@ export function runTurtle(prog, maxSteps = 600) {
       if (b.op === 'F') {
         for (let i = 0; i < b.n; i++) {
           const r = (h * Math.PI) / 180; const nx = x + Math.sin(r); const ny = y - Math.cos(r);
-          segs.add(key(x, y, nx, ny)); moves.push({ x0: x, y0: y, x1: nx, y1: ny, h }); x = nx; y = ny; steps += 1;
+          const k = key(x, y, nx, ny); segs.add(k); moves.push({ x0: x, y0: y, x1: nx, y1: ny, h, key: k }); x = nx; y = ny; steps += 1;
         }
       } else { h = (h + TURN[b.op] * b.a + 360) % 360; moves.push({ turn: true, x0: x, y0: y, h }); steps += 1; }
     }
@@ -891,9 +927,11 @@ function turtlePuzzle(pz, api) {
   const angles = pz.angles || [90];
   let prog = []; let open = []; let running = false;
   const cv = el('canvas', 'tt-canvas'); cv.width = 520; cv.height = 400;
-  const progEl = el('div', 'pz-prog'); const info = el('div', 'pz-info');
+  const progEl = el('div', 'pz-stack'); const info = el('div', 'pz-info');
   const palette = el('div', 'pz-palette'); const actions = el('div', 'pz-actions');
-  api.body.append(cv, info, progEl, palette, actions);
+  const side = el('div', 'pz-side'); side.append(progEl, info);
+  const top2 = el('div', 'pz-code'); top2.append(cv, side);
+  api.body.append(top2, palette, actions);
   const g = cv.getContext('2d');
   // 화면 크기: 본보기 그림이 꽉 차게
   const pts = [{ x: 0, y: 0 }, ...goal.moves.map((m) => ({ x: m.x1 ?? m.x0, y: m.y1 ?? m.y0 }))];
@@ -902,6 +940,7 @@ function turtlePuzzle(pz, api) {
   const sc = Math.min(cv.width / (maxX - minX), cv.height / (maxY - minY));
   const ox = (cv.width - (maxX - minX) * sc) / 2 - minX * sc; const oy = (cv.height - (maxY - minY) * sc) / 2 - minY * sc;
   const X = (x) => ox + x * sc; const Y = (y) => oy + y * sc;
+  let hl = null; // 힌트: 다음에 그릴 본보기 한 줄을 주황색으로
   function paint(moves = [], turtle = { x: 0, y: 0, h: 0 }) {
     g.fillStyle = '#fffdf6'; g.fillRect(0, 0, cv.width, cv.height);
     g.fillStyle = '#e6dccb'; for (let gx = Math.ceil(minX); gx <= maxX; gx++) for (let gy = Math.ceil(minY); gy <= maxY; gy++) { if (angles.every((a) => a % 90 === 0)) { g.beginPath(); g.arc(X(gx), Y(gy), 3, 0, 7); g.fill(); } }
@@ -909,6 +948,7 @@ function turtlePuzzle(pz, api) {
     g.setLineDash([10, 10]); g.strokeStyle = '#c9b49a'; g.lineWidth = 10; g.lineCap = 'round';
     for (const m of goal.moves) if (!m.turn) { g.beginPath(); g.moveTo(X(m.x0), Y(m.y0)); g.lineTo(X(m.x1), Y(m.y1)); g.stroke(); }
     g.setLineDash([]);
+    if (hl) { g.strokeStyle = 'rgba(255,140,40,0.85)'; g.lineWidth = 14; g.beginPath(); g.moveTo(X(hl.x0), Y(hl.y0)); g.lineTo(X(hl.x1), Y(hl.y1)); g.stroke(); }
     // 거북이가 그린 선
     g.strokeStyle = '#2f8f5a'; g.lineWidth = 7;
     for (const m of moves) if (!m.turn) { g.beginPath(); g.moveTo(X(m.x0), Y(m.y0)); g.lineTo(X(m.x1), Y(m.y1)); g.stroke(); }
@@ -921,8 +961,7 @@ function turtlePuzzle(pz, api) {
   paint();
   const target = () => { let list = prog; for (const o of open) list = o.body; return list; };
   function draw() {
-    const render = (list) => list.map((b) => (b.op === 'loop' ? `<span class="loop${open.includes(b) ? ' open' : ''}">🔁${b.n} [ ${render(b.body)}${open.includes(b) ? '<b class="caret">▌</b>' : ''} ]</span>` : `<span class="blk">${b.op === 'F' ? `⬆️${b.n}` : `${b.op === 'R' ? '↪️' : '↩️'}${b.a}°`}</span>`)).join(' ');
-    progEl.innerHTML = prog.length ? render(prog) + (open.length ? '' : ' <b class="caret">▌</b>') : '<em>아래 블록을 눌러 거북이 명령을 만들어요</em>';
+    drawStack(progEl, prog, open, (b) => (b.op === 'F' ? `⬆️ 앞으로 <b class="bv">${b.n}</b>만큼 가기` : `${b.op === 'R' ? '↪️ 오른쪽' : '↩️ 왼쪽'}으로 <b class="bv">${b.a}°</b> 돌기`), '👇 아래 블록을 눌러 거북이 명령을 쌓아요');
     const n = countBlocks(prog);
     info.textContent = `블록 ${n}${pz.limit ? ` / ${limit}개까지` : '개'}${open.length ? '  ·  반복 안에 넣는 중' : ''}`;
     info.classList.toggle('full', n >= limit);
@@ -961,8 +1000,28 @@ function turtlePuzzle(pz, api) {
     running = false;
     if (sameSegs(res.segs, goal.segs)) { api.win(`🐢 본보기와 똑같아요! 블록 ${countBlocks(prog)}개를 썼어요.`); return; }
     const extra = [...res.segs].filter((k) => !goal.segs.has(k)).length; const miss = [...goal.segs].filter((k) => !res.segs.has(k)).length;
-    api.wrong(extra && !miss ? '본보기보다 더 그렸어요. 거북이가 어디서 다른 길로 갔는지 살펴봐요! (디버깅)' : miss && !extra ? `거의 다 왔어요! 아직 ${miss}칸을 덜 그렸어요.` : '모양이 달라요. 거북이가 처음 보는 방향(위쪽)을 생각해 봐요.');
+    api.wrong(extra && !miss ? '본보기보다 더 그렸어요.' : miss && !extra ? `거의 다 왔어요! 아직 ${miss}칸을 덜 그렸어요.` : '모양이 조금 달라요.');
+    stepHint(res);
   });
+  // 틀릴 때마다 한 걸음씩 도와준다: 1번째는 어디까지 맞았는지, 2번째부터는 다음에 놓을 블록과 그 자리를 알려 준다
+  let tries = 0;
+  const flat = (list) => list.flatMap((b) => (b.op === 'loop' ? Array.from({ length: b.n }, () => flat(b.body)).flat() : [b]));
+  const same = (a, b) => a && b && a.op === b.op && (a.op === 'F' ? a.n === b.n : a.a === b.a);
+  const name = (b) => (b.op === 'F' ? `⬆️ 앞으로 ${b.n}만큼 가기` : `${b.op === 'R' ? '↪️ 오른쪽' : '↩️ 왼쪽'}으로 ${b.a}° 돌기`);
+  function stepHint(res) {
+    tries += 1;
+    const mine = flat(prog); const sol = flat(pz.sol);
+    let i = 0; while (i < mine.length && i < sol.length && same(mine[i], sol[i])) i += 1;
+    // 다음에 그려야 할 본보기 한 줄
+    const missing = goal.moves.filter((m) => !m.turn && !res.segs.has(m.key));
+    hl = missing[0] || null; paint(res.moves, res.moves.length ? { x: res.moves.at(-1).x1 ?? res.moves.at(-1).x0, y: res.moves.at(-1).y1 ?? res.moves.at(-1).y0, h: res.moves.at(-1).h } : undefined);
+    const good = i ? `👍 처음 블록 ${i}개는 잘했어요! ` : '';
+    let msg;
+    if (i >= sol.length) msg = `${good}본보기는 여기서 끝나요. 뒤에 붙은 블록을 ⌫ 지워 봐요.`;
+    else if (tries === 1) msg = `${good}${i + 1}번째 블록부터 달라졌어요. 거북이는 처음에 위쪽을 보고 있어요.${hl ? ' 주황색 줄이 다음에 그릴 곳이에요.' : ''}`;
+    else msg = `${good}${i + 1}번째에는 【${name(sol[i])}】 블록이 와야 해요.${i < mine.length ? ' 그 뒤 블록은 지우고 다시 쌓아 봐요.' : ''}`;
+    setTimeout(() => api.say(`💡 ${msg}`.replace(/【(.*?)】/g, '"$1"'), 'hint'), 900);
+  }
   actions.append(back, reset, run);
   draw();
   api.onHint2 = () => api.say(`💡 이렇게 시작해 봐요: ${turtleText(pz.sol).split(' ').slice(0, 4).join(' ')} …`, 'hint');

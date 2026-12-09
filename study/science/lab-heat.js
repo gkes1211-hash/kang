@@ -13,12 +13,16 @@
   const fmtT = (T) => `${T.toFixed(1)} °C`;
 
   // =================================================================== 시간 흐름 + 온도 그래프
-  // L: { scene: 'nested'|'cups'|'lamp', tmax(분), ymin, ymax, runs: [{ btn, after, screen?, series: [{ name, short?, color, from, to, k }] }], lines: { start, run } }
+  // L: { scene: 'nested'|'cups'|'lamp'|'tanks'|'pair', tmax, ymin, ymax, runs: [{ btn, after, screen?, series: [{ name, short?, color, from, to, k 또는 lin }] }], lines: { start, run } }
+  //    온도가 아닌 그래프: yLabel, xLabel, unit, ystep, xNums(false 면 가로 숫자 숨김), tip(그래프 보는 법), startTitle
+  //    series.lin 이 있으면 lin 시간 동안 from → to 로 곧게 변해요 (모자라면 to 에서 멈춰요). em, glow, hot 은 tanks·pair 장면의 그림
   kits.timeGraph = (L, api) => {
     const { ctx } = canvasBench(api.bench);
     const G = { x0: 450, x1: 735, y0: 100, y1: 362 };
     let ri = 0; let run = L.runs[0]; let t = 0; let on = false;
-    const T = (s, tt) => s.to + (s.from - s.to) * Math.exp(-s.k * tt);
+    const T = (s, tt) => (s.lin ? s.from + (s.to - s.from) * Math.min(1, tt / s.lin) : s.to + (s.from - s.to) * Math.exp(-s.k * tt));
+    const unit = L.unit ?? '°C';
+    const fmtV = (v) => (unit === '°C' ? `${v.toFixed(1)} °C` : `${Math.round(v)}${unit ? ` ${unit}` : ''}`);
     const gx = (tt) => G.x0 + (tt / L.tmax) * (G.x1 - G.x0);
     const gy = (v) => G.y1 - ((v - L.ymin) / (L.ymax - L.ymin)) * (G.y1 - G.y0);
     const name = (s) => s.short || s.name;
@@ -57,6 +61,33 @@
           label(ctx, name(s), cx, 393, '#1f3a3a', 13);
         });
       },
+      // 남은 양 통: 화석 연료는 줄고, 햇빛·바람은 그대로
+      tanks: () => {
+        const n = run.series.length; const gap = 400 / n;
+        run.series.forEach((s, i) => {
+          const cx = gap * i + gap / 2; const v = T(s, t); const f = clamp((v - L.ymin) / (L.ymax - L.ymin), 0, 1);
+          ctx.fillStyle = '#f4f7f8'; ctx.strokeStyle = '#90a4ae'; ctx.lineWidth = 4; rrect(ctx, cx - 40, 190, 80, 180, 12); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = s.color; ctx.globalAlpha = 0.75; rrect(ctx, cx - 36, 366 - 172 * f, 72, 172 * f, 8); ctx.fill(); ctx.globalAlpha = 1;
+          ctx.font = `46px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.em || '', cx, 150);
+          label(ctx, fmtV(v), cx, 108, s.color, 18);
+          label(ctx, name(s), cx, 390, '#1f3a3a', 14);
+          if (v <= L.ymin + 0.5 && s.from > s.to) label(ctx, '바닥났어요!', cx, 280, '#b71c1c', 15);
+        });
+      },
+      // 두 가지 나란히: 그림, 불빛(glow), 열(hot), 쓴 양
+      pair: () => {
+        run.series.forEach((s, i) => {
+          const cx = 110 + i * 200; const v = T(s, t); const going = on || t > 0;
+          if (s.glow && going) { const g = ctx.createRadialGradient(cx, 215, 10, cx, 215, 95); g.addColorStop(0, 'rgba(255,225,90,.75)'); g.addColorStop(1, 'rgba(255,225,90,0)'); ctx.fillStyle = g; ctx.fillRect(cx - 100, 115, 200, 200); }
+          ctx.font = `86px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.em || '', cx, 220);
+          if (s.hot && going) { ctx.strokeStyle = 'rgba(224,69,43,.7)'; ctx.lineWidth = 3; for (let k = -1; k <= 1; k++) { const sx = cx + k * 22; const y0 = 150 - ((performance.now() / 30) % 12); ctx.beginPath(); ctx.moveTo(sx, y0); ctx.quadraticCurveTo(sx - 8, y0 - 10, sx, y0 - 20); ctx.quadraticCurveTo(sx + 8, y0 - 30, sx, y0 - 40); ctx.stroke(); } label(ctx, '뜨거워요!', cx, 92, '#c0392b', 14); }
+          const f = clamp((v - L.ymin) / (L.ymax - L.ymin), 0, 1);
+          ctx.fillStyle = '#eef2f3'; rrect(ctx, cx - 70, 300, 140, 16, 8); ctx.fill();
+          ctx.fillStyle = s.color; rrect(ctx, cx - 70, 300, Math.max(16, 140 * f), 16, 8); ctx.fill();
+          label(ctx, fmtV(v), cx, 336, s.color, 18);
+          label(ctx, name(s), cx, 385, '#1f3a3a', 15);
+        });
+      },
       lamp: () => {
         const [a, b] = run.series; const lit = on || t > 0;
         const LX = 70; const LY = 92;
@@ -88,11 +119,11 @@
       // 그래프
       ctx.fillStyle = '#fbfefd'; ctx.fillRect(G.x0, G.y0, G.x1 - G.x0, G.y1 - G.y0);
       ctx.strokeStyle = '#d5e6e2'; ctx.lineWidth = 1; ctx.font = `700 12px ${FONT}`; ctx.fillStyle = '#5d7676'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      for (let v = L.ymin; v <= L.ymax; v += 10) { ctx.beginPath(); ctx.moveTo(G.x0, gy(v)); ctx.lineTo(G.x1, gy(v)); ctx.stroke(); ctx.fillText(v, G.x0 - 6, gy(v)); }
+      for (let v = L.ymin; v <= L.ymax; v += L.ystep || 10) { ctx.beginPath(); ctx.moveTo(G.x0, gy(v)); ctx.lineTo(G.x1, gy(v)); ctx.stroke(); ctx.fillText(v, G.x0 - 6, gy(v)); }
       ctx.textAlign = 'center';
-      for (let k = 0; k <= 5; k++) { const tt = (L.tmax / 5) * k; ctx.fillText(Math.round(tt), gx(tt), G.y1 + 13); }
+      if (L.xNums !== false) for (let k = 0; k <= 5; k++) { const tt = (L.tmax / 5) * k; ctx.fillText(Math.round(tt), gx(tt), G.y1 + 13); }
       ctx.strokeStyle = '#5d7676'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(G.x0, G.y0); ctx.lineTo(G.x0, G.y1); ctx.lineTo(G.x1, G.y1); ctx.stroke();
-      ctx.fillText('온도(°C)', G.x0 - 2, G.y0 - 12); ctx.textAlign = 'right'; ctx.fillText('시간(분)', G.x1, G.y1 + 30);
+      ctx.textAlign = 'left'; ctx.fillText(L.yLabel || '온도(°C)', G.x0 - 30, G.y0 - 12); ctx.textAlign = 'right'; ctx.fillText(L.xLabel || '시간(분)', G.x1, G.y1 + 30);
       run.series.forEach((s, i) => {
         ctx.strokeStyle = s.color; ctx.lineWidth = 4; ctx.beginPath();
         for (let k = 0; k <= 120; k++) { const tt = (t * k) / 120; const x = gx(tt); const y = gy(T(s, tt)); if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
@@ -116,8 +147,8 @@
       if (next) api.btn(next.btn, () => { ri++; run = next; t = 0; side(); start(); });
       else api.done();
     };
-    const side = () => { api.side.innerHTML = `<div class="card"><b>📈 그래프 보는 법</b><p class="tip">가로는 흐른 시간, 세로는 온도예요. 선이 내려가면 식고, 올라가면 데워지는 거예요.</p></div>
-      <div class="card"><b>🌡️ 처음 온도</b>${run.series.map((s) => `<div class="grain"><i style="width:18px;height:18px;background:${s.color}"></i>${esc(s.name)} ${s.from} °C</div>`).join('')}</div>`; };
+    const side = () => { api.side.innerHTML = `<div class="card"><b>📈 그래프 보는 법</b><p class="tip">${esc(L.tip || '가로는 흐른 시간, 세로는 온도예요. 선이 내려가면 식고, 올라가면 데워지는 거예요.')}</p></div>
+      <div class="card"><b>${esc(L.startTitle || '🌡️ 처음 온도')}</b>${run.series.map((s) => `<div class="grain"><i style="width:18px;height:18px;background:${s.color}"></i>${esc(s.name)}${L.startTitle ? '' : ` ${s.from} °C`}</div>`).join('')}</div>`; };
     side();
     api.say(L.lines.start);
     api.btn(run.btn, start);

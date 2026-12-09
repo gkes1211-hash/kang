@@ -214,8 +214,27 @@ export class PoseSensor {
   // 혼자: 화면 전체에서 한 사람 / 둘이서: 왼쪽 절반 = 1P, 오른쪽 절반 = 2P 를 따로 찾는다
   detect(now) {
     const v = this.video;
+    // 카메라가 막 켜졌을 때는 크기만 알고 그림이 아직 없을 수 있다 → 이때 넘기면 몸 인식이 멈춘다
+    if (!v || v.readyState < 2 || !v.videoWidth || !v.videoHeight) return Array(this.players).fill(null);
+    if (now <= this.lastTs) now = this.lastTs + 1; // 시간은 늘 앞으로만
+    this.lastTs = now;
     if (this.players === 1) {
-      const r = this.landmarkers[0].detectForVideo(v, now);
+      // 어떤 노트북(그래픽 칩)에서는 카메라 화면을 바로 넘기면 실패한다 → 한 번 실패하면 그림판에 옮겨 넘긴다
+      let src = v;
+      if (this.viaCanvas) {
+        const f = this.frame;
+        if (f.width !== v.videoWidth || f.height !== v.videoHeight) { f.width = v.videoWidth; f.height = v.videoHeight; }
+        f.getContext('2d').drawImage(v, 0, 0, f.width, f.height);
+        src = f;
+      }
+      let r;
+      try { r = this.landmarkers[0].detectForVideo(src, now); } catch (e) {
+        this.fails = (this.fails || 0) + 1;
+        if (!this.viaCanvas) this.viaCanvas = true;
+        if (this.fails > 30) throw e;
+        return [null];
+      }
+      this.fails = 0;
       return [r.landmarks?.[0] ? mirror(r.landmarks[0]) : null];
     }
     const w = v.videoWidth;
@@ -242,9 +261,7 @@ export class PoseSensor {
   sample(dt) {
     const v = this.video;
     if (!this.landmarkers.length || !v || v.readyState < 2 || !v.videoWidth) return null;
-    let now = performance.now();
-    if (now <= this.lastTs) now = this.lastTs + 1;
-    this.lastTs = now;
+    const now = performance.now();
     const assigned = this.detect(now);
     const t = now / 1000;
     return this.tracks.map((track, i) => {

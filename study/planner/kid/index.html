@@ -55,8 +55,8 @@ h1{font-size:clamp(27px,8vw,34px);font-weight:900;letter-spacing:-.03em;margin:0
 .date{color:var(--ink-2);font-size:16px;font-weight:700;margin-top:2px}
 .gear{width:48px;height:48px;border-radius:16px;border:1px solid var(--line);background:var(--surface);font-size:22px;cursor:pointer;flex:none}
 
-.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:6px;background:var(--surface);border-radius:20px;margin:16px 0 14px;box-shadow:0 0 0 6px var(--bg),var(--shadow)}
-.tab{border:0;background:transparent;border-radius:15px;padding:10px 0;font-size:16px;font-weight:800;color:var(--ink-2);cursor:pointer}
+.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;background:var(--surface);border-radius:20px;margin:16px 0 14px;box-shadow:0 0 0 6px var(--bg),var(--shadow)}
+.tab{border:0;background:transparent;border-radius:15px;padding:10px 0;font-size:15.5px;white-space:nowrap;font-weight:800;color:var(--ink-2);cursor:pointer}
 .tab[aria-selected="true"]{background:var(--accent);color:#fff}
 
 #view{display:flex;flex-direction:column;gap:14px}
@@ -164,7 +164,48 @@ textarea{resize:vertical;min-height:90px}
 .or{display:flex;align-items:center;gap:10px;color:var(--ink-3);font-size:14px;font-weight:700}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 
-#toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--strong-bg);color:var(--strong-fg);padding:12px 20px;border-radius:16px;font-weight:900;font-size:15px;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:calc(100% - 32px);text-align:center}
+.quick{display:flex;gap:8px}
+.quick input{flex:1;font-size:17px}
+.freq{display:flex;flex-wrap:wrap;gap:6px}
+.freq .lbl{font-size:13px;color:var(--ink-3);font-weight:800;width:100%}
+.freq button{border:1.5px dashed var(--line-strong);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:14.5px;font-weight:800;color:var(--ink-2);cursor:pointer}
+.copyday{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px;background:var(--surface-2);border-radius:16px;text-align:center}
+.by{font-size:12.5px;font-weight:800;color:var(--accent);background:var(--accent-soft);border-radius:7px;padding:0 7px}
+.bookhint{font-size:13.5px;font-weight:800;color:var(--sun-ink)}
+.mrow{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.mday{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--surface-2);border-radius:14px;padding:8px 0;font-weight:800;font-size:13px;color:var(--ink-2)}
+.mday .e{font-size:26px;line-height:1.15}
+.mday.now{outline:2.5px solid var(--accent)}
+.counts{display:flex;gap:8px;flex-wrap:wrap}
+.counts span,.counts button{background:var(--surface-2);border:0;border-radius:999px;padding:5px 12px;font-weight:800;font-size:14.5px}
+.counts .gold{background:var(--sun-soft);color:var(--sun-ink);cursor:pointer}
+.rw{display:flex;flex-direction:column;gap:8px;background:var(--surface-2);border-radius:18px;padding:14px;border:2px solid transparent}
+.rw.ready{border-color:var(--sun);background:var(--sun-soft)}
+.rw.got{opacity:.6}
+.rw .t{display:flex;gap:10px;align-items:center}
+.rw .ic{font-size:28px;flex:none}
+.rw b{font-size:17px;display:block}
+.rw small{color:var(--ink-2);font-size:13.5px}
+.rw .st{font-weight:900;font-size:14.5px;white-space:nowrap;flex:none}
+.bar{height:10px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--sun);border-radius:99px}
+.dex{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.dex div{aspect-ratio:1;display:grid;place-items:center;background:var(--surface-2);border-radius:14px;font-size:30px;position:relative}
+.dex div.no{filter:grayscale(1);opacity:.22}
+.dex div i{position:absolute;bottom:2px;right:6px;font-size:11.5px;font-style:normal;font-weight:900;color:var(--ink-2)}
+.pop{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.pop .big{font-size:96px;line-height:1;animation:bounce .7s ease}
+@keyframes bounce{0%{transform:scale(.3)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+.win{background:var(--sun-soft);color:var(--sun-ink);border-radius:14px;padding:8px 14px;font-weight:900}
+#nudge{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translate(-50%,0);z-index:40;width:calc(100% - 32px);max-width:528px;background:var(--strong-bg);color:var(--strong-fg);border-radius:18px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#nudge b{flex:1;min-width:0;font-size:15px;line-height:1.35}
+#nudge b small{display:block;font-size:12.5px;font-weight:700;opacity:.75}
+#nudge.flash{animation:flash .6s ease}
+@keyframes flash{30%{transform:translate(-50%,-6px) scale(1.03)}}
+body.hasbar .wrap{padding-bottom:110px}
+#nudge .btn{background:var(--sun);color:#3d2800;border:0;padding:10px 12px;font-size:15px}
+#nudge .x{background:none;border:0;color:var(--strong-fg);font-size:20px;padding:4px 6px;cursor:pointer}
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--strong-bg);color:var(--strong-fg);padding:12px 20px;border-radius:16px;font-weight:900;font-size:15px;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:calc(100% - 32px);text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:70;width:100%;height:100%}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -183,11 +224,13 @@ textarea{resize:vertical;min-height:90px}
     <button class="tab" role="tab" data-act="tab" data-tab="today">오늘</button>
     <button class="tab" role="tab" data-act="tab" data-tab="week">이번 주</button>
     <button class="tab" role="tab" data-act="tab" data-tab="hw">숙제</button>
+    <button class="tab" role="tab" data-act="tab" data-tab="reward">🎁 보상</button>
   </nav>
   <main id="view" aria-live="polite"></main>
 </div>
 <div class="modal" id="modal" hidden><div class="backdrop" data-act="closeModal"></div><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
 <div id="toast" role="status"></div>
+<div id="nudge" hidden role="status"></div>
 <canvas id="fx" hidden></canvas>
 
 <script src="../core.js"></script>
@@ -198,7 +241,7 @@ textarea{resize:vertical;min-height:90px}
 const H = window.HB;
 const {DOW, today, addDays, dowOf, mondayOf, md, mdw, diffDays, esc, CHECK} = H;
 const KEY = 'homebase.kid.v1';
-let K = H.load(KEY);
+let K = H.load(KEY); if (K) H.migrate(K);
 const save = () => { if (K) H.save(KEY, K); };
 const ui = { tab:'today' };
 try { const t = sessionStorage.getItem('hbk.tab'); if (t) ui.tab = t; } catch (e) {}
@@ -218,21 +261,19 @@ function render() {
   $('#tabs').hidden = !K;
   document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === ui.tab)));
   $('#view').innerHTML = K ? VIEWS[ui.tab]() : welcome();
+  drawBar();
 }
 
 function welcome() {
   return `<section class="card">
-    <h2>반가워요! 엄마 플래너랑 연결해요 🔗</h2>
-    <ol class="steps-guide">
-      <li>엄마 폰 플래너 › 오늘 › <b>📲 아이 기기로 보내기</b></li>
-      <li>엄마가 보낸 카톡 글을 <b>길게 눌러 복사</b></li>
-      <li>아래 칸에 <b>붙여 넣고 연결하기</b></li>
-    </ol>
-    <textarea id="code" rows="4" placeholder="엄마가 보낸 글을 여기에 붙여 넣어요"></textarea>
+    <h2>반가워요! 👋</h2>
+    <p class="muted" style="margin:0">오늘 할 일을 <b>내가 직접 적고</b>, 하나씩 체크하고, 다 하면 <b>엄마한테 카톡</b>으로 알려요.</p>
+    <div class="field"><label for="nm">내 이름 (안 적어도 돼요)</label><input id="nm" placeholder="예) 서윤" maxlength="12"></div>
+    <button class="btn primary wide" data-act="start">시작하기</button>
+    <div class="or">엄마가 보낸 글이 있으면</div>
+    <textarea id="code" rows="3" placeholder="엄마가 보낸 글을 여기에 붙여 넣어요 (보상·숙제가 들어와요)"></textarea>
     <div class="err" id="err"></div>
-    <div class="actions"><button class="btn" data-act="paste" data-to="code">📋 붙여넣기</button><button class="btn primary" data-act="link">연결하기</button></div>
-    <div class="or">또는</div>
-    <button class="btn" data-act="sample">예시로 먼저 둘러보기</button>
+    <div class="actions"><button class="btn" data-act="paste" data-to="code">📋 붙여넣기</button><button class="btn" data-act="link">엄마 글 넣기</button></div>
   </section>`;
 }
 
@@ -240,32 +281,37 @@ const VIEWS = {
 today() {
   const k = today(), st = dayStats(k), items = itemsFor(k);
   const all = st.total > 0 && st.done === st.total;
+  const passed = K.fun.passes[k];
   let face, title, sub;
-  if (!st.total) { face = '🌈'; title = '오늘은 쉬는 날!'; sub = '정해진 공부가 없어요. 신나게 놀아요.'; }
-  else if (all) { face = '🤩'; title = '오늘 공부 다 했어!'; sub = '아래 노란 버튼으로 엄마한테 알려요.'; }
-  else { face = !st.done ? '✏️' : st.done/st.total < .5 ? '💪' : '😊'; title = `${st.total}개 중 ${st.done}개 했어!`; sub = st.total-st.done === 1 ? '하나만 더 하면 끝!' : `${st.total-st.done}개 남았어요. 하나씩 해 볼까요?`; }
+  if (passed) { face = '⏸'; title = '오늘은 패스한 날!'; sub = `${esc(passed)} · 푹 쉬어요.`; }
+  else if (!st.total) { face = '📝'; title = '오늘 할 일을 적어 볼까요?'; sub = '아래에 적고, 하나씩 끝낼 때마다 체크해요.'; }
+  else if (all) { face = H.animalOf(k)[0]; title = '오늘 공부 다 했어!'; sub = `오늘의 스티커는 ${H.animalOf(k)[1]}! 엄마한테 알려요.`; }
+  else { face = !st.done ? '✏️' : st.done/st.total < .5 ? '💪' : '😊'; title = `${st.total}개 중 ${st.done}개 했어!`; sub = st.total-st.done === 1 ? '하나만 더 하면 동물 스티커! 🐾' : `다 하면 동물 스티커를 받아요 🐾`; }
   const hws = K.homework.filter(h => !h.done && h.due <= addDays(k,3)).sort((a,b) => a.due.localeCompare(b.due));
   const sent = K.sent && K.sent[k];
   return `
   ${K.sample?'<div class="sample">지금은 예시 화면이에요. ⚙️ › 엄마 코드 넣기로 진짜 공부를 불러와요.</div>':''}
+  ${missionCard()}
   <section class="card">
     <div class="hero"><div class="face" aria-hidden="true">${face}</div><div class="grow"><h2>${title}</h2><p>${sub}</p></div></div>
     ${st.total?`<div class="stars" aria-label="${st.total}개 중 ${st.done}개">${items.map(i => `<span class="${isDone(k,i.id)?'on':''}">★</span>`).join('')}</div>`:''}
     ${K.stamps && K.stamps[k]?'<span class="momstamp">⭐ 엄마가 확인 도장을 찍었어요</span>':''}
   </section>
-  ${st.total?`<section class="card">
-    <h2>오늘 할 공부</h2>
-    <div class="list">${items.map(i => itemCard(k,i)).join('')}</div>
-  </section>`:''}
+  <section class="card">
+    <h2>오늘 할 일</h2>
+    ${quickAdd(k, items)}
+    ${items.length?`<div class="list">${items.map(i => itemCard(k,i)).join('')}</div>`:''}
+  </section>
   ${hws.length?`<section class="card">
     <div class="card-h"><h2>곧 내야 하는 숙제</h2><span class="meta">3일 안</span></div>
     <div class="list">${hws.map(hwCard).join('')}</div>
   </section>`:''}
-  <section class="card tell ${all?'ready':''}">
+  ${st.total?'':'<!--'}<section class="card tell ${all?'ready':''}">
     ${sent?`<p class="sent">✓ ${H.hm(sent)}에 엄마한테 알렸어요</p>`:all?'<p>다 했으면 엄마한테 알려 줘요!</p>':st.total?`<p>아직 ${st.total-st.done}개 남았어요. 지금까지 한 것도 알릴 수 있어요.</p>`:''}
     <button class="btn big ${all?'':'primary'}" data-act="tell">${all?'🎉 엄마한테 다 했다고 알리기':sent?'📨 엄마한테 다시 알리기':'📨 지금까지 한 것 엄마한테 알리기'}</button>
-  </section>`;
+  </section>${st.total?'':'-->'}`;
 },
+
 week() {
   const t = today(), ws = mondayOf(t);
   let html = '';
@@ -273,14 +319,36 @@ week() {
     const k = addDays(ws,i), st = dayStats(k), items = itemsFor(k);
     const all = st.total && st.done === st.total;
     html += `<section class="card day ${k===t?'today':''}">
-      <div class="day-h"><b>${DOW[dowOf(k)]}요일</b><span class="d">${md(k)}${k===t?' · 오늘':''}</span><span class="r">${K.stamps && K.stamps[k]?'⭐ ':''}${all?'🌟 ':''}${st.done}/${st.total}</span></div>
-      ${items.map(it => `<button class="wrow ${isDone(k,it.id)?'done':''}" data-act="toggle" data-date="${k}" data-id="${it.id}" aria-pressed="${isDone(k,it.id)}"><span class="ck">${CHECK}</span>${chip(it.subj)}<span class="wt">${esc(it.title)}</span></button>`).join('') || '<div class="muted small">쉬는 날이에요</div>'}
+      <div class="day-h"><b>${DOW[dowOf(k)]}요일</b><span class="d">${md(k)}${k===t?' · 오늘':''}</span><span class="r">${K.stamps && K.stamps[k]?'⭐ ':''}${K.fun.passes[k]?'⏸ ':all?H.animalOf(k)[0]+' ':''}${st.done}/${st.total}</span></div>
+      ${items.map(it => `<button class="wrow ${isDone(k,it.id)?'done':''}" data-act="toggle" data-date="${k}" data-id="${it.id}" aria-pressed="${isDone(k,it.id)}"><span class="ck">${CHECK}</span>${chip(it.subj)}<span class="wt">${esc(it.title)}</span></button>`).join('') || `<div class="muted small">${K.fun.passes[k]?'패스한 날이에요':'아직 할 일이 없어요'}</div>`}
     </section>`;
   }
   const tot = [...Array(7)].reduce((a,_,i) => { const s = dayStats(addDays(ws,i)); a[0]+=s.done; a[1]+=s.total; return a; }, [0,0]);
   return `<section class="card"><div class="card-h"><h2>이번 주 별</h2><span class="meta">${md(ws)} — ${md(addDays(ws,6))}</span></div>
     <div class="stars" aria-label="이번 주 ${tot[1]}개 중 ${tot[0]}개">${'<span class="on">★</span>'.repeat(tot[0])}${'<span>★</span>'.repeat(Math.max(0,tot[1]-tot[0]))}</div>
     <p class="muted small" style="margin:0">이번 주 ${tot[1]}개 중 <b>${tot[0]}개</b> 했어요</p></section>${html}`;
+},
+reward() {
+  const stk = H.stickers(K), cnt = {};
+  Object.values(stk.star).forEach(e => cnt[e] = (cnt[e]||0) + 1);
+  const rws = K.fun.rewards.map(r => {
+    const i = H.rewardInfo(K, r, stk), asked = K.fun.asked[r.id];
+    return `<div class="rw ${i.ready?'ready':''} ${i.got?'got':''}">
+      <div class="t"><span class="ic">${i.icon}</span><div class="grow"><b>${esc(r.gift)}</b><small>${i.cond}</small></div><span class="st">${i.st}</span></div>
+      ${i.got?'':`<div class="bar"><i style="width:${Math.round(i.pct*100)}%"></i></div>`}
+      ${i.ready?(asked?`<p class="sent" style="margin:0">✓ ${H.hm(asked)}에 엄마한테 알렸어요 · 엄마가 주면 ‘받음’으로 바뀌어요</p><button class="btn sm" data-act="askReward" data-id="${r.id}">다시 알리기</button>`:`<button class="btn primary" data-act="askReward" data-id="${r.id}">🎁 엄마한테 보상 받기 알리기</button>`):''}
+    </div>`; }).join('');
+  return `
+  ${missionCard()}
+  <section class="card">
+    <div class="card-h"><h2>🎁 보상판</h2><span class="meta">엄마가 정해 줬어요</span></div>
+    <div class="list">${rws || '<div class="empty">엄마가 아직 보상을 안 정했어요.<br>갖고 싶은 보상을 엄마랑 얘기해 봐요!</div>'}</div>
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>🐾 스티커 도감</h2><span class="meta">${H.ANIMALS.length}종 중 ${Object.keys(cnt).length}종</span></div>
+    <div class="dex">${H.ANIMALS.map(([e,n]) => `<div class="${cnt[e]?'':'no'}" title="${n}">${e}${cnt[e]>1?`<i>${cnt[e]}</i>`:''}</div>`).join('')}</div>
+    <p class="muted small" style="margin:0">📚 책 스티커 ${stk.books}장 · 책 읽기를 끝내면 1장씩 받아요</p>
+  </section>`;
 },
 hw() {
   const todo = K.homework.filter(h => !h.done).sort((a,b) => a.due.localeCompare(b.due));
@@ -290,12 +358,32 @@ hw() {
 },
 };
 
+let FREQ = [];
+function quickAdd(k, items) {
+  FREQ = H.recentTitles(K, k, 6);
+  const prev = items.length ? '' : H.prevDayWithItems(K, k);
+  return `${prev?`<div class="copyday"><b>어제랑 비슷해요?</b><button class="btn primary" data-act="copyPrev" data-from="${prev}">📋 ${md(prev)} 할 일 가져오기 · ${itemsFor(prev).length}개</button></div>`:''}
+    <div class="quick"><input id="ka" placeholder="할 일 적기 (예: 수학 문제집 2쪽)" autocomplete="off" enterkeyhint="done" aria-label="할 일 적기"><button class="btn primary" data-act="quickMine">적기</button></div>
+    ${FREQ.length?`<div class="freq"><span class="lbl">자주 하는 일 · 누르면 바로 들어가요</span>${FREQ.map((f,i) => `<button data-act="addFreq" data-i="${i}">+ ${esc(f.title)}</button>`).join('')}</div>`:''}`;
+}
+function missionCard() {
+  const t = today(), mon = mondayOf(t), w = H.weekResult(K, mon), stk = H.stickers(K);
+  const ready = K.fun.rewards.filter(r => H.rewardInfo(K, r, stk).ready).length;
+  const head = w.res==='win' ? '🎉 미션 성공!' : w.res==='fail' ? '다음 주에 다시 도전!' : w.res==='none' ? '이번 주는 쉬어요' : '월~금 다 하면 성공!';
+  return `<section class="card">
+    <div class="card-h"><h2>🔥 이번 주 미션</h2><span class="meta">${head}</span></div>
+    <div class="mrow">${[0,1,2,3,4].map(i => { const k = addDays(mon,i), s = w.st[i];
+      return `<div class="mday ${s==='now'?'now':''}"><span class="e">${s==='ok'?H.animalOf(k)[0]:H.MISSION_EMOJI[s]}</span>${DOW[dowOf(k)]}</div>`; }).join('')}</div>
+    <div class="counts"><span>⭐ 동물 스티커 ${stk.stars}장</span><span>📚 책 스티커 ${stk.books}장</span>${ready?`<button class="gold" data-act="tab" data-tab="reward">🎁 받을 보상 ${ready}개</button>`:''}</div>
+  </section>`;
+}
 function itemCard(k, i) {
   const d = isDone(k,i.id), memo = K.days[k] && K.days[k].memo && K.days[k].memo[i.id];
   return `<div class="item ${d?'is-done':''}">
     <div class="item-main">
       <div class="item-title">${esc(i.title)}</div>
       <div class="meta-row">${chip(i.subj)}${i.detail?`<span>${esc(i.detail)}</span>`:''}${i.min?`<span>⏱ ${i.min}분</span>`:''}</div>
+      ${H.isBook(i.title)&&!d?'<span class="bookhint">📚 다 하면 책 스티커도!</span>':''}
       ${memo?`<div class="memo">💬 ${esc(memo)}</div>`:''}
     </div>
     <button class="memo-btn" data-act="memo" data-date="${k}" data-id="${i.id}" aria-label="메모 남기기">💬</button>
@@ -318,8 +406,8 @@ function hwCard(h) {
 let tt;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2200); }
 let M = {};
-function openModal(html, h = {}) { M = h; $('#sheet').innerHTML = html; $('#modal').hidden = false; }
-function closeModal() { $('#modal').hidden = true; $('#sheet').innerHTML = ''; M = {}; }
+function openModal(html, h = {}) { M = h; $('#sheet').innerHTML = html; $('#modal').hidden = false; $('#nudge').hidden = true; }
+function closeModal() { const f = M.onClose; $('#modal').hidden = true; $('#sheet').innerHTML = ''; M = {}; if (f) f(); if (K) drawBar(); }
 function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c = $('#fx'), ctx = c.getContext('2d'); c.hidden = false;
@@ -336,15 +424,52 @@ function confetti() {
 
 /* ---------- kid → mom message ---------- */
 const NOTES = ['다 했어요! 😊','어려운 게 있었어요 🤔','엄마 도와주세요 🙋','칭찬해 주세요 ⭐'];
-async function buildMessage(k, note) {
-  const st = dayStats(k), all = st.total && st.done === st.total;
-  const lines = [all ? `🎉 엄마! 오늘 공부 다 했어요!` : `📨 엄마! 지금까지 ${st.total}개 중 ${st.done}개 했어요`, `${mdw(k)} · ${st.done}/${st.total}`, ''];
-  for (const i of itemsFor(k)) { lines.push(`${isDone(k,i.id)?'✅':'⬜'} ${H.subj(K,i.subj).name} · ${i.title}`); const m = K.days[k]?.memo?.[i.id]; if (m) lines.push(`   💬 ${m}`); }
-  const hws = K.homework.filter(h => (!h.done && h.due <= addDays(k,3)) || (h.done && h.doneAt === k));
-  if (hws.length) { lines.push(''); for (const h of hws) { const p = H.hwSteps(h); lines.push(`📚 ${h.title} · ${h.done?'끝!':`${p.done}/${p.total} 진행 중`}`); } }
+async function buildMessage(k, note, mode = {}) {
+  const st = dayStats(k), all = st.total && st.done === st.total, lines = [];
+  if (mode.type === 'item') {
+    const it = H.rawItems(K,k).find(i => i.id === mode.id) || {title:''};
+    lines.push(`✅ 엄마! ‘${it.title}’ 했어요!`, `${mdw(k)} · ${st.total}개 중 ${st.done}개${all?' · 오늘 다 했어요 🎉':''}`);
+    const m = K.days[k]?.memo?.[mode.id]; if (m) lines.push(`💬 ${m}`);
+  } else if (mode.type === 'reward') {
+    const r = K.fun.rewards.find(x => x.id === mode.id) || {gift:''}, i = H.rewardInfo(K, r), s = H.stickers(K);
+    lines.push(`🎁 엄마! ‘${r.gift}’ 보상 받을래요!`, `${i.cond} 다 했어요 (⭐ ${s.stars}장 · 📚 ${s.books}장)`);
+  } else {
+    lines.push(all ? `🎉 엄마! 오늘 공부 다 했어요!` : `📨 엄마! 지금까지 ${st.total}개 중 ${st.done}개 했어요 (중간 보고)`, `${mdw(k)} · ${st.done}/${st.total}`, '');
+    for (const i of itemsFor(k)) { lines.push(`${isDone(k,i.id)?'✅':'⬜'} ${H.subj(K,i.subj).name} · ${i.title}`); const m = K.days[k]?.memo?.[i.id]; if (m) lines.push(`   💬 ${m}`); }
+    if (H.dayComplete(K,k)) lines.push('', `🐾 오늘의 스티커: ${H.animalOf(k).join(' ')}`);
+    const hws = K.homework.filter(h => (!h.done && h.due <= addDays(k,3)) || (h.done && h.doneAt === k));
+    if (hws.length) { lines.push(''); for (const h of hws) { const p = H.hwSteps(h); lines.push(`📚 ${h.title} · ${h.done?'끝!':`${p.done}/${p.total} 진행 중`}`); } }
+  }
   if (note) lines.push('', `💬 ${note}`);
   lines.push('', '— 엄마 앱 › 아이 소식 넣기에 이 글을 붙여 넣으면 체크가 들어가요', await H.encode(H.kidPacket(K, k, note)));
   return lines.join('\n');
+}
+let nudgeT;
+// 오늘 화면 아래에 늘 떠 있는 알리기 버튼 (하나만 해도 언제든 엄마한테 알릴 수 있게)
+let barMsg = '';
+function drawBar() {
+  const n = $('#nudge'), k = today();
+  const st = K && ui.tab === 'today' ? dayStats(k) : {total:0};
+  const show = st.total > 0 && $('#modal').hidden;
+  n.hidden = !show; document.body.classList.toggle('hasbar', show);
+  if (!show) return;
+  const sent = K.sent && K.sent[k], all = st.done === st.total;
+  n.innerHTML = `<b>${barMsg || (all ? '🎉 오늘 다 했어요!' : `오늘 ${st.total}개 중 ${st.done}개 했어요`)}${sent?`<small>✓ ${H.hm(sent)}에 엄마한테 알렸어요</small>`:''}</b><button class="btn" data-act="tell">📨 엄마한테 알리기</button>`;
+}
+function nudge(k, it) {
+  const st = dayStats(k);
+  barMsg = `✅ ‘${esc(it.title)}’ 했어요! (${st.done}/${st.total})`;
+  drawBar(); const n = $('#nudge'); n.classList.remove('flash'); void n.offsetWidth; n.classList.add('flash');
+  clearTimeout(nudgeT); nudgeT = setTimeout(() => { barMsg = ''; drawBar(); }, 5000);
+}
+function stickerPop(k) {
+  const [e, name] = H.animalOf(k), s = H.stickers(K), w = H.weekResult(K, mondayOf(k));
+  const winLine = w.res === 'win' ? '🔥 이번 주 미션 성공! 🎉' : w.res === 'go' ? `🔥 이번 주 미션까지 ${w.left}일 남았어요!` : '';
+  openModal(`<div class="pop"><div class="big">${e}</div><h3>오늘의 스티커: ${name}!</h3>
+    <p class="muted" style="margin:0">할 일을 모두 끝냈어요.<br>동물 스티커가 ${s.stars}장이 됐어요 ⭐</p>
+    ${winLine?`<div class="win">${winLine}</div>`:''}
+    <button class="btn primary wide" data-act="tell">🎉 엄마한테 다 했다고 알리기</button>
+    <button class="btn wide" data-act="closeModal">닫기</button></div>`);
 }
 
 /* ---------- actions ---------- */
@@ -354,20 +479,53 @@ const A = {
     const k = el.dataset.date, id = el.dataset.id, before = dayStats(k);
     const d = H.materialize(K,k); if (d.done[id]) delete d.done[id]; else d.done[id] = true;
     save(); render();
-    const after = dayStats(k);
-    if (after.total && after.done === after.total && before.done !== before.total) { confetti(); toast(k === today() ? '오늘 공부 다 했어! 🎉 엄마한테 알려요' : '이날 공부 다 했어! 🎉'); }
-    else if (d.done[id]) toast(['잘했어! 👍','좋아요! ✨','멋져요! 💪','하나 끝! ⭐'][Math.random()*4|0]);
+    const after = dayStats(k), it = d.items.find(i => i.id === id);
+    if (after.total && after.done === after.total && before.done !== before.total) {
+      barMsg = ''; confetti();
+      if (k === today() && !K.fun.passes[k]) stickerPop(k); else toast('이날 공부 다 했어! 🎉');
+    } else if (d.done[id] && it) {
+      if (H.isBook(it.title)) toast('📚 책 스티커를 받았어요!'); else toast(['잘했어! 👍','좋아요! ✨','멋져요! 💪','하나 끝! ⭐'][Math.random()*4|0]);
+      if (k === today()) nudge(k, it);
+    }
+  },
+  addMine() {
+    openModal(`<h3>✏️ 내가 할 일 적기</h3>
+      <div class="field"><label for="mt">무엇을 할까요?</label><input id="mt" placeholder="예) 줄넘기 100번 / 일기 쓰기" autofocus></div>
+      <div class="field"><span class="lbl">과목 (안 골라도 돼요)</span><div class="pick">${K.subjects.map(s => `<label><input type="radio" name="ms" value="${s.id}"><span>${esc(s.name)}</span></label>`).join('')}</div></div>
+      <div class="err" id="err"></div>
+      <div class="actions"><button class="btn" data-act="closeModal">그만두기</button><button class="btn primary" data-act="m" data-h="ok">적기</button></div>`,
+    { ok() { const title = val('mt'); if (!title) return void ($('#err').textContent = '할 일을 적어 주세요.');
+        const r = $('#sheet input[name="ms"]:checked');
+        H.materialize(K, today()).items.push(H.newItem({title, subj: r ? r.value : H.guessSubj(K, title)}, 'k'));
+        save(); closeModal(); render(); toast('적었어요! 엄마한테 알리면 엄마 앱에도 들어가요'); } });
+    setTimeout(() => $('#mt')?.focus(), 40);
+  },
+  askReward(el) { A.tell(el); },
+  quickMine() {
+    const title = val('ka'); if (!title) { $('#ka').focus(); return; }
+    H.materialize(K, today()).items.push(H.newItem({title, subj:H.guessSubj(K, title)}, 'k'));
+    save(); render(); $('#ka').focus(); toast(`‘${title}’ 적었어요`);
+  },
+  addFreq(el) { const it = FREQ[+el.dataset.i]; if (!it) return; H.materialize(K, today()).items.push(H.newItem(it, 'k')); save(); render(); toast(`‘${it.title}’ 적었어요`); },
+  copyPrev(el) { const from = el.dataset.from, items = itemsFor(from).map(i => H.newItem(i, 'k')); H.materialize(K, today()).items.push(...items); save(); render(); toast(`${items.length}개 가져왔어요`); },
+  start() {
+    K = {v:1, noRoutine:true, name:val('nm'), subjects:H.defaultState().subjects, routine:{}, days:{}, homework:[], stamps:{}, sent:{},
+      fun:{since:today(), passes:{}, rewards:[], asked:{}}, momPhone:'', linked:false};
+    save(); ui.tab = 'today'; render(); toast('시작해요! 오늘 할 일을 적어 봐요 ✏️'); setTimeout(() => $('#ka')?.focus(), 50);
   },
   memo(el) {
     const k = el.dataset.date, id = el.dataset.id, it = H.rawItems(K,k).find(i => i.id === id); if (!it) return;
     const cur = K.days[k]?.memo?.[id] || '';
     const quick = ['쉬웠어요 😊','어려웠어요 😥','엄마랑 같이 볼래요','다 못 했어요'];
     openModal(`<h3>💬 ${esc(it.title)}</h3>
+      ${it.src==='k'?`<div class="field"><label for="tIn">할 일 이름 고치기</label><input id="tIn" value="${esc(it.title)}"></div>`:''}
       <div class="pick">${quick.map(q => `<label><input type="radio" name="q" value="${esc(q)}" ${q===cur?'checked':''}><span>${q}</span></label>`).join('')}</div>
       <div class="field"><label for="memoIn">하고 싶은 말 (직접 써도 돼요)</label><textarea id="memoIn" placeholder="예) 5번 문제 모르겠어요">${quick.includes(cur)?'':esc(cur)}</textarea></div>
-      <div class="actions"><button class="btn" data-act="closeModal">닫기</button><button class="btn primary" data-act="m" data-h="ok">저장</button></div>`,
-    { ok() { const q = $('#sheet input[name="q"]:checked'); const v = val('memoIn') || (q ? q.value : '');
-        const d = H.materialize(K,k); if (v) d.memo[id] = v; else delete d.memo[id]; save(); closeModal(); render(); toast('메모를 남겼어요'); } });
+      <div class="actions">${it.src==='k'?'<button class="btn danger" data-act="m" data-h="del">지우기</button>':''}<button class="btn" data-act="closeModal">닫기</button><button class="btn primary" data-act="m" data-h="ok">저장</button></div>`,
+    { del() { H.removeItem(K,k,id); save(); closeModal(); render(); toast('지웠어요'); },
+      ok() { if (it.src === 'k' && val('tIn')) it.title = val('tIn');
+        const q = $('#sheet input[name="q"]:checked'); const v = val('memoIn') || (q ? q.value : '');
+        const d = H.materialize(K,k); if (v) d.memo[id] = v; else delete d.memo[id]; save(); closeModal(); render(); toast('저장했어요'); } });
   },
   step(el) {
     const h = K.homework.find(x => x.id === el.dataset.h), s = h && h.steps.find(x => x.id === el.dataset.s); if (!s) return;
@@ -380,14 +538,17 @@ const A = {
     if (h.done) h.steps.forEach(s => s.done = true);
     save(); render(); if (h.done) { confetti(); toast('숙제 끝! 최고예요 👏'); }
   },
-  async tell() {
-    const k = today();
-    let note = dayStats(k).done === dayStats(k).total && dayStats(k).total ? NOTES[0] : '';
-    let text = await buildMessage(k, note);
-    const sent = how => { (K.sent ||= {})[k] = new Date().toISOString(); save(); closeModal(); render(); toast(how); };
+  async tell(el) {
+    const k = today(), mode = el && el.dataset.mode ? {type:el.dataset.mode, id:el.dataset.id} : el && el.dataset.act === 'askReward' ? {type:'reward', id:el.dataset.id} : {};
+    $('#nudge').hidden = true; barMsg = '';
+    let note = !mode.type && dayStats(k).done === dayStats(k).total && dayStats(k).total ? NOTES[0] : '';
+    const wasAsked = mode.type === 'reward' ? K.fun.asked[mode.id] : null;
+    if (mode.type === 'reward') K.fun.asked[mode.id] = new Date().toISOString();
+    let text = await buildMessage(k, note, mode), done = false;
+    const sent = how => { done = true; (K.sent ||= {})[k] = new Date().toISOString(); save(); closeModal(); render(); toast(how); };
     const draw = () => {
       const phone = (K.momPhone || '').replace(/[^0-9+]/g,'');
-      openModal(`<h3>📨 엄마한테 알리기</h3>
+      openModal(`<h3>${mode.type==='reward'?'🎁 보상 받기 알리기':mode.type==='item'?'📨 했다고 알리기':'📨 엄마한테 알리기'}</h3>
         <div class="field"><span class="lbl">엄마한테 한마디</span><div class="pick">${NOTES.map(n => `<label><input type="radio" name="note" value="${esc(n)}" ${n===note?'checked':''}><span>${n}</span></label>`).join('')}</div></div>
         <div class="field"><label for="noteIn">직접 쓰기 (안 써도 돼요)</label><input id="noteIn" placeholder="예) 오늘 수학 진짜 어려웠어요" value="${NOTES.includes(note)?'':esc(note)}"></div>
         <details><summary class="muted small">보낼 글 미리 보기</summary><div class="report">${esc(text)}</div></details>
@@ -400,7 +561,7 @@ const A = {
     };
     const refresh = async () => {
       const r = $('#sheet input[name="note"]:checked'); const typed = val('noteIn');
-      note = typed || (r ? r.value : ''); text = await buildMessage(k, note);
+      note = typed || (r ? r.value : ''); text = await buildMessage(k, note, mode);
       const rep = $('#sheet .report'); if (rep) rep.textContent = text;
       const a = $('#smsLink'); if (a) a.href = `sms:${(K.momPhone||'').replace(/[^0-9+]/g,'')}?&body=${encodeURIComponent(text)}`;
     };
@@ -410,25 +571,27 @@ const A = {
       async copy() { try { await navigator.clipboard.writeText(text); sent('복사했어요! 카톡 엄마 방에 붙여 넣어 보내요'); } catch (e) { toast('복사가 안 돼요. 미리 보기 글을 길게 눌러 복사해요'); const d = $('#sheet details'); if (d) d.open = true; } },
     };
     H2.change = refresh;
+    H2.onClose = () => { if (!done && mode.type === 'reward') { if (wasAsked) K.fun.asked[mode.id] = wasAsked; else delete K.fun.asked[mode.id]; } };
     draw();
   },
   settings() {
     openModal(`<h3>⚙️ 설정</h3>
-      <div class="field"><label for="code2">엄마 코드 넣기</label><textarea id="code2" rows="3" placeholder="엄마가 카톡으로 보낸 글을 통째로 붙여 넣어요"></textarea>
+      <div class="field"><label for="code2">엄마 글 넣기 (보상·숙제를 받을 때만)</label><textarea id="code2" rows="3" placeholder="엄마가 카톡으로 보낸 글을 통째로 붙여 넣어요"></textarea>
         <div class="err" id="err"></div>
         <div class="actions"><button class="btn" data-act="paste" data-to="code2">📋 붙여넣기</button><button class="btn primary" data-act="m" data-h="link">넣기</button></div>
         <span class="muted small">${K && K.momAt ? `엄마가 마지막으로 보낸 때: ${mdw(H.ymd(new Date(K.momAt)))} ${H.hm(K.momAt)}` : '아직 엄마 코드를 넣지 않았어요.'}</span></div>
-      ${K?`<div class="field"><label for="phone">엄마 휴대폰 번호 (문자로 보내기용, 안 넣어도 돼요)</label><input id="phone" type="tel" inputmode="tel" value="${esc(K.momPhone||'')}" placeholder="010-0000-0000"></div>
+      ${K?`<div class="field"><label for="nmIn">내 이름</label><input id="nmIn" value="${esc(K.name||'')}" maxlength="12" placeholder="예) 서윤"></div>
+      <div class="field"><label for="phone">엄마 휴대폰 번호 (문자로 보내기용, 안 넣어도 돼요)</label><input id="phone" type="tel" inputmode="tel" value="${esc(K.momPhone||'')}" placeholder="010-0000-0000"></div>
       <div class="actions"><button class="btn" data-act="closeModal">닫기</button><button class="btn dark" data-act="m" data-h="save">저장</button></div>
       <button class="btn sm danger" data-act="m" data-h="reset">이 기기 기록 모두 지우기</button>`:'<div class="actions"><button class="btn" data-act="closeModal">닫기</button></div>'}`,
     { async link() { await linkFrom('code2'); },
-      save() { K.momPhone = val('phone'); save(); closeModal(); render(); toast('저장했어요'); },
+      save() { K.momPhone = val('phone'); K.name = val('nmIn'); save(); closeModal(); render(); toast('저장했어요'); },
       reset() { openModal(`<h3>정말 다 지울까요?</h3><p class="muted" style="margin:0">이 기기의 체크와 메모가 모두 지워져요. 엄마 앱 기록은 그대로예요.</p><div class="actions"><button class="btn" data-act="closeModal">그만두기</button><button class="btn danger" data-act="m" data-h="yes">지우기</button></div>`,
         { yes() { K = null; try { localStorage.removeItem(KEY); } catch (e) {} closeModal(); render(); } }); } });
   },
   async paste(el) { const t = document.getElementById(el.dataset.to); try { t.value = await navigator.clipboard.readText(); } catch (e) { t.focus(); toast('칸을 길게 눌러 붙여넣기 해요'); } },
   async link() { await linkFrom('code'); },
-  sample() { K = H.defaultState(); K.sample = true; K.linked = false; K.name = ''; save(); ui.tab = 'today'; render(); },
+  sample() { K = H.migrate(H.defaultState()); K.sample = true; K.linked = false; K.name = ''; save(); ui.tab = 'today'; render(); },
   closeModal() { closeModal(); },
   m(el, e) { const f = M[el.dataset.h]; if (f) f(el, e); },
 };
@@ -437,9 +600,10 @@ async function linkFrom(id) {
   try { p = await H.decode(val(id)); } catch (e) { $('#err').textContent = '엄마가 보낸 글을 찾지 못했어요. 글 전체를 붙여 넣었는지 봐 주세요.'; return; }
   if (p.k !== 'mom') { $('#err').textContent = '이건 내가 엄마한테 보낸 글이에요. 엄마가 보낸 글을 넣어 주세요.'; return; }
   const first = !K || K.sample;
-  if (first) K = {v:1, name:'', subjects:[], routine:{}, days:{}, homework:[], stamps:{}, sent:{}, momPhone:(K && K.momPhone) || ''};
+  if (K && !K.sample) K.fun ||= {since:today(), passes:{}, rewards:[], asked:{}};
+  if (first) K = {v:1, noRoutine:true, name:'', subjects:[], routine:{}, days:{}, homework:[], stamps:{}, sent:{}, fun:{since:today(), passes:{}, rewards:[], asked:{}}, momPhone:(K && K.momPhone) || ''};
   H.applyMomPacket(K, p); save(); closeModal(); ui.tab = 'today'; render();
-  toast(first ? '엄마랑 연결됐어요! 🎉' : '엄마가 보낸 공부를 넣었어요');
+  toast(first ? '엄마랑 연결됐어요! 🎉' : '엄마가 보낸 할 일을 넣었어요');
 }
 
 document.addEventListener('click', e => {
@@ -450,7 +614,8 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => { if (e.target.closest('#sheet') && M.change) M.change(); });
 document.addEventListener('input', e => { if (e.target.id === 'noteIn' && M.change) M.change(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) closeModal(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'ka' && !e.isComposing) { e.preventDefault(); A.quickMine(); return; } if (e.key === 'Escape' && !$('#modal').hidden) closeModal(); });
 let lastDay = today();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== lastDay) { lastDay = today(); render(); } });
 

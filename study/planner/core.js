@@ -54,23 +54,32 @@ HB.defaultState = function () {
   const uid = HB.uid;
   const subjects = [['math','수학','green'],['eng','영어','blue'],['hanja','한자','orange'],['hist','역사','red'],['soc','사회','yellow'],['sci','과학','teal'],['read','독서','purple'],['etc','기타','gray']]
     .map(([id,name,color]) => ({id,name,color}));
-  const r = (subj,title,min,detail='') => ({id:uid(),subj,title,detail,min});
-  const routine = {
-    1:[r('math','수학 문제집 2쪽',30),r('eng','영어 숙제',30),r('hanja','한자 5자 쓰기',15)],
-    2:[r('math','수학 문제집 2쪽',30),r('eng','영어 숙제',30),r('hist','역사책 읽기',20)],
-    3:[r('math','수학 문제집 2쪽',30),r('eng','영어 숙제',30),r('soc','사회책 읽기',20),r('hanja','한자 5자 쓰기',15)],
-    4:[r('math','수학 문제집 2쪽',30),r('eng','영어 숙제',30),r('sci','과학책 읽기',20)],
-    5:[r('math','수학 문제집 2쪽',30),r('eng','영어 숙제',30),r('hist','역사책 읽기',20),r('hanja','한자 복습',10)],
-    6:[r('math','틀린 문제 다시 풀기',30),r('sci','과학책 읽기',30),r('read','읽고 싶은 책 읽기',30)],
-    0:[r('soc','사회책 읽기',20),r('hanja','이번 주 한자 쪽지시험',15),r('etc','다음 주 준비물 챙기기',10)],
-  };
+  const x = (subj,title,min,detail='') => ({id:uid(),subj,title,detail,min,src:'x'});
   const t = HB.today();
+  const days = {};
   return {
-    v:1, name:'', subjects, routine, days:{}, stamps:{},
+    v:1, noRoutine:true, name:'', subjects, routine:{}, days, stamps:{},
     homework:[{id:uid(),subj:'eng',title:'영어 학원 숙제 (단어 시험 준비)',due:HB.addDays(t,2),memo:'',done:false,doneAt:'',created:t,
       steps:[{id:uid(),t:'단어 20개 외우기',done:false},{id:uid(),t:'예문 5개 쓰기',done:false},{id:uid(),t:'엄마랑 단어 테스트',done:false}]}],
+    fun:{since:t, passes:{}, asked:{}, rewards:[
+      {id:uid(), kind:'star', n:10, gift:'주말에 놀이터 1시간 더', got:{}, gotAt:''},
+      {id:uid(), kind:'week', n:0, gift:'금요일 저녁 메뉴 내가 고르기', got:{}, gotAt:''}]},
     lock:{enabled:false,pin:''}, sampleNote:true,
   };
+};
+// 예전(요일 루틴) 기록을 날마다 적는 방식으로 옮긴다. 오늘 목록이 갑자기 비지 않게 오늘 것만 루틴에서 채워 둔다.
+HB.migrate = S => {
+  if (!S.noRoutine) {
+    const t = HB.today();
+    if (!S.days[t] && (S.routine[HB.dowOf(t)] || []).length) HB.materialize(S, t);
+    S.routine = {}; S.noRoutine = true;
+  }
+  // 처음 열었을 때 넣었던 예시 할 일 4개를 손대지 않았다면 지운다 (이제 할 일은 아이가 적는다)
+  const SAMPLE = '수학 문제집 2쪽|영어 숙제|한자 5자 쓰기|역사책 읽기 20분';
+  for (const d of Object.values(S.days)) if (d.items.map(i => i.title).join('|') === SAMPLE && !Object.keys(d.done||{}).length && !Object.keys(d.memo||{}).length) d.items = [];
+  S.fun ||= {since:HB.today(), passes:{}, asked:{}, rewards:[]};
+  S.fun.passes ||= {}; S.fun.asked ||= {}; S.fun.rewards ||= []; S.fun.since ||= HB.today();
+  return S;
 };
 
 /* ---------- 하루 데이터 ---------- */
@@ -80,8 +89,8 @@ HB.routineItems = (S,k) => ((S.routine[HB.dowOf(k)]) || []).map(i => ({...i, src
 HB.rawItems = (S,k) => { const d = S.days[k]; return d ? d.items : HB.routineItems(S,k); };
 HB.itemsFor = (S,k) => { const d = S.days[k]; return HB.rawItems(S,k).filter(i => !(d && d.skip && d.skip[i.id])); };
 HB.materialize = (S,k) => {
-  if (!S.days[k]) S.days[k] = {items:HB.routineItems(S,k), done:{}, memo:{}, skip:{}};
-  const d = S.days[k]; d.done ||= {}; d.memo ||= {}; d.skip ||= {};
+  if (!S.days[k]) S.days[k] = {items:HB.routineItems(S,k), done:{}, memo:{}, skip:{}, del:{}};
+  const d = S.days[k]; d.done ||= {}; d.memo ||= {}; d.skip ||= {}; d.del ||= {};
   return d;
 };
 HB.isDone = (S,k,id) => !!(S.days[k] && S.days[k].done && S.days[k].done[id]);
@@ -90,17 +99,77 @@ HB.dayStats = (S,k) => {
   for (const i of items) { if (HB.isDone(S,k,i.id)) done++; else left += (+i.min || 0); }
   return {total:items.length, done, left, pct: items.length ? Math.round(done/items.length*100) : 0};
 };
-// 루틴이 바뀌면 오늘부터의 날짜에 새 루틴을 적용한다. 체크한 것은 남긴다.
-HB.syncRoutine = S => {
-  const t = HB.today();
-  for (const [k,d] of Object.entries(S.days)) {
-    if (k < t) continue;
-    d.done ||= {};
-    const r = S.routine[HB.dowOf(k)] || [];
-    const ids = new Set(r.map(i => i.id));
-    d.items = [...r.map(i => ({...i, src:'r'})), ...d.items.filter(it => it.src === 'x' || (!ids.has(it.id) && d.done[it.id]))];
-  }
+/* ---------- 빨리 적기 ---------- */
+const SUBJ_WORDS = [['hanja',/한자/],['hist',/역사/],['soc',/사회/],['sci',/과학/],['eng',/영어|단어|리딩|파닉스|english/i],['math',/수학|연산|문제집|구구단|분수/],['read',/책|독서|읽기|일기/]];
+HB.guessSubj = (S,title) => {
+  for (const [id,re] of SUBJ_WORDS) if (re.test(title) && S.subjects.some(s => s.id === id)) return id;
+  const hit = S.subjects.find(s => s.name && title.includes(s.name));
+  return hit ? hit.id : (S.subjects.some(s => s.id === 'etc') ? 'etc' : S.subjects[0].id);
 };
+// 최근 30일 동안 자주 쓴 할 일 (그날 목록에 이미 있는 건 뺀다)
+HB.recentTitles = (S,k,n=8) => {
+  const have = new Set(HB.itemsFor(S,k).map(i => i.title)), cnt = new Map();
+  for (let i = -30; i <= 7; i++) {
+    const day = HB.addDays(k,i); if (day === k) continue;
+    for (const it of HB.itemsFor(S,day)) {
+      if (have.has(it.title)) continue;
+      const c = cnt.get(it.title) || {it, n:0, last:''}; c.n++; if (day > c.last) { c.last = day; c.it = it; } cnt.set(it.title, c);
+    }
+  }
+  return [...cnt.values()].sort((a,b) => b.n - a.n || b.last.localeCompare(a.last)).slice(0,n).map(c => c.it);
+};
+HB.prevDayWithItems = (S,k) => { for (let i = 1; i <= 14; i++) { const d = HB.addDays(k,-i); if (HB.itemsFor(S,d).length) return d; } return ''; };
+HB.newItem = (it, src='x') => ({id:HB.uid(), subj:it.subj, title:it.title, detail:it.detail||'', min:+it.min||0, src});
+HB.removeItem = (S,k,id) => { const d = HB.materialize(S,k); d.items = d.items.filter(i => i.id !== id); delete d.done[id]; delete d.memo[id]; d.del[id] = 1; };
+
+/* ---------- 스티커 · 주간 미션 · 보상 ---------- */
+HB.ANIMALS = [['🐶','강아지'],['🐱','고양이'],['🐭','생쥐'],['🐹','햄스터'],['🐰','토끼'],['🦊','여우'],['🐻','곰'],['🐼','판다'],['🐨','코알라'],['🐯','호랑이'],
+  ['🦁','사자'],['🐮','소'],['🐷','돼지'],['🐸','개구리'],['🐵','원숭이'],['🐔','닭'],['🐧','펭귄'],['🐤','병아리'],['🦆','오리'],['🦉','부엉이'],
+  ['🐴','말'],['🦄','유니콘'],['🐝','꿀벌'],['🐢','거북이'],['🐙','문어'],['🐬','돌고래'],['🐳','고래'],['🦒','기린'],['🐘','코끼리'],['🦔','고슴도치']];
+HB.BOOKS = ['📕','📗','📘','📙','📓'];
+const pick = (arr,k) => { let h = 0; for (const ch of 'st' + k) h = (h * 31 + ch.charCodeAt(0)) | 0; return arr[Math.abs(h) % arr.length]; };
+HB.animalOf = k => pick(HB.ANIMALS,k);
+HB.isBook = t => /책|독서/.test(t);
+HB.dayComplete = (S,k) => { const st = HB.dayStats(S,k); return st.total > 0 && st.done === st.total && !(S.fun && S.fun.passes[k]); };
+// 받은 스티커: 기능을 쓰기 시작한 날부터 오늘까지, 할 일을 다 끝낸 날마다 동물 1장, 책 읽기를 끝낸 날마다 책 1장
+HB.stickers = S => {
+  const t = HB.today(), since = (S.fun && S.fun.since) || t, star = {}, book = {};
+  for (const k of Object.keys(S.days)) {
+    if (k < since || k > t) continue;
+    if (HB.dayComplete(S,k)) star[k] = HB.animalOf(k)[0];
+    if (HB.itemsFor(S,k).some(i => HB.isBook(i.title) && HB.isDone(S,k,i.id))) book[k] = pick(HB.BOOKS,k);
+  }
+  return {star, book, stars:Object.keys(star).length, books:Object.keys(book).length};
+};
+HB.dayState = (S,k) => {
+  const t = HB.today();
+  if (S.fun.passes[k]) return 'pass';
+  if (HB.dayComplete(S,k)) return 'ok';
+  if (k < S.fun.since || (k < t && !HB.itemsFor(S,k).length)) return 'off';
+  if (k < t) return 'no';
+  return k === t ? 'now' : 'todo';
+};
+HB.weekResult = (S,mon) => {
+  const st = [0,1,2,3,4].map(i => HB.dayState(S, HB.addDays(mon,i)));
+  if (st.includes('no')) return {res:'fail', st};
+  if (st.every(x => x === 'ok' || x === 'pass' || x === 'off')) return {res: st.includes('ok') ? 'win' : 'none', st};
+  return {res:'go', st, left: st.filter(x => x === 'now' || x === 'todo').length};
+};
+HB.readyWeek = (S,r) => { const m = HB.mondayOf(HB.today()); return [m, HB.addDays(m,-7)].find(w => HB.weekResult(S,w).res === 'win' && !(r.got || {})[w]) || ''; };
+HB.rewardInfo = (S,r,st = HB.stickers(S)) => {
+  if (r.kind === 'week') {
+    const m = HB.mondayOf(HB.today()), w = HB.weekResult(S,m), ready = HB.readyWeek(S,r);
+    const okN = w.st.filter(x => x === 'ok').length, need = w.st.filter(x => x !== 'pass' && x !== 'off').length;
+    return {icon:'🔥', cond:'주간 미션 성공 · 매주', ready:!!ready, got:false, pct: need ? okN/need : 0,
+      st: ready ? '받을 수 있어요!' : (r.got||{})[m] ? '이번 주 받음 ✓' : w.res === 'fail' ? '다음 주에 다시!' : `이번 주 ${okN} / ${need}`};
+  }
+  const c = r.kind === 'star' ? st.stars : st.books;
+  return {icon: r.kind === 'star' ? '⭐' : '📚', cond:`${r.kind === 'star' ? '동물 스티커' : '책 스티커'} ${r.n}장 모으기`,
+    ready: !r.gotAt && c >= r.n, got: !!r.gotAt, pct: Math.min(1, c/r.n), st: r.gotAt ? '받음 ✓' : c >= r.n ? '받을 수 있어요!' : `${c} / ${r.n}`};
+};
+HB.giveReward = (S,r) => { if (r.kind === 'week') { const w = HB.readyWeek(S,r); if (w) (r.got ||= {})[w] = HB.today(); } else r.gotAt = HB.today(); delete S.fun.asked[r.id]; };
+HB.MISSION_EMOJI = {pass:'⏸', off:'－', no:'❌', now:'⬜', todo:'⬜'};
+
 HB.hwSteps = h => ({done:h.steps.filter(s => s.done).length, total:h.steps.length});
 HB.ddayHtml = (due, base = HB.today()) => {
   const n = HB.diffDays(base, due);
@@ -127,36 +196,40 @@ HB.decode = async text => {
   return JSON.parse(new TextDecoder().decode(bytes));
 };
 
-/* 엄마 → 아이: 이름, 과목, 루틴, 최근·앞으로의 날짜 목록, 숙제, 확인 도장 */
+/* 엄마 → 아이: 이름, 과목, 지난 7일과 앞날의 할 일, 숙제, 확인 도장, 보상·패스 */
 HB.momPacket = S => {
   const t = HB.today(), from = HB.addDays(t,-7);
   const days = {};
-  for (const [k,d] of Object.entries(S.days)) if (k >= from) days[k] = {items:d.items, skip:d.skip||{}, done:Object.keys(d.done||{}).filter(id => d.done[id])};
+  for (const [k,d] of Object.entries(S.days)) if (k >= from) days[k] = {items:d.items, skip:d.skip||{}, del:Object.keys(d.del||{}), done:Object.keys(d.done||{}).filter(id => d.done[id])};
   const stamps = {};
   for (const k of Object.keys(S.stamps)) if (S.stamps[k] && k >= HB.addDays(t,-35)) stamps[k] = 1;
   const hwFrom = HB.addDays(t,-14);
-  return {k:'mom', v:1, at:new Date().toISOString(), name:S.name, subjects:S.subjects, routine:S.routine, days, stamps,
-    homework:S.homework.filter(h => !h.done || (h.doneAt||'') >= hwFrom)};
+  return {k:'mom', v:2, at:new Date().toISOString(), name:S.name, subjects:S.subjects, days, stamps,
+    homework:S.homework.filter(h => !h.done || (h.doneAt||'') >= hwFrom),
+    fun:{since:S.fun.since, passes:S.fun.passes, rewards:S.fun.rewards}};
 };
-// 아이 기기에 아직 안 보낸 변경이 있는지 볼 지문 (체크 상태는 빼고 계획만)
+// 아이 기기에 아직 안 보낸 변경이 있는지 볼 지문 (체크 상태와 아이가 적은 할 일은 빼고 계획만)
 HB.planPrint = S => {
   const t = HB.today(), days = {};
   for (const [k,d] of Object.entries(S.days)) {
     if (k < t) continue;
-    const extra = d.items.filter(i => i.src === 'x').map(i => i.id+i.title), skip = Object.keys(d.skip||{}).filter(id => d.skip[id]);
-    if (extra.length || skip.length) days[k] = [extra, skip];
+    const items = d.items.filter(i => i.src !== 'k').map(i => [i.id,i.title,i.subj,i.detail,i.min].join('|'));
+    const del = Object.keys(d.del||{}), skip = Object.keys(d.skip||{}).filter(id => d.skip[id]);
+    if (items.length || del.length || skip.length) days[k] = [items, del, skip];
   }
-  return HB.hash(JSON.stringify([S.name, S.subjects, S.routine, days, Object.keys(S.stamps).filter(k => S.stamps[k]).sort(),
-    S.homework.map(h => [h.id,h.subj,h.title,h.due,h.memo,h.steps.map(s => s.id+s.t)])]));
+  return HB.hash(JSON.stringify([S.name, S.subjects, days, Object.keys(S.stamps).filter(k => S.stamps[k]).sort(),
+    S.homework.map(h => [h.id,h.subj,h.title,h.due,h.memo,h.steps.map(s => s.id+s.t)]),
+    S.fun.passes, S.fun.rewards.map(r => [r.id,r.kind,r.n,r.gift,r.gotAt,r.got])]));
 };
 HB.applyMomPacket = (K, p) => {
-  K.name = p.name || ''; K.subjects = p.subjects; K.routine = p.routine;
+  K.name = p.name || K.name || ''; K.subjects = (p.subjects && p.subjects.length) ? p.subjects : K.subjects; K.routine = {}; K.noRoutine = true;
   for (const [k,pd] of Object.entries(p.days || {})) {
-    const old = K.days[k];
+    const old = K.days[k], del = new Set(pd.del || []);
+    const momIds = new Set(pd.items.map(i => i.id));
+    const mine = old ? old.items.filter(i => i.src === 'k' && !momIds.has(i.id) && !del.has(i.id)) : [];
     const done = {...(old && old.done)}; for (const id of pd.done || []) done[id] = true;
-    K.days[k] = {items:pd.items, skip:pd.skip || {}, done, memo:(old && old.memo) || {}};
+    K.days[k] = {items:[...pd.items.filter(i => !del.has(i.id)), ...mine], skip:pd.skip || {}, done, memo:(old && old.memo) || {}, del:(old && old.del) || {}};
   }
-  HB.syncRoutine(K);
   const mine = new Map((K.homework || []).map(h => [h.id,h]));
   K.homework = (p.homework || []).map(h => {
     const o = mine.get(h.id); if (!o) return h;
@@ -164,23 +237,30 @@ HB.applyMomPacket = (K, p) => {
     return {...h, done:h.done || o.done, doneAt:h.doneAt || o.doneAt, steps:h.steps.map(s => ({...s, done:s.done || stepDone.has(s.id)}))};
   });
   K.stamps = {...p.stamps};
+  const asked = (K.fun && K.fun.asked) || {};
+  K.fun = p.fun ? {since:p.fun.since, passes:p.fun.passes || {}, rewards:p.fun.rewards || [], asked} : {since:HB.today(), passes:{}, rewards:[], asked};
+  for (const r of K.fun.rewards) if (!HB.rewardInfo(K,r).ready) delete asked[r.id];
   K.momAt = p.at; K.linked = true;
 };
 
-/* 아이 → 엄마: 최근 7일 체크·메모, 숙제 상태, 한마디 */
+/* 아이 → 엄마: 오늘 포함 최근 14일 체크·메모·아이가 적은 할 일, 숙제 상태, 보상 받기 요청, 한마디 */
 HB.kidPacket = (K, date, note) => {
   const t = HB.today(), days = {};
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 14; i++) {
     const k = HB.addDays(t,-i), d = K.days[k]; if (!d) continue;
-    days[k] = {ids:d.items.map(x => x.id), done:Object.keys(d.done||{}).filter(id => d.done[id]), memo:d.memo || {}};
+    days[k] = {ids:d.items.map(x => x.id), done:Object.keys(d.done||{}).filter(id => d.done[id]), memo:d.memo || {},
+      add:d.items.filter(x => x.src === 'k'), del:Object.keys(d.del || {})};
   }
   const st = HB.dayStats(K, date);
-  return {k:'kid', v:1, at:new Date().toISOString(), date, note:note || '', total:st.total, doneN:st.done, days,
+  return {k:'kid', v:2, at:new Date().toISOString(), date, note:note || '', total:st.total, doneN:st.done, days,
+    asked:(K.fun && K.fun.asked) || {},
     hw:K.homework.map(h => ({id:h.id, done:!!h.done, doneAt:h.doneAt || '', steps:h.steps.filter(s => s.done).map(s => s.id)}))};
 };
 HB.applyKidPacket = (S, p) => {
   for (const [k,kd] of Object.entries(p.days || {})) {
     const d = HB.materialize(S,k);
+    for (const it of kd.add || []) if (!d.del[it.id] && !d.items.some(x => x.id === it.id)) d.items.push({...it, src:'k'});
+    for (const id of kd.del || []) if (d.items.some(x => x.id === id && x.src === 'k')) HB.removeItem(S,k,id);
     const known = new Set(kd.ids || []), done = new Set(kd.done || []);
     for (const it of d.items) if (known.has(it.id)) { if (done.has(it.id)) d.done[it.id] = true; else delete d.done[it.id]; }
     for (const [id,m] of Object.entries(kd.memo || {})) if (m) d.memo[id] = m;
@@ -190,6 +270,7 @@ HB.applyKidPacket = (S, p) => {
     h.done = kh.done; h.doneAt = kh.doneAt;
     const sd = new Set(kh.steps); h.steps.forEach(s => { s.done = sd.has(s.id); });
   }
+  for (const [id,at] of Object.entries(p.asked || {})) { const r = S.fun.rewards.find(x => x.id === id); if (r && HB.rewardInfo(S,r).ready) S.fun.asked[id] = at; }
   S.kidInbox = [{at:p.at, date:p.date, note:p.note, total:p.total, done:p.doneN}, ...(S.kidInbox || []).filter(x => x.at !== p.at)].slice(0,20);
 };
 

@@ -1,7 +1,7 @@
 // 앱 파일을 기기에 담아 두어 인터넷이 없어도 열리게 한다.
 // 3D 엔진·연결 프로그램·주아체 글꼴은 vendor/ 에 있다. 글꼴 조각과 튼튼 운동장의 몸 인식 엔진은 처음 쓸 때 담아 둔다.
 const PREFIX = 'yeolsoe-';
-const CACHE = `${PREFIX}v39`;
+const CACHE = `${PREFIX}v104`;
 const FILES = [
   './',
   './index.html',
@@ -20,9 +20,14 @@ const FILES = [
   './puzzles.js',
   './content.js',
   './content/h.js',
+  './content/race.js',
+  './race.js',
+  './coaster.js', './gifts.js', './giftfx.js', './viking.js', './wheel.js', './bumper.js', './carousel.js', './drop.js',
   './content/kor.js',
   './content/eng.js',
   './content/math.js',
+  './content/hints.js',
+  './content/choiceHints.js',
   './content/soc.js',
   './content/sci.js',
   './content/code.js',
@@ -32,6 +37,8 @@ const FILES = [
   './content/post.js',
   './content/turtle.js',
   './content/bug.js',
+  './content/mission.js',
+  './blockplay.js',
   './content/job.js',
   './net.js',
   './manifest.webmanifest',
@@ -43,6 +50,7 @@ const FILES = [
   './vendor/peerjs.min.js',
   './vendor/jua/jua.css',
   '../../pe/common/camera.js',
+  '../../pe/common/exercise.js',
   '../../pe/common/sound.js',
   '../../pe/mugunghwa/pose.js',
 ];

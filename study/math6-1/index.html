@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2f6fde">
+<title>6학년 1학기 수학</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"><p class="loading">불러오는 중…</p></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- 계산·채점·진행 (순서가 중요해요) -->
+<script src="core/rand.js"></script>
+<script src="core/dec.js"></script>
+<script src="core/frac.js"></script>
+<script src="core/text.js"></script>
+<script src="core/grade.js"></script>
+<script src="core/engine.js"></script>
+<script src="core/store.js"></script>
+<script src="core/review.js"></script>
+<script src="core/guide.js"></script>
+<script src="core/drill.js"></script>
+<script src="core/homework.js"></script>
+<!-- 문제 틀 (단원별 파일) -->
+<script src="templates/words.js"></script>
+<script src="templates/common.js"></script>
+<script src="templates/u1-div.js"></script>
+<script src="templates/u1-think.js"></script>
+<script src="templates/u1-top.js"></script>
+<script src="templates/u1-more.js"></script>
+<script src="templates/u2-draw.js"></script>
+<script src="templates/u2-prism.js"></script>
+<script src="templates/u2-top.js"></script>
+<script src="templates/u2-more.js"></script>
+
+<script src="homework/sets.js"></script>
+<!-- 그림과 화면 -->
+<script src="draw/figure.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

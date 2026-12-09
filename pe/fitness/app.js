@@ -5,6 +5,7 @@ import {
   drawSkeleton, torso, vis, mid,
 } from '../common/camera.js';
 import { unlockAudio, sfx, speak, hush, Music, makeStore } from '../common/sound.js';
+import { RepCounter } from '../common/exercise.js';
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has('demo'); // 카메라 없이 가짜 몸으로 돌려 보기
@@ -37,136 +38,33 @@ const settings = {
 const bestKey = () => `best.${settings.exercise}.${settings.time}`;
 
 // ---------- 횟수 세기 ----------
-// 모든 길이는 "몸통 길이(S)" 단위라서, 멀리 서든 가까이 서든 같은 기준이다.
-// 정면 카메라에서는 무릎 굽힌 각도가 잘 안 보이므로(허벅지가 카메라 쪽을 향함),
-// 스쿼트·무릎 들기는 "무릎이 엉덩이 높이에 얼마나 가까워졌나"로 잰다.
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-
+// 세는 방법은 꼬마 탐험대 공원과 같이 쓴다 (../common/exercise.js: 한 곳만 고치면 둘 다 바뀐다).
+// 여기서는 센 횟수와 화면에 뜨는 "+1"만 챙긴다.
 class Counter {
   constructor(ex) {
     this.ex = ex;
     this.count = 0;
-    this.S = 0; // 서 있을 때 몸통 길이 (앉으면 짧아 보이므로 가장 긴 값을 천천히 따라간다)
-    this.state = 'start';
-    this.depth = 0; // 지금 동작이 얼마나 됐나 (0~1, 1 이면 한 번으로 셀 만큼)
-    this.peak = 0; // 이번 동작에서 가장 많이 간 정도
-    this.tip = '';
-    this.tipT = 0;
-    this.legs = [{ up: false, peak: 0 }, { up: false, peak: 0 }];
-    this.smooth = {};
+    this.rc = new RepCounter(ex, { onPop: () => sfx.pop() });
     this.pops = []; // 화면에 뜨는 "+1"
   }
 
-  setTip(text, t = 1.6) { this.tip = text; this.tipT = t; }
+  get S() { return this.rc.S; }
+  get depth() { return this.rc.depth; }
+  get tip() { return this.rc.tip; }
 
-  // 떨림 줄이기
-  sm(key, v, k = 0.5) {
-    if (v == null) return null;
-    this.smooth[key] = this.smooth[key] == null ? v : this.smooth[key] + (v - this.smooth[key]) * k;
-    return this.smooth[key];
-  }
-
+  // 몸이 보였으면 true
   update(pts, dt) {
-    this.tipT = Math.max(0, this.tipT - dt);
-    if (this.tipT === 0) this.tip = '';
     this.pops = this.pops.filter((p) => (p.t += dt) < 0.9);
-    const s = pts && torso(pts);
-    if (!s) return false;
-    this.S = this.S ? Math.max(this.S * (1 - 0.05 * dt), s) : s; // 앉아도 바로 줄지 않게 천천히
-    const S = this.S;
-    if (this.ex === 'squat') this.squat(pts, S);
-    else if (this.ex === 'jack') this.jack(pts, S);
-    else this.knee(pts, S);
-    return true;
+    const ok = !!(pts && torso(pts));
+    if (this.rc.update(pts, dt) === 'rep') this.add(pts);
+    return ok;
   }
 
-  add(pts, n = 1) {
-    this.count += n;
+  add(pts) {
+    this.count += 1;
     const at = vis(pts, 11) && vis(pts, 12) ? mid(pts[11], pts[12]) : null;
     if (at) this.pops.push({ x: at.x, y: at.y - this.S * 1.1, t: 0 });
     sfx.good(this.count);
-  }
-
-  // 허벅지 세로 길이 (무릎 높이 - 엉덩이 높이) / S. 서 있으면 약 0.85, 허벅지가 수평이면 0 근처
-  thighV(pts, hip, knee) {
-    if (!vis(pts, hip) || !vis(pts, knee)) return null;
-    return (pts[knee].y - pts[hip].y) / this.S;
-  }
-
-  squat(pts, S) {
-    const v = [this.thighV(pts, 23, 25), this.thighV(pts, 24, 26)].filter((x) => x != null);
-    if (!v.length) { this.depth = 0; this.setTip('무릎이 보이게 조금 뒤로 가요', 0.5); return; }
-    const t = this.sm('thigh', v.reduce((a, b) => a + b, 0) / v.length);
-    this.depth = clamp01((0.8 - t) / (0.8 - 0.42));
-    if (this.state !== 'down') {
-      this.peak = Math.max(this.peak, this.depth);
-      if (this.depth >= 1) { this.state = 'down'; sfx.pop(); }
-      else if (this.depth < 0.15) {
-        if (this.peak > 0.4) this.setTip('조금 더 깊이 앉아요! ⬇️');
-        this.peak = 0;
-        this.state = 'up';
-      }
-    } else if (this.depth < 0.3) {
-      this.state = 'up';
-      this.peak = 0;
-      this.add(pts);
-    }
-    void S;
-  }
-
-  jack(pts, S) {
-    if (![11, 12, 15, 16].every((i) => vis(pts, i))) { this.depth = 0; this.setTip('두 팔이 보이게 서요', 0.5); return; }
-    const shY = (pts[11].y + pts[12].y) / 2;
-    // 두 손목 중 낮은 쪽 기준: 어깨보다 0.6S 아래 = 0, 어깨보다 0.5S 위 = 1
-    const wristY = this.sm('wrist', Math.max(pts[15].y, pts[16].y));
-    const arms = clamp01((shY + 0.6 * S - wristY) / (1.1 * S));
-    const legsSeen = vis(pts, 27) && vis(pts, 28);
-    const spread = legsSeen ? this.sm('spread', Math.abs(pts[27].x - pts[28].x) / S) : null;
-    const legs = legsSeen ? clamp01((spread - 0.55) / (0.95 - 0.55)) : 1;
-    this.depth = Math.min(arms, legs);
-    if (this.state !== 'open') {
-      this.peak = Math.max(this.peak, arms);
-      if (arms >= 1 && legs >= 1) { this.state = 'open'; sfx.pop(); }
-      else if (arms >= 1 && legs < 1) this.setTip('다리도 옆으로 벌려요! ↔️', 0.6);
-      if (arms < 0.15) {
-        if (this.peak > 0.5) this.setTip('팔을 머리 위까지 올려요! ⬆️');
-        this.peak = 0;
-        this.state = 'closed';
-      }
-    } else if (arms < 0.2 && (!legsSeen || spread < 0.7)) {
-      this.state = 'closed';
-      this.peak = 0;
-      this.add(pts);
-    }
-  }
-
-  knee(pts, S) {
-    const pairs = [[23, 25], [24, 26]];
-    let shown = 0;
-    let best = 0;
-    pairs.forEach(([hip, kn], i) => {
-      const v = this.thighV(pts, hip, kn);
-      if (v == null) return;
-      shown += 1;
-      const t = this.sm(`k${i}`, v, 0.6);
-      const lift = clamp01((0.75 - t) / (0.75 - 0.38));
-      best = Math.max(best, lift);
-      const leg = this.legs[i];
-      if (!leg.up) {
-        leg.peak = Math.max(leg.peak, lift);
-        if (lift >= 1) { leg.up = true; this.add(pts); }
-        else if (lift < 0.15) {
-          if (leg.peak > 0.45) this.setTip('무릎을 허리 높이까지! ⬆️');
-          leg.peak = 0;
-        }
-      } else if (lift < 0.3) {
-        leg.up = false;
-        leg.peak = 0;
-      }
-    });
-    this.depth = best;
-    if (!shown) this.setTip('무릎이 보이게 조금 뒤로 가요', 0.5);
-    void S;
   }
 }
 
@@ -459,7 +357,7 @@ function hud() {
       count: c.count,
       label: `${game.players === 2 ? `${i + 1}P · ` : ''}${c.depth >= 1 ? '좋아요! 👍' : ex.name}`,
       depth: Math.round(c.depth * 100),
-      tip: away ? '안 보여요! 화면 안으로 와요 🙈' : c.tip || (game.phase === 'go' ? '' : ex.howto),
+      tip: away ? '안 보여요! 화면 안으로 와요 🙈' : game.phase === 'go' ? c.tip : ex.howto,
     };
   });
   const key = JSON.stringify([timer, game.left < 10 && game.phase === 'go', rows]);

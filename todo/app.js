@@ -340,7 +340,6 @@
   const dow = (s) => parse(s).getDay();
   const isWeekend = (s) => !!s && (dow(s) === 0 || dow(s) === 6);
   const monday = (s) => addDays(s, -((dow(s) + 6) % 7));
-  const endMs = (s) => parse(addDays(s, 1)).getTime();
   const isBookText = (t) => /책\s*읽|독서/.test(t);
   const rand = (a) => a[Math.floor(Math.random() * a.length)];
   const animalName = (e) => (ANIMALS.find((a) => a[0] === e) || [e, '스티커'])[1];
@@ -348,19 +347,26 @@
   const bookCount = () => Object.keys(fun.bstick).length;
 
   // 그날 할 일을 그날 안에 모두 끝냈는지 (패스한 날은 아님)
+  // 늦게 체크해도 바로 다음 날 밤 12시 전까지는 인정한다.
+  const lateEnd = (d) => parse(addDays(d, 2)).getTime();
   function dayComplete(d) {
     if (fun.passes[d]) return false;
     const its = items.filter((x) => x.date === d);
-    return its.length > 0 && its.every((x) => x.done && x.doneAt < endMs(d));
+    return its.length > 0 && its.every((x) => x.done && x.doneAt < lateEnd(d)); // 다음 날까지 체크하면 인정
   }
   function pickAnimal() {
     const have = new Set(Object.values(fun.stickers));
     const fresh = ANIMALS.filter((a) => !have.has(a[0]));
     return (fresh.length && Math.random() < 0.6 ? rand(fresh) : rand(ANIMALS))[0];
   }
-  // 오늘과 앞날만 다시 계산한다. 지난 날 스티커는 그대로 둔다 (늦게 끝내도 못 받고, 받은 건 안 사라짐).
+  // 오늘과 앞날만 다시 계산한다. 지난 날 스티커는 빼지 않는다 (받은 건 안 사라짐).
+  // 지난 날도 다음 날까지 다 체크했으면 스티커를 채워 준다.
   function syncStickers() {
     const t = today(), earned = [];
+    new Set(items.map((x) => x.date).filter((d) => d && d < t && d >= fun.since)).forEach((d) => {
+      if (!fun.stickers[d] && dayComplete(d)) { fun.stickers[d] = pickAnimal(); earned.push(d); }
+    });
+    fun.books.forEach((b) => { if (b.date && b.date < t && b.date >= addDays(t, -1) && !fun.bstick[b.date]) fun.bstick[b.date] = rand(BOOKS); });
     new Set([...items.map((x) => x.date), ...Object.keys(fun.stickers)].filter((d) => d && d >= t)).forEach((d) => {
       const c = dayComplete(d);
       if (c && !fun.stickers[d]) { fun.stickers[d] = pickAnimal(); earned.push(d); }
@@ -443,6 +449,15 @@
       h = `<div class="passed"><span>⏸ 패스한 날이에요 · ${esc(fun.passes[sel])}</span>${sel >= today() ? '<button type="button" data-act="unpass">패스 취소</button>' : ''}</div>`;
     } else if (fun.on && sel && !isWeekend(sel) && sel >= today()) {
       h = '<button type="button" class="passbtn" data-act="pass">⏸ 이날은 패스 (공휴일·아픈 날)</button>';
+    } else if (fun.on && sel && dayState(sel) === 'no' && !isWeekend(sel)) {
+      // 지난 날 ❌ 이유를 알려 준다.
+      const its = items.filter((x) => x.date === sel);
+      const left = its.filter((x) => !x.done).length;
+      const late = its.filter((x) => x.done && x.doneAt >= lateEnd(sel)).length;
+      const can = sel === addDays(today(), -1);
+      const why = !its.length ? '이날은 적힌 할 일이 없었어요'
+        : [left ? `안 끝낸 일이 ${left}개 있어요` : '', late ? `다음 날이 지나서 체크한 일이 ${late}개 있어요` : '', can ? '오늘 안에 다 체크하면 받아요' : ''].filter(Boolean).join(' · ');
+      h = `<div class="passed nogo"><span>❌ 스티커를 못 받은 날 · ${why}</span></div>`;
     }
     $('passArea').innerHTML = h;
   }
@@ -775,6 +790,7 @@
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
+  if (fun.on) syncStickers();
   applyFun();
   render();
 })();

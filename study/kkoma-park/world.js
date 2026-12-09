@@ -8,10 +8,17 @@ import { drawChar, loadChars, charsReady, cleanLook, jobEmoji, drawPet, CW, CH }
 import { buildBuilding, texMat, windowAt, doorAt, emblem } from './buildings.js';
 import { SUBJECTS, SUBJECT, STAMPS_TO_FLY } from './content.js';
 import { ISLANDS, ISLAND, BRIDGES, SLOTS, LOTS, PLAYGROUND, ROADS, walkable, islandAt, shoreR, shorePoints } from './islands.js';
+import { buildCoaster, nearTrack } from './coaster.js';
+import { buildViking, VIKING } from './viking.js';
+import { buildWheel, WHEEL } from './wheel.js';
+import { buildCarousel, CAROUSEL } from './carousel.js';
+import { buildDrop, DROP } from './drop.js';
+import { buildBumper, BUMPER } from './bumper.js';
+import { giftFx, attachGifts, tickGifts, giftEmote, buildMiniCoaster } from './giftfx.js';
 
 // ---------- 장소 ----------
 export const AREAS = {
-  plaza: { cx: 0, cz: 0, hw: 132, hd: 100, cam: [0, 21, 21], spec: [0, 64, 56], follow: 1, ahead: 3 },
+  plaza: { cx: 0, cz: 0, hw: 152, hd: 120, cam: [0, 21, 21], spec: [0, 64, 56], follow: 1, ahead: 3 },
   balloon: { cx: -900, cz: 0, hw: 13, hd: 9, cam: [0, 16, 15], spec: [0, 21, 19], follow: 0.45 },
 };
 SUBJECTS.forEach((s, i) => { AREAS[`zone:${s.id}`] = { cx: 900 + i * 80, cz: 0, hw: 12, hd: 8, cam: [0, 15, 15], spec: [0, 19, 18], follow: 0.35, subj: s.id }; });
@@ -313,19 +320,22 @@ function mergeBaked(meshes) {
 function label(name, me) {
   return makeSprite([name], 0.55, { size: 72, bg: me ? '#5b4bff' : '#ffffff', fg: me ? '#fff' : '#2a1a0e', pad: 16, radius: 26, border: me ? '#2a1d8f' : BROWN });
 }
-function setBadge(av, keys) {
+// 이름표 위 배지: 열기구로 탈출한 횟수와 모은 열쇠
+function setBadge(av, keys, flights = 0) {
   const u = av.userData;
   if (u.badge) { av.remove(u.badge); u.badge.material.map?.dispose(); u.badge = null; }
-  if (!keys) return;
-  u.badge = makeSprite([`🗝️${keys}`], 0.34, { size: 40, bg: '#ffd36b', pad: 8, radius: 14 });
-  u.badge.position.y = CHAR_H + 0.9;
+  if (!keys && !flights) return;
+  const lines = [flights ? `🎈 열기구 ${flights}회 탈출` : '', keys ? `🗝️${keys}` : ''].filter(Boolean);
+  u.badge = makeSprite(lines, 0.36 * lines.length, { size: 44, bg: flights ? '#ffe0ec' : '#ffd36b', border: flights ? '#e2558f' : undefined, pad: 8, radius: 14 });
+  u.badge.position.y = CHAR_H + 0.72 + 0.18 * lines.length + (u.lift || 0);
   av.add(u.badge);
 }
 export function emoteOn(av, emoji) {
   const u = av.userData;
   if (u.bubble) av.remove(u.bubble);
   u.bubble = makeSprite([emoji], 0.8, { size: 80, pad: 10, radius: 30 });
-  u.bubble.position.y = CHAR_H + 1.2;
+  u.bubble.position.y = CHAR_H + 1.2 + (u.lift || 0);
+  giftEmote(av);
   u.bubbleT = 2.6;
   av.add(u.bubble);
 }
@@ -393,6 +403,7 @@ function makeCharacter(look, name, me) {
   lb.position.y = CHAR_H + 0.36;
   root.add(lb);
   root.userData = { body, label: lb, petIds: body.userData.look.pets || [], pets: [], bubble: null, bubbleT: 0 };
+  attachGifts(root, body.userData.look.gift, je ? `${je} ${name}` : name, CHAR_H);
   return root;
 }
 // 그림은 바라보는 방향과 상관없이 늘 똑바로 (Sprite 는 부모의 돌기를 따르지 않는다)
@@ -420,6 +431,7 @@ export class World {
     canvas.addEventListener('webglcontextrestored', () => clearTimeout(this.lostT));
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
+    giftFx.bind(this.scene);
     this.scene.background = canvasTex((x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#7cc8ff'); g.addColorStop(0.7, '#d4f0ff'); g.addColorStop(1, '#eafaff'); x.fillStyle = g; x.fillRect(0, 0, w, h); }, 4, 256);
     this.scene.fog = new THREE.Fog('#d9f2ff', 110, 260);
     this.camera = new THREE.PerspectiveCamera(48, 1, 0.5, 400);
@@ -460,7 +472,7 @@ export class World {
     this.onZoom = () => {};
 
     this.buildVillage();
-    SUBJECTS.forEach((s) => this.buildZone(s));
+    SUBJECTS.forEach((s) => { if (!s.noZone) this.buildZone(s); });
     this.buildBalloonField();
     this.finishNature();
     this.scene.traverse((o) => { if (o.isMesh && !o.userData.outline) { o.receiveShadow = true; if (!o.userData.flat) o.castShadow = true; } });
@@ -735,7 +747,7 @@ export class World {
   // ---------- 만남의 분수 광장 ----------
   // ---------- 섬 마을의 땅: 섬(잔디·모래톱)과 길만 그리고, 바다는 비워 둔다 ----------
   villageGround() {
-    const S = 276; const TEX = LIGHT ? 1024 : 2048; const k = TEX / S; const rand = seeded(11);
+    const S = 312; const TEX = LIGHT ? 1024 : 2048; const k = TEX / S; const rand = seeded(11);
     const c = document.createElement('canvas'); c.width = c.height = TEX; const g = c.getContext('2d');
     const P2 = (x, z) => [(x + S / 2) * k, (z + S / 2) * k];
     const poly = (pts) => { g.beginPath(); pts.forEach(([x, z], i) => { const [px, pz] = P2(x, z); if (i) g.lineTo(px, pz); else g.moveTo(px, pz); }); g.closePath(); };
@@ -850,7 +862,7 @@ export class World {
 
   // ---------- 작은 지도 (마을에서만) ----------
   // 지도 한 칸 = 마을 108m 네모. 바탕은 땅 그림을 줄여 쓰고, 건물은 그림 글자로.
-  static MAP_R = 136;
+  static MAP_R = 152;
   mapXY(x, z, W) { const R = World.MAP_R; return [((x + R) / (2 * R)) * W, ((z + R) / (2 * R)) * W]; }
   mapBase(W) {
     if (this._mapBase?.width === W) return this._mapBase;
@@ -993,23 +1005,38 @@ export class World {
     }
 
     // 나무다리 (가운데 섬 ↔ 바깥 섬)
-    for (const { box: [x0, z0, x1, z1] } of BRIDGES) {
+    const RAINBOW = ['#ff5a5a', '#ff9f43', '#ffd23f', '#5cd65c', '#48b4e8', '#5b6cff', '#b06cf0'];
+    for (const { box: [x0, z0, x1, z1], rainbow } of BRIDGES) {
       const alongZ = (z1 - z0) > (x1 - x0); const len = alongZ ? z1 - z0 : x1 - x0; const wid = alongZ ? x1 - x0 : z1 - z0;
       const mx = (x0 + x1) / 2; const mz = (z0 + z1) / 2;
       const grp = new THREE.Group(); grp.position.set(mx, 0, mz); if (!alongZ) grp.rotation.y = Math.PI / 2; this.add(grp);
-      for (let i = 0; i < Math.floor(len / 0.7); i++) grp.add(at(part(box(wid + 0.6, 0.22, 0.6), i % 2 ? '#c98a52' : '#b97a44', { t: 0.015 }), 0, -0.09, -len / 2 + 0.35 + i * 0.7));
+      for (let i = 0; i < Math.floor(len / 0.7); i++) grp.add(at(part(box(wid + 0.6, 0.22, 0.6), rainbow ? RAINBOW[Math.floor(i / 3) % 7] : i % 2 ? '#c98a52' : '#b97a44', { t: 0.015 }), 0, -0.09, -len / 2 + 0.35 + i * 0.7));
       for (const s of [-1, 1]) {
         for (let zz = -len / 2; zz <= len / 2 + 0.01; zz += len / Math.round(len / 3)) { grp.add(at(part(box(0.3, 1.2, 0.3), '#7a4a24', { t: 0.02 }), s * (wid / 2 + 0.25), 0.5, zz)); grp.add(at(part(cyl(0.22, 0.22, 1.6, 8), '#6b4226', { t: 0.02 }), s * (wid / 2 + 0.25), -0.9, zz)); }
-        grp.add(at(part(box(0.18, 0.18, len), '#a8743e', { t: 0.015 }), s * (wid / 2 + 0.25), 1.05, 0));
+        grp.add(at(part(box(0.18, 0.18, len), rainbow ? '#ffffff' : '#a8743e', { t: 0.015 }), s * (wid / 2 + 0.25), 1.05, 0));
       }
+      // 무지개 다리: 머리 위로 무지개 아치 세 개
+      if (rainbow) for (const zz of [-len / 2 + 3, 0, len / 2 - 3]) RAINBOW.forEach((c, k) => { const r = 4.6 - k * 0.28; const arc = new THREE.Mesh(new THREE.TorusGeometry(r, 0.15, 6, 24, Math.PI), toon(c)); arc.position.set(0, 0.2, zz); grp.add(arc); });
+    }
+    // 옆 섬 다리: 양쪽 끝에 "건너면 ○○ 섬" 알림판
+    for (const { box: [x0, z0, x1, z1], link } of BRIDGES) {
+      if (!link) continue;
+      const alongZ = (z1 - z0) > (x1 - x0);
+      link.forEach((id, k) => {
+        const other = ISLAND[link[1 - k]]; const ex = alongZ ? x1 + 0.9 : (k ? x1 - 2.5 : x0 + 2.5); const ez = alongZ ? (k ? z1 - 2.5 : z0 + 2.5) : z1 + 0.9;
+        this.P(box(0.25, 2.2, 0.25), '#7a4a24', ex, 1.1, ez, { t: 0.02 });
+        const sg = makeSprite([`🌉 ${other.emoji} ${other.name}`], 0.95, { size: 52, bg: other.color, fg: '#fff' }); sg.position.set(ex, 2.75, ez); this.add(sg);
+        this.addObstacle(area, { x: ex, z: ez, r: 0.3 });
+      });
     }
     // 섬 입구 문과 섬 이름 (다리가 닿는 곳)
     this.islandLabels = {};
     for (const isl of ISLANDS) {
       if (isl.id === 'hub') continue;
       const br = BRIDGES.find((b) => b.to === isl.id); const [x0, z0, x1, z1] = br.box;
-      const gx = isl.cx === 0 ? 0 : (isl.cx < 0 ? x0 + 1.5 : x1 - 1.5); const gz = isl.cx !== 0 ? 0 : (isl.cz < 0 ? z0 + 1.5 : z1 - 1.5);
-      const across = isl.cx === 0; // 다리가 남북이면 문 기둥은 동서로
+      const across = (z1 - z0) > (x1 - x0); // 다리가 남북이면 문 기둥은 동서로
+      const mx = (x0 + x1) / 2; const mz = (z0 + z1) / 2;
+      const gx = across ? mx : (isl.cx < mx ? x0 + 1.5 : x1 - 1.5); const gz = !across ? mz : (isl.cz < mz ? z0 + 1.5 : z1 - 1.5);
       for (const s of [-1, 1]) { const px = across ? gx + s * 3.6 : gx; const pz = across ? gz : gz + s * 3.6; this.P(box(0.5, 4.2, 0.5), '#8d5a34', px, 2.1, pz, { t: 0.03 }); this.P(sph(0.42, 10, 8), isl.color, px, 4.4, pz); this.addObstacle(area, { x: px, z: pz, r: 0.5 }); }
       const beam = this.P(box(across ? 8 : 0.4, 0.45, across ? 0.4 : 8), '#a8743e', gx, 3.9, gz, { t: 0.03 }); void beam;
       const gs = makeSprite([`${isl.emoji} ${isl.name}`], 1.5, { size: 64, bg: isl.color, fg: '#fff' }); gs.position.set(gx, 5.2, gz); this.add(gs);
@@ -1060,10 +1087,33 @@ export class World {
     this.vBench(-75, 31, 0); this.vBench(75, 31, 0); this.vBench(-8, -48, Math.PI); this.vBench(8, 80, 0);
     for (const [x, z, s2] of [[-100, 10, 1.2], [100, -18, 1.1], [-60, -84, 1], [62, 86, 1.1], [-14, 88, 0.9], [96, 22, 0.8]]) { if (!walkable(x, z)) continue; this.P(new THREE.DodecahedronGeometry(0.9 * s2, 0), '#b8b1a4', x, 0.5 * s2, z, { t: 0.04 }); this.addObstacle(area, { x, z, r: 0.8 * s2 }); }
 
+    // 🎡 놀이동산 섬: 번개 롤러코스터·매표소
+    this.coasterBuilt = buildCoaster(this, area, (x, z) => !!islandAt(x, z, 0.03));
+    this.vikingBuilt = buildViking(this, area, (x, z) => !!islandAt(x, z, 0.03));
+    this.wheelBuilt = buildWheel(this, area);
+    this.bumperBuilt = buildBumper(this, area);
+    this.carouselBuilt = buildCarousel(this, area);
+    this.dropBuilt = buildDrop(this, area);
+    // 🪧 범퍼카 가는 길 표지판: 나무 화살표가 진짜 방향을 가리킨다 (화면을 돌려도 맞게)
+    const wayPost = (x, z, tx, tz, lines = ['🚗 범퍼카']) => {
+      this.P(box(0.18, 2.6, 0.18), '#7a4a24', x, 1.3, z); this.addObstacle(area, { x, z, r: 0.3 });
+      const g = new THREE.Group(); g.position.set(x, 2.05, z); g.rotation.y = Math.atan2(-(tz - z), tx - x); this.add(g);
+      g.add(at(part(box(1.7, 0.5, 0.14), '#38a6ff'), 0.85, 0, 0));
+      const head = at(part(new THREE.ConeGeometry(0.42, 0.6, 4), '#38a6ff'), 1.98, 0, 0); head.rotation.z = -Math.PI / 2; g.add(head);
+      const t = makeSprite(lines, 0.7 * lines.length, { size: 48, bg: '#ffffff' }); t.position.set(x, 2.75 + 0.35 * lines.length, z); this.add(t);
+    };
+    const both = ['🚗 범퍼카', '🎠 회전목마'];
+    wayPost(106.4, -79.4, 112.6, -84, both); wayPost(111.3, -93.2, 118.6, -95, both); wayPost(116.9, -97.4, 119.2, -88, ['🎠 회전목마']); wayPost(121.0, -103.3, 124.3, -106.3, ['🗼 자이로드롭']);
     // 나무: 섬 안쪽, 길·건물·광장·빈 땅을 피해서
     const free = (x, z, pad = 2.6) => {
       const isl = islandAt(x, z, 0.1); if (!isl) return false;
+      if (isl.id === 'fun' && (islandAt(x, z, 0.22)?.id === 'fun' || nearTrack(x, z, 4))) return false; // 놀이동산은 놀이기구 자리
       if (Math.hypot(x / 10, z / 9) < 1) return false;
+      if (Math.abs(x - VIKING.x) < 10 && Math.abs(z - VIKING.z) < 7) return false;
+      if (Math.abs(x - WHEEL.x) < 10 && Math.abs(z - WHEEL.z) < 6) return false;
+      if (Math.hypot(x - CAROUSEL.x, z - CAROUSEL.z) < 8) return false;
+      if (Math.hypot(x - DROP.x, z - DROP.z) < 6) return false;
+      if (Math.abs(x - BUMPER.x) < BUMPER.w / 2 + 3 && Math.abs(z - BUMPER.z) < BUMPER.d / 2 + 3) return false;
       if (Math.hypot(x - BALLOON_HILL.x, z - BALLOON_HILL.z) < 8.5) return false;
       for (const [id, b] of Object.entries(blds)) { const [bx, bz] = SLOTS[id]; const w2 = b.userData.w / 2 + 1.8; if (Math.abs(x - bx) < w2 && z - bz > -b.userData.d / 2 - 2 && z - bz < Math.max(b.userData.door[1] + 2.5, b.userData.front + 1.5)) return false; }
       for (const lot of LOTS) if (Math.abs(x - lot.x) < 7 && Math.abs(z - lot.z) < 6.5) return false;
@@ -1080,8 +1130,8 @@ export class World {
     }
     this.butterflies(area, 12);
     // 하늘의 구름과 바다의 작은 배
-    for (let i = 0; i < 9; i++) { const cl = new THREE.Group(); for (let k = 0; k < 4; k++) { const s2 = at(part(sph(1.4 + rand() * 0.8, 12, 9), '#ffffff', { t: 0.06 }), k * 1.6 - 2.4, rand() * 0.5, 0); s2.scale.y = 0.7; cl.add(s2); } cl.position.set(-110 + i * 27, 18 + rand() * 5, -100 + rand() * 40); cl.userData.keep = true; cl.traverse((m) => { m.userData.flat = true; }); this.add(cl); this.clouds.push({ g: cl, x0: cl.position.x, sp: 0.3 + rand() * 0.4, area }); }
-    for (const [x, z, ry, c] of [[-40, -30, 0.6, '#ff6b8b'], [44, 34, -0.4, '#48b4e8'], [-44, 38, 2.2, '#ffd23f'], [112, -40, 1.1, '#ff9f43']]) { const bt = new THREE.Group(); bt.add(at(part(box(1.6, 0.6, 3.4), '#ffffff', { t: 0.03 }), 0, 0, 0)); bt.add(at(part(cyl(0.06, 0.06, 2.6, 6), '#7a4a24'), 0, 1.4, 0)); const sail = at(part(new THREE.ConeGeometry(1.0, 2.2, 3), c, { t: 0.02 }), 0.1, 1.6, 0.3); sail.scale.z = 0.25; bt.add(sail); bt.position.set(x, -0.5, z); bt.rotation.y = ry; this.add(bt); this.bob(bt, 0.12, 1.3); }
+    for (let i = 0; i < 9; i++) { const cl = new THREE.Group(); for (let k = 0; k < 4; k++) { const s2 = at(part(sph(1.4 + rand() * 0.8, 12, 9), '#ffffff', { t: 0.06 }), k * 1.6 - 2.4, rand() * 0.5, 0); s2.scale.y = 0.7; cl.add(s2); } cl.position.set(-110 + i * 24, 18 + rand() * 5, -100 + rand() * 40); cl.userData.keep = true; cl.traverse((m) => { m.userData.flat = true; }); this.add(cl); this.clouds.push({ g: cl, x0: cl.position.x, sp: 0.3 + rand() * 0.4, area }); }
+    for (const [x, z, ry, c] of [[-40, -30, 0.6, '#ff6b8b'], [44, 34, -0.4, '#48b4e8'], [-44, 38, 2.2, '#ffd23f'], [132, -48, 1.1, '#ff9f43']]) { const bt = new THREE.Group(); bt.add(at(part(box(1.6, 0.6, 3.4), '#ffffff', { t: 0.03 }), 0, 0, 0)); bt.add(at(part(cyl(0.06, 0.06, 2.6, 6), '#7a4a24'), 0, 1.4, 0)); const sail = at(part(new THREE.ConeGeometry(1.0, 2.2, 3), c, { t: 0.02 }), 0.1, 1.6, 0.3); sail.scale.z = 0.25; bt.add(sail); bt.position.set(x, -0.5, z); bt.rotation.y = ry; this.add(bt); this.bob(bt, 0.12, 1.3); }
   }
 
   // ---------- 🛝 놀이터: 그네·시소·미끄럼틀·회전 놀이·트램펄린 (문제 없이 그냥 타며 논다) ----------
@@ -1425,16 +1475,16 @@ export class World {
   }
 
   // ---------- 내 캐릭터 ----------
-  setPlayer(name, look, keys = 0) {
+  setPlayer(name, look, keys = 0, flights = 0) {
     if (this.player) { this.scene.remove(this.player); this.eachPet(this.player, (p) => this.scene.remove(p)); }
     this.player = makeCharacter(look, name, true);
     this.player.position.copy(this.pos);
     this.player.rotation.y = this.rot;
     this.add(this.player);
     this.attachPet(this.player);
-    setBadge(this.player, keys);
+    setBadge(this.player, keys, flights);
   }
-  setPlayerKeys(keys) { if (this.player) setBadge(this.player, keys); }
+  setPlayerKeys(keys, flights = 0) { if (this.player) setBadge(this.player, keys, flights); }
   emote(emoji) { if (this.player) emoteOn(this.player, emoji); }
   attachPet(av) {
     av.userData.pets = (av.userData.petIds || []).map((id, i) => {
@@ -1443,6 +1493,11 @@ export class World {
       pet.userData.slot = i;
       this.add(pet); return pet;
     }).filter(Boolean);
+    // 💎 꼬마 코스터: 같이 다니는 친구 줄 맨 뒤에
+    if (av.userData.gift?.follow === 'minicoaster') {
+      const mc = buildMiniCoaster(); mc.userData.slot = av.userData.pets.length;
+      mc.position.copy(av.position).add(new THREE.Vector3(0, 0, 1.2)); this.add(mc); av.userData.pets.push(mc);
+    }
   }
   // 같이 다니는 친구들을 한꺼번에 (지우기·옮기기·보이기)
   eachPet(av, f) { for (const p of av?.userData.pets || []) f(p); }
@@ -1453,7 +1508,7 @@ export class World {
     if (this.overview) this.setOverview(false);
     if (this.riding) this.stopRide();
     this.vy = null; this.h = 0;
-    this.area = area;
+    this.area = area; this.pan = null;
     const p = spawn || (area === 'plaza' ? PLAZA_SPAWN : { x: a.cx - a.hw + 4.5, z: a.cz + (area === 'balloon' ? 5 : 3.5) });
     this.pos.set(p.x + (Math.random() - 0.5) * 2.4, 0, p.z + (Math.random() - 0.5) * 2);
     this.collide(area, this.pos);
@@ -1466,6 +1521,9 @@ export class World {
     this.snapCamera = true;
     this.onArea(area);
   }
+  // 내 캐릭터 그림을 앞모습/뒷모습으로 (롤러코스터 기념사진 등)
+  paperView(v) { if (this.player?.userData.body) setPaperView(this.player.userData.body, v); }
+  paperViewOf(av, v) { if (av?.userData.body) setPaperView(av.userData.body, v); }
   // 땅 위 한 점이 화면(캔버스)의 어디에 보이는지
   project(x, y, z) {
     const v = new THREE.Vector3(x, y, z).project(this.camera);
@@ -1488,7 +1546,7 @@ export class World {
   stationPos(area, i) { const st = this.stations[area]?.[i]; return st ? st.group.position : null; }
 
   // ---------- 친구들 ----------
-  upsertRemote(id, name, look, keys = 0) {
+  upsertRemote(id, name, look, keys = 0, flights = 0) {
     let r = this.remotes.get(id);
     const lk = JSON.stringify(look || {});
     if (r && (r.name !== name || r.lk !== lk)) { this.removeRemote(id); r = null; }
@@ -1498,7 +1556,7 @@ export class World {
       r = { av, name, lk, tx: 0, tz: 0, tr: 0, area: 'plaza', keys: -1, seen: false };
       this.remotes.set(id, r);
     }
-    if (r.keys !== keys) { r.keys = keys; setBadge(r.av, keys); }
+    if (r.keys !== keys || r.flights !== flights) { r.keys = keys; r.flights = flights; setBadge(r.av, keys, flights); }
     return r;
   }
   moveRemote(id, x, z, rot, area, y = 0, pose = '') {
@@ -1584,23 +1642,26 @@ export class World {
       if (pinch && touches.size === 2) { const [a, b] = [...touches.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (d > 10) this.setZoom(pinch.z * (pinch.d / d)); }
     });
     const lift = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
-    this.canvas.addEventListener('pointercancel', (e) => { lift(e); this.steer = null; clearTimeout(this.steerT); down = null; });
+    this.canvas.addEventListener('pointercancel', (e) => { lift(e); this.steer = null; this.hold = null; clearTimeout(this.steerT); down = null; });
     this.canvas.addEventListener('pointerdown', (e) => {
-      if (touches.size !== 1) { this.steer = null; clearTimeout(this.steerT); return; }
+      if (touches.size !== 1) { this.steer = null; this.hold = null; clearTimeout(this.steerT); return; }
       down = { x: e.clientX, y: e.clientY };
-      // 화면을 꾹 누르고 있으면(0.2초) 손가락 쪽으로 걷는다. 짧게 톡 누르면 그곳으로 걸어가거나 연다
+      // 톡: 그곳으로 걸어가거나 연다
+      // 꾹 누르고 있기: 손가락 쪽으로 계속 걸어간다 (누른 채 손가락을 옮기면 방향이 바뀐다)
+      // 바로 쓱 밀기: 지도를 손으로 잡아끄는 것처럼 둘러본다 (캐릭터는 제자리)
       clearTimeout(this.steerT);
-      this.steerT = setTimeout(() => { if (down && touches.size === 1 && this.view === 'normal') this.steer = { x: down.x, y: down.y }; }, 200);
+      this.steerT = setTimeout(() => { if (down && touches.size === 1 && !this.steer && this.view === 'normal' && !this.spectating) this.hold = { x: down.x, y: down.y }; }, 260);
     });
     this.canvas.addEventListener('pointermove', (e) => {
       if (!down || touches.size !== 1) return;
-      if (this.steer) { this.steer.x = e.clientX; this.steer.y = e.clientY; return; }
-      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14 && this.view === 'normal') { clearTimeout(this.steerT); this.steer = { x: e.clientX, y: e.clientY }; }
+      if (this.hold) { this.hold.x = e.clientX; this.hold.y = e.clientY; return; }
+      if (this.steer) { this.panBy(this.steer.x, this.steer.y, e.clientX, e.clientY); this.steer.x = e.clientX; this.steer.y = e.clientY; return; }
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14 && this.view === 'normal') { clearTimeout(this.steerT); this.steer = { x: e.clientX, y: e.clientY, sx: down.x, sy: down.y }; this.panBy(down.x, down.y, e.clientX, e.clientY); }
     });
     this.canvas.addEventListener('pointerup', (e) => {
       const wasPinch = touches.size >= 2 || pinch;
       clearTimeout(this.steerT);
-      if (this.steer) { this.steer = null; lift(e); down = null; return; }
+      if (this.steer || this.hold) { this.steer = null; this.hold = null; lift(e); down = null; return; }
       lift(e);
       if (wasPinch) { down = null; return; }
       if (!down || this.spectating || this.frozen || this.paused || this.flying) return;
@@ -1636,13 +1697,50 @@ export class World {
       if (fh) this.walkTo(fh.point.x, fh.point.z, null);
     });
   }
+  // 화면의 한 점 아래 땅 (높이 0)
+  groundAt(px, py) {
+    const rect = this.canvas.getBoundingClientRect();
+    this.panRay ||= new THREE.Raycaster(); this.panPlane ||= new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    this.panRay.setFromCamera(new THREE.Vector2(((px - rect.left) / rect.width) * 2 - 1, -((py - rect.top) / rect.height) * 2 + 1), this.camera);
+    return this.panRay.ray.intersectPlane(this.panPlane, new THREE.Vector3());
+  }
+  // 손가락 아래 땅이 손가락을 따라오도록 보는 곳을 옮긴다 (지도 앱처럼)
+  panBy(x0, y0, x1, y1) {
+    const g0 = this.groundAt(x0, y0); const g1 = this.groundAt(x1, y1);
+    if (!g0 || !g1) return;
+    if (!this.pan) { this.pan = { x: 0, z: 0 }; this.panLast = { x: this.pos.x, z: this.pos.z }; }
+    this.recenter = false;
+    const p = this.pan;
+    p.x += g0.x - g1.x; p.z += g0.z - g1.z;
+    const R = this.area === 'plaza' ? 60 : 8; const d = Math.hypot(p.x, p.z);
+    if (d > R) { p.x *= R / d; p.z *= R / d; }
+  }
+  // 둘러본 화면:
+  // - 캐릭터가 화면 가운데 쪽으로 걸어가면 화면은 가만히 (가운데에 오면 다시 평소처럼 따라간다)
+  // - 가운데에서 멀어지는 쪽으로 걸어가 바깥쪽에 닿으면 화면이 캐릭터보다 빠르게 부드럽게 미끄러져 캐릭터를 가운데로 데려온다
+  keepInView(mx, mz, dt) {
+    const p = this.pan; const dx = -p.x; const dz = -p.z; // 화면 가운데에서 본 캐릭터 위치
+    if (Math.hypot(dx, dz) < 0.6) { this.pan = null; this.panLast = null; this.recenter = false; return; }
+    const moving = Math.hypot(mx, mz) > 1e-4;
+    if (moving) {
+      const g = (nx, ny) => { this.panRay.setFromCamera(new THREE.Vector2(nx, ny), this.camera); return this.panRay.ray.intersectPlane(this.panPlane, new THREE.Vector3()); };
+      const c0 = g(0, 0); const xr = g(0.45, 0); const zt = g(0, 0.3); const zb = g(0, -0.4);
+      if (c0 && xr && zt && zb) {
+        const ex = xr.x - c0.x;
+        const out = Math.abs(dx) > ex || dz < zt.z - c0.z || dz > zb.z - c0.z;
+        const away = mx * dx + mz * dz > 0;
+        if (out && away) this.recenter = true; else if (!away) this.recenter = false;
+      }
+    }
+    if (this.recenter) { const k = Math.exp(-dt * 2.4); p.x *= k; p.z *= k; }
+  }
   // 보기: 'normal'(내 캐릭터 따라가기) · 'all'(섬 전체) · 섬 id(그 섬만)
   get overview() { return this.view !== 'normal'; }
   setOverview(on) { this.setView(on ? 'all' : 'normal'); }
   setView(v) {
     if (v !== 'normal' && (this.area !== 'plaza' || this.spectating)) v = 'normal';
     if (v === this.view) return;
-    this.view = v;
+    this.view = v; this.pan = null;
     const on = v !== 'normal';
     const D = this.viewDist(v);
     // 섬 하나를 볼 때는 건물 이름표를 건물 위로 크게, 섬 전체를 볼 때는 섬 이름표만
@@ -1801,6 +1899,8 @@ export class World {
     if (!document.hidden) this.adapt(raw);
     const dt = Math.min(0.05, raw);
     this.time += dt;
+    // 다른 놀이(퀴즈 레이싱 등)가 화면을 빌려 쓰는 중
+    if (this.external) { this.external.frame(dt); return; }
     const T = this.time;
     if (this.player && !this.spectating && !this.flying) {
       let ix = this.input.x; let iz = this.input.z;
@@ -1809,12 +1909,10 @@ export class World {
       if (K.has('arrowright') || K.has('d')) ix += 1;
       if (K.has('arrowup') || K.has('w')) iz -= 1;
       if (K.has('arrowdown') || K.has('s')) iz += 1;
-      if (this.steer && !this.spectating) {
-        const rect = this.canvas.getBoundingClientRect();
-        this.steerRay ||= new THREE.Raycaster(); this.steerPlane ||= new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-        this.steerRay.setFromCamera(new THREE.Vector2(((this.steer.x - rect.left) / rect.width) * 2 - 1, -((this.steer.y - rect.top) / rect.height) * 2 + 1), this.camera);
-        const hit = this.steerRay.ray.intersectPlane(this.steerPlane, new THREE.Vector3());
-        if (hit) { const dx = hit.x - this.pos.x; const dz = hit.z - this.pos.z; const d = Math.hypot(dx, dz); if (d > 0.5) { ix += dx / d; iz += dz / d; this.target = null; this.pending = null; } }
+      // 꾹 누르고 있으면 손가락 아래 땅 쪽으로 계속 걸어간다
+      if (this.hold) {
+        const g = this.groundAt(this.hold.x, this.hold.y);
+        if (g) { const dx = g.x - this.pos.x; const dz = g.z - this.pos.z; const d = Math.hypot(dx, dz); if (d > 0.5) { ix += dx / d; iz += dz / d; this.target = null; this.pending = null; } }
       }
       if ((ix || iz) && this.view !== 'normal') this.setView('normal');
       if (this.frozen || this.paused) { ix = 0; iz = 0; this.target = null; }
@@ -1873,7 +1971,7 @@ export class World {
     }
     if (this.player) {
       const u = this.player.userData;
-      if (u.bubble) { u.bubbleT -= dt; u.bubble.position.y = 3.1 + Math.sin(T * 5) * 0.05; if (u.bubbleT <= 0) { this.player.remove(u.bubble); u.bubble = null; } }
+      if (u.bubble) { u.bubbleT -= dt; u.bubble.position.y = 3.1 + (u.lift || 0) + Math.sin(T * 5) * 0.05; if (u.bubbleT <= 0) { this.player.remove(u.bubble); u.bubble = null; } }
     }
 
     // 열기구 날아오르기
@@ -1889,6 +1987,8 @@ export class World {
     }
 
     this.tickGuide(dt, T);
+    if (this.player) tickGifts(this.player, dt, T, !!this.moving, this.camYaw || 0, CHAR_H);
+    giftFx.update(dt);
 
     // 친구들
     for (const r of this.remotes.values()) {
@@ -1899,8 +1999,9 @@ export class World {
       r.av.rotation.y += diff * k;
       const mv = Math.hypot(dx, dz) > 0.05;
       animatePaper(r.av.userData.body, r.av, mv, dt, T, this.camYaw || 0);
-      r.av.visible = r.seen;
+      r.av.visible = r.seen && r.area !== 'zone:race'; // 경주 중인 친구는 경주 화면에만
       this.followPet(r.av, dt, mv);
+      tickGifts(r.av, dt, T, mv, this.camYaw || 0, CHAR_H);
       const u = r.av.userData;
       if (u.bubble) { u.bubbleT -= dt; if (u.bubbleT <= 0) { r.av.remove(u.bubble); u.bubble = null; } }
     }
@@ -1948,11 +2049,20 @@ export class World {
       const f = a.follow ?? 1;
       look = new THREE.Vector3(a.cx + (this.pos.x - a.cx) * f, 0.8, a.cz + (this.pos.z - a.cz) * f - (a.ahead ?? (f === 1 ? 4 : 1)));
       off = a.cam;
+      // 화면을 끌어 지도를 둘러보는 중이면 그만큼 옮겨서 본다
+      // 둘러본 화면은 그대로 두고, 캐릭터가 화면 가장자리에 가까워질 때만 살살 따라간다
+      if (this.pan) {
+        const pl = this.panLast; const mx = pl ? this.pos.x - pl.x : 0; const mz = pl ? this.pos.z - pl.z : 0;
+        this.pan.x -= mx; this.pan.z -= mz;
+        this.panLast = { x: this.pos.x, z: this.pos.z };
+        if (this.steer) this.recenter = false; else this.keepInView(mx, mz, dt);
+        if (this.pan) { look.x += this.pan.x; look.z += this.pan.z; }
+      }
     }
     const k = (this.view !== 'normal' || this.spectating === 'plaza') && !this.flying ? 1 : (this.camera.aspect < 1 ? 1.45 : 1) * (this.flying ? 1 : this.zoom);
     const want = new THREE.Vector3(look.x + off[0] * k, look.y + off[1] * k, look.z + off[2] * k);
     if (this.snapCamera) { this.camera.position.copy(want); this.snapCamera = false; }
-    else this.camera.position.lerp(want, Math.min(1, dt * 6));
+    else this.camera.position.lerp(want, this.steer ? 1 : Math.min(1, dt * 6));
     this.camera.lookAt(look);
     this.camYaw = Math.atan2(this.camera.position.x - look.x, this.camera.position.z - look.z);
     // 해는 보고 있는 곳을 따라다니며 그림자를 만든다

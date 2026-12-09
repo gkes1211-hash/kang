@@ -34,6 +34,7 @@ const sensors = {};
 export async function getSensor(video, players) {
   const loading = PoseSensor.load();
   const s = sensors[players] || (sensors[players] = new PoseSensor(video, players));
+  s.video = video; // 다시 쓸 때는 지금 화면의 카메라를 보게 한다 (예전 문제의 꺼진 카메라 X)
   try {
     await loading;
     await s.init();

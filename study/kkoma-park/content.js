@@ -12,10 +12,16 @@ import MARKET from './content/market.js';
 import POST from './content/post.js';
 import TURTLE from './content/turtle.js';
 import BUGS from './content/bug.js';
+import BLOCK_MISSIONS from './content/mission.js';
 import { JOBS, JOB, JOB_SPECIAL, MISSIONS } from './content/job.js';
 import { pickOne, shuffle } from './content/h.js';
 
 export { shuffle, PAINTS, MIXES, JOBS, JOB };
+import { RACE_BY_TOPIC, RACE_TOPICS, raceBand } from './content/race.js';
+// 퀴즈 레이싱: 고른 분야·학년 묶음 문제에서 8개 (다 나올 때까지 겹치지 않게)
+export function raceQuestions(grade, topic = 'all', n = 8) { const b = raceBand(grade); const list = RACE_BY_TOPIC[b][topic] || RACE_BY_TOPIC[b].all; return draw(`race:${b}:${topic}`, list, n).map((f) => f()); }
+export const raceTopicCount = (grade, topic) => (RACE_BY_TOPIC[raceBand(grade)][topic] || []).length;
+export { raceBand, RACE_TOPICS };
 
 // 놀이 구역. host = 구역을 지키는 동물 친구, hello = 들어갈 때 하는 말
 export const SUBJECTS = [
@@ -26,13 +32,14 @@ export const SUBJECTS = [
   { id: 'sci', name: '반짝 별 실험실', short: '과학', emoji: '🔬', color: '#2bb5c8', host: '🐙', hostName: '문어 박사', hello: '실험실이 엉망진창이야! 과학 수수께끼를 풀어서 정리해 줘!', island: 'study' },
   { id: 'code', name: '삐뽀 로봇 공장', short: '코딩', emoji: '🤖', color: '#7b6cf0', host: '🐧', hostName: '펭귄 공장장', hello: '삐뽀삐뽀! 로봇이 길을 잃었어. 명령 블록으로 열쇠까지 데려가 줘!', island: 'coding', stages: true },
   { id: 'turtle', name: '거북이 그림 공방', short: '그림 코딩', emoji: '🐢', color: '#2bab6b', host: '🐢', hostName: '거북이 화가', hello: '안녕! 나는 그림 그리는 거북이야. 명령 블록으로 나를 움직여서 본보기 그림을 똑같이 그려 줘!', island: 'coding', stages: true },
-  { id: 'bug', name: '버그 탐정 사무소', short: '디버깅', emoji: '🐞', color: '#e8574d', host: '🦝', hostName: '너구리 탐정', hello: '사건 발생! 프로그램에 버그가 숨었어. 블록을 하나하나 읽고 버그를 찾아 줘, 꼬마 탐정!', island: 'coding', stages: true },
+  { id: 'bug', name: '나만의 블록놀이터', short: '만들기', emoji: '🧩', color: '#e8574d', host: '🦝', hostName: '너구리 선생님', hello: '내 캐릭터가 먼저 "따라 해봐!" 하고 보여 줄 거야. 똑같이 움직이게 블록을 쌓아 봐! 어려우면 💡 힌트!', island: 'coding', stages: true },
   { id: 'music', name: '딩동 음악 무대', short: '음악', emoji: '🎤', color: '#f06aa8', host: '🐦', hostName: '꾀꼬리 가수', hello: '오늘 밤 공연인데 악보가 흩어졌어! 노래로 금고를 열어 줘!', island: 'play' },
   { id: 'art', name: '무지개 물감 공방', short: '미술', emoji: '🌈', color: '#ff9346', host: '🦊', hostName: '여우 화가', hello: '무지개 색이 사라졌어! 물감을 섞어서 색을 되찾아 줄래?', island: 'play' },
   { id: 'pe', name: '튼튼 운동장', short: '체육', emoji: '⚽', color: '#5cbf3c', host: '🐯', hostName: '호랑이 코치', hello: '어흥! 몸을 움직여야 상자가 열린다! 준비됐지?', island: 'play' },
   { id: 'fire', name: '삐뽀 소방서', short: '안전', emoji: '🚒', color: '#e8322d', host: '🐶', hostName: '강아지 소방관', hello: '삐뽀삐뽀! 출동 준비! 안전 퀴즈 3개를 풀면 꼬마 소방관이 될 수 있어!', island: 'life' },
   { id: 'market', name: '알뜰 꼬마 시장', short: '경제', emoji: '🛒', color: '#f2a516', host: '🐿️', hostName: '다람쥐 사장님', hello: '어서 오세요! 돈을 똑똑하게 쓰는 꼬마 손님을 찾고 있어요. 도전해 볼래요?', island: 'life' },
   { id: 'post', name: '마음 우체국', short: '마음', emoji: '💌', color: '#ff6b8b', host: '🐰', hostName: '토끼 우체부', hello: '마음 편지가 뒤죽박죽 섞였어! 친구 마음을 알아맞히고 편지를 배달해 줄래?', island: 'life' },
+  { id: 'race', name: '퀴즈 레이싱 경주장', short: '상식', emoji: '🏁', color: '#e8322d', host: '🐆', hostName: '치타 감독', hello: '부릉부릉! 정답 차선으로 달려서 8문제 중 5문제를 맞히면 열쇠!', island: 'study', noZone: true },
   { id: 'gym', name: '꼬마 체육관', short: '몸놀이', emoji: '🏟️', color: '#3c8dde', host: '🐰', hostName: '깡총 토끼 코치', hello: '깡총! 카메라 앞에서 몸으로 하는 게임 3개! 목표를 해내면 상자가 열려!', island: 'play' },
   { id: 'job', name: '두근두근 직업 체험관', short: '직업', emoji: '🏢', color: '#6a5ae0', host: '🐨', hostName: '코알라 진로 선생님', hello: '어서 와! 직업 카드 벽에서 해 보고 싶은 직업을 골라 봐. 미션 3개를 해내면 그 직업 배지를 줄게!', island: 'life' },
 ];
@@ -95,6 +102,13 @@ export function jobPuzzles(jobId, grade) {
 
 // 코딩 섬 건물은 stage(몇 번째로 깼는지)에 따라 다음 단계 문제가 차례로 나온다
 const nth = (list, i) => list[((i % list.length) + list.length) % list.length];
+// 단계 고르기 판에 쓸 단계 이름 (블록놀이터, 거북이 그림 공방: 그림 3개씩 한 단계)
+export function stagesFor(subj, grade) {
+  if (subj === 'turtle') { const list = TURTLE[grade] || []; return Array.from({ length: Math.floor(list.length / 3) }, (_, i) => `${i + 1}단계 ${list.slice(i * 3, i * 3 + 3).map((t) => t.name).join(' · ')}`); }
+  if (subj !== 'bug') return null;
+  const band = grade <= 2 ? 0 : grade <= 4 ? 1 : 2;
+  return BLOCK_MISSIONS[band].filter((m) => m.no === 1).map((m) => m.stageName);
+}
 export function puzzlesFor(subj, grade, stage = 0) {
   const g = g6(grade);
   switch (subj) {
@@ -131,7 +145,7 @@ export function puzzlesFor(subj, grade, stage = 0) {
       return shuffle(Object.keys(GOAL)).slice(0, 3).map((game) => { const goal = GOAL[game][band]; return { type: 'pegame', game, goal, q: `${what[game].replace('{n}', goal)}!`, hint: '온몸이 카메라에 보이게 2~3걸음 뒤로 서요.' }; });
     }
     case 'turtle': return [0, 1, 2].map((k) => ({ type: 'turtle', ...nth(TURTLE[g], stage * 3 + k) }));
-    case 'bug': return [0, 1, 2].map((k) => nth(BUGS[g], stage * 3 + k));
+    case 'bug': { const band = g <= 2 ? 0 : g <= 4 ? 1 : 2; return [0, 1, 2].map((k) => ({ ...nth(BLOCK_MISSIONS[band], stage * 3 + k), band })); }
     case 'job': return jobPuzzles(JOBS[Math.floor(Math.random() * JOBS.length)].id, g);
     case 'fire': return draw(`fire:${g}`, FIRE[g], 3);
     case 'market': return draw(`market:${g}`, MARKET[g], 3).map((p) => (typeof p === 'function' ? p() : p));
@@ -155,5 +169,5 @@ export function finalPuzzles(grade) {
 }
 
 // 시험용
-export const BANK = { KOR, SOC, SCI, MATH, WORDS, SENT, MELODIES, MUSIC, ART, PE, PE_MOVES, LEVELS, CODE_Q, FIRE, MARKET, POST, TURTLE, BUGS, MISSIONS };
+export const BANK = { KOR, SOC, SCI, MATH, WORDS, SENT, MELODIES, MUSIC, ART, PE, PE_MOVES, LEVELS, CODE_Q, FIRE, MARKET, POST, TURTLE, BUGS, MISSIONS, BLOCK_MISSIONS };
 export { pickOne };
