@@ -976,14 +976,17 @@ function turtlePuzzle(pz, api) {
   // 블록을 놓을 때마다 거북이가 바로 움직인다. 본보기 밖으로 나가면 빨간 선 + 다음 블록을 바로 알려 준다
   const endOf = (res) => { const m = res.moves.at(-1); return m ? { x: m.x1 ?? m.x0, y: m.y1 ?? m.y0, h: m.h } : { x: 0, y: 0, h: 0 }; };
   let stuck = false;
+  // 아직 쌓는 중인(열린) 반복은 한 번만 돌려 보여 준다 (덜 만든 반복을 여러 번 돌리면 엉뚱한 선이 나와서)
+  const preview = () => { const cp = (list) => list.map((b) => (b.op === 'loop' ? { ...b, n: open.includes(b) ? 1 : b.n, body: cp(b.body) } : b)); return cp(prog); };
   function live(added = false) {
-    const res = runTurtle(prog);
+    const res = runTurtle(open.length ? preview() : prog);
     hl = null; paint(res.moves, endOf(res));
     blink(null);
     if (!prog.length) return;
     if (sameSegs(res.segs, goal.segs)) { setTimeout(() => { if (!running && sameSegs(runTurtle(prog).segs, goal.segs)) api.win(`🐢 본보기와 똑같아요! 블록 ${countBlocks(prog)}개를 썼어요.`); }, 450); return; }
     const off = res.moves.some((m) => !m.turn && !goal.segs.has(m.key));
     if (off && added) { stuck = true; beep(220, 0.12, 'square', 0.05); nextHint('앗, 빨간 선은 본보기 밖이에요!'); }
+    else if (added && guiding) nextHint('👍 좋아요!'); // 힌트를 한 번 본 뒤에는 다음 블록을 계속 반짝여 준다
     else if (added) api.say(open.length ? '🔁 반복 안에 넣는 중이에요. 다 넣었으면 "🔚 반복 끝"!' : '👍 좋아요! 다음 블록을 골라요.');
   }
   // 다음에 놓을 블록을 알려 주고 그 블록 단추를 반짝이게
@@ -993,7 +996,33 @@ function turtlePuzzle(pz, api) {
     const btn = [...palette.querySelectorAll('.blockbtn')].find((x) => x.dataset.op === b.op && (b.op === 'F' ? +x.dataset.v === b.n : +x.dataset.v === b.a));
     btn?.classList.add('tt-next');
   }
+  // 반복 블록까지 보고 다음 블록 찾기: 지금 쌓는 자리(열린 반복 안)와 정답의 같은 자리를 비교한다
+  const eqBlock = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  function structNext() {
+    let list = prog; let sl = pz.sol;
+    for (const o of open) {
+      const i = list.indexOf(o); const sb = sl[i];
+      if (!sb || sb.op !== 'loop' || sb.n !== o.n || !list.slice(0, i).every((b, k) => eqBlock(b, sl[k]))) return null;
+      list = o.body; sl = sb.body;
+    }
+    if (!list.every((b, k) => eqBlock(b, sl[k]))) return null;
+    if (list.length < sl.length) return sl[list.length];
+    return open.length ? { op: 'end' } : null;
+  }
+  function blinkLoop(nx) {
+    palette.querySelectorAll('.blockbtn').forEach((x) => x.classList.remove('tt-next'));
+    const btn = [...palette.querySelectorAll('.loopbtns .blockbtn')].find((x) => (nx.op === 'end' ? x.classList.contains('end') : x.textContent === `${nx.n}번`));
+    btn?.classList.add('tt-next');
+  }
+  let guiding = false;
   function nextHint(pre = '') {
+    guiding = true;
+    const nx = pz.loops ? structNext() : null;
+    if (nx && (nx.op === 'loop' || nx.op === 'end')) {
+      blinkLoop(nx);
+      api.say(`💡 ${pre ? `${pre} ` : ''}다음에는 반짝이는 ${nx.op === 'end' ? '"🔚 반복 끝"' : `"🔁 ${nx.n}번 반복"`} 블록!`, 'hint'); return;
+    }
+    if (nx) { blink(nx); api.say(`💡 ${pre ? `${pre} ` : ''}다음에는 반짝이는 "${name(nx)}" 블록!`, 'hint'); return; }
     const mine = flat(prog); const sol = flat(pz.sol);
     let i = 0; while (i < mine.length && i < sol.length && same(mine[i], sol[i])) i += 1;
     const head = pre ? `${pre} ` : '';
@@ -1009,8 +1038,8 @@ function turtlePuzzle(pz, api) {
   if (pz.loops) {
     const lp = el('div', 'loopbtns'); lp.innerHTML = '<span>🔁 반복</span>';
     const need = []; const walkN = (list) => list.forEach((b) => { if (b.op === 'loop') { need.push(b.n); walkN(b.body); } }); walkN(pz.sol);
-    [...new Set([2, 3, 4, 5, 6, 8, ...need])].sort((a, b) => a - b).forEach((n) => { const b = el('button', 'blockbtn loopn', `${n}번`); b.type = 'button'; b.addEventListener('click', () => { if (running) return; const blk = { op: 'loop', n, body: [] }; add(blk); if (target().includes(blk)) open.push(blk); draw(); }); lp.append(b); });
-    const end = el('button', 'blockbtn end', '🔚<small>반복 끝</small>'); end.type = 'button'; end.addEventListener('click', () => { if (open.length) { open.pop(); draw(); } }); lp.append(end);
+    [...new Set([2, 3, 4, 5, 6, 8, ...need])].sort((a, b) => a - b).forEach((n) => { const b = el('button', 'blockbtn loopn', `${n}번`); b.type = 'button'; b.addEventListener('click', () => { if (running) return; const blk = { op: 'loop', n, body: [] }; add(blk); if (target().includes(blk)) { open.push(blk); draw(); live(true); } }); lp.append(b); });
+    const end = el('button', 'blockbtn end', '🔚<small>반복 끝</small>'); end.type = 'button'; end.addEventListener('click', () => { if (open.length) { open.pop(); draw(); live(true); } }); lp.append(end);
     palette.append(lp);
   }
   const back = el('button', 'ghost', '⌫ 하나 지우기'); back.type = 'button';
@@ -1060,5 +1089,17 @@ function turtlePuzzle(pz, api) {
   actions.append(back, reset, run);
   draw();
   api.onHint1 = () => { setTimeout(() => nextHint(), 0); return ''; };
-  api.onHint2 = () => api.say(`💡 이렇게 시작해 봐요: ${turtleText(pz.sol).split(' ').slice(0, 4).join(' ')} …`, 'hint');
+  // 두 번째 💡: 정답 블록 전체를 차례대로 보여 준다 (반복은 들여 써서)
+  api.onHint2 = () => {
+    const lines = []; let k = 0;
+    const walk = (list, d) => list.forEach((b) => {
+      const pad = '　　'.repeat(d);
+      if (b.op === 'loop') { lines.push(`${pad}🔁 ${b.n}번 반복 {`); walk(b.body, d + 1); lines.push(`${pad}} 🔚 반복 끝`); }
+      else { k += 1; lines.push(`${pad}${k}. ${name(b).replace('만큼 가기', '').replace(' 돌기', '')}`); }
+    });
+    walk(pz.sol, 0);
+    api.say('💡 정답 블록 전체예요. 차례대로 따라 놓아 봐요!', 'hint');
+    const box = el('div', 'tt-sol', lines.map((t) => `<div>${esc(t)}</div>`).join(''));
+    api.card.querySelector('.pz-msg')?.append(box); setTimeout(() => box.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), 50);
+  };
 }
