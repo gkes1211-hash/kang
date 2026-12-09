@@ -951,9 +951,9 @@ function turtlePuzzle(pz, api) {
     for (const m of goal.moves) if (!m.turn) { g.beginPath(); g.moveTo(X(m.x0), Y(m.y0)); g.lineTo(X(m.x1), Y(m.y1)); g.stroke(); }
     g.setLineDash([]);
     if (hl) { g.strokeStyle = 'rgba(255,140,40,0.85)'; g.lineWidth = 14; g.beginPath(); g.moveTo(X(hl.x0), Y(hl.y0)); g.lineTo(X(hl.x1), Y(hl.y1)); g.stroke(); }
-    // 거북이가 그린 선
-    g.strokeStyle = '#2f8f5a'; g.lineWidth = 7;
-    for (const m of moves) if (!m.turn) { g.beginPath(); g.moveTo(X(m.x0), Y(m.y0)); g.lineTo(X(m.x1), Y(m.y1)); g.stroke(); }
+    // 거북이가 그린 선: 본보기 위는 초록, 본보기 밖은 빨강
+    g.lineWidth = 7;
+    for (const m of moves) if (!m.turn) { g.strokeStyle = goal.segs.has(m.key) ? '#2f8f5a' : '#e53935'; g.beginPath(); g.moveTo(X(m.x0), Y(m.y0)); g.lineTo(X(m.x1), Y(m.y1)); g.stroke(); }
     // 출발점
     g.fillStyle = '#ff6b8b'; g.beginPath(); g.arc(X(0), Y(0), 7, 0, 7); g.fill();
     // 거북이
@@ -971,10 +971,41 @@ function turtlePuzzle(pz, api) {
   function add(b) {
     if (running) return;
     if (countBlocks(prog) >= limit) { api.say(`블록은 ${limit}개까지만 쓸 수 있어요. ${pz.loops ? '🔁 반복을 써 봐요!' : ''}`, 'bad'); return; }
-    target().push(b); beep(600, 0.05, 'square', 0.05); draw();
+    target().push(b); beep(600, 0.05, 'square', 0.05); draw(); live(true);
   }
-  for (const n of lens) { const b = el('button', 'blockbtn tt-f', `⬆️<small>앞으로 ${n}</small>`); b.type = 'button'; b.addEventListener('click', () => add({ op: 'F', n })); palette.append(b); }
-  for (const a of angles) for (const op of ['L', 'R']) { const b = el('button', 'blockbtn tt-t', `${op === 'R' ? '↪️' : '↩️'}<small>${op === 'R' ? '오른쪽' : '왼쪽'} ${a}°</small>`); b.type = 'button'; b.addEventListener('click', () => add({ op, a })); palette.append(b); }
+  // 블록을 놓을 때마다 거북이가 바로 움직인다. 본보기 밖으로 나가면 빨간 선 + 다음 블록을 바로 알려 준다
+  const endOf = (res) => { const m = res.moves.at(-1); return m ? { x: m.x1 ?? m.x0, y: m.y1 ?? m.y0, h: m.h } : { x: 0, y: 0, h: 0 }; };
+  let stuck = false;
+  function live(added = false) {
+    const res = runTurtle(prog);
+    hl = null; paint(res.moves, endOf(res));
+    blink(null);
+    if (!prog.length) return;
+    if (sameSegs(res.segs, goal.segs)) { setTimeout(() => { if (!running && sameSegs(runTurtle(prog).segs, goal.segs)) api.win(`🐢 본보기와 똑같아요! 블록 ${countBlocks(prog)}개를 썼어요.`); }, 450); return; }
+    const off = res.moves.some((m) => !m.turn && !goal.segs.has(m.key));
+    if (off && added) { stuck = true; beep(220, 0.12, 'square', 0.05); nextHint('앗, 빨간 선은 본보기 밖이에요!'); }
+    else if (added) api.say(open.length ? '🔁 반복 안에 넣는 중이에요. 다 넣었으면 "🔚 반복 끝"!' : '👍 좋아요! 다음 블록을 골라요.');
+  }
+  // 다음에 놓을 블록을 알려 주고 그 블록 단추를 반짝이게
+  function blink(b) {
+    palette.querySelectorAll('.blockbtn').forEach((x) => x.classList.remove('tt-next'));
+    if (!b) return;
+    const btn = [...palette.querySelectorAll('.blockbtn')].find((x) => x.dataset.op === b.op && (b.op === 'F' ? +x.dataset.v === b.n : +x.dataset.v === b.a));
+    btn?.classList.add('tt-next');
+  }
+  function nextHint(pre = '') {
+    const mine = flat(prog); const sol = flat(pz.sol);
+    let i = 0; while (i < mine.length && i < sol.length && same(mine[i], sol[i])) i += 1;
+    const head = pre ? `${pre} ` : '';
+    if (i < mine.length) { blink(null); api.say(`💡 ${head}${i + 1}번째 블록부터 달라요. "⌫ 하나 지우기"로 ${mine.length - i}개를 지워 봐요.`, 'hint'); return; }
+    if (i >= sol.length) { api.say(`💡 ${head}본보기는 여기서 끝나요.`, 'hint'); return; }
+    blink(sol[i]);
+    const missing = goal.moves.filter((m) => !m.turn && !runTurtle(prog).segs.has(m.key)); hl = missing[0] || null;
+    const res = runTurtle(prog); paint(res.moves, endOf(res));
+    api.say(`💡 ${head}다음에는 반짝이는 "${name(sol[i])}" 블록!`, 'hint');
+  }
+  for (const n of lens) { const b = el('button', 'blockbtn tt-f', `⬆️<small>앞으로 ${n}</small>`); b.type = 'button'; b.dataset.op = 'F'; b.dataset.v = n; b.addEventListener('click', () => add({ op: 'F', n })); palette.append(b); }
+  for (const a of angles) for (const op of ['L', 'R']) { const b = el('button', 'blockbtn tt-t', `${op === 'R' ? '↪️' : '↩️'}<small>${op === 'R' ? '오른쪽' : '왼쪽'} ${a}°</small>`); b.type = 'button'; b.dataset.op = op; b.dataset.v = a; b.addEventListener('click', () => add({ op, a })); palette.append(b); }
   if (pz.loops) {
     const lp = el('div', 'loopbtns'); lp.innerHTML = '<span>🔁 반복</span>';
     const need = []; const walkN = (list) => list.forEach((b) => { if (b.op === 'loop') { need.push(b.n); walkN(b.body); } }); walkN(pz.sol);
@@ -983,9 +1014,12 @@ function turtlePuzzle(pz, api) {
     palette.append(lp);
   }
   const back = el('button', 'ghost', '⌫ 하나 지우기'); back.type = 'button';
-  back.addEventListener('click', () => { if (running) return; const list = target(); if (list.length) { const last = list.pop(); if (last.op === 'loop') open = open.filter((o) => o !== last); } else if (open.length) { const lp = open.pop(); const parent = target(); parent.splice(parent.indexOf(lp), 1); } draw(); });
+  back.addEventListener('click', () => { if (running) return; const list = target(); if (list.length) { const last = list.pop(); if (last.op === 'loop') open = open.filter((o) => o !== last); } else if (open.length) { const lp = open.pop(); const parent = target(); parent.splice(parent.indexOf(lp), 1); } draw(); live(); api.say('');
+    // 빨간 선을 지우고 나면 바로 다음 블록을 알려 준다
+    if (stuck && !runTurtle(prog).moves.some((m) => !m.turn && !goal.segs.has(m.key))) { const mine = flat(prog); const sol = flat(pz.sol); if (mine.every((b, k) => same(b, sol[k]))) { stuck = false; nextHint('👍 잘 지웠어요!'); } }
+  });
   const reset = el('button', 'ghost', '🗑️ 모두 지우기'); reset.type = 'button';
-  reset.addEventListener('click', () => { if (running) return; prog = []; open = []; paint(); draw(); });
+  reset.addEventListener('click', () => { if (running) return; prog = []; open = []; hl = null; blink(null); paint(); draw(); api.say(''); });
   const run = el('button', 'ok', '▶ 그리기!'); run.type = 'button';
   run.addEventListener('click', async () => {
     if (running || !prog.length) return;
@@ -1020,11 +1054,11 @@ function turtlePuzzle(pz, api) {
     const good = i ? `👍 처음 블록 ${i}개는 잘했어요! ` : '';
     let msg;
     if (i >= sol.length) msg = `${good}본보기는 여기서 끝나요. 뒤에 붙은 블록을 ⌫ 지워 봐요.`;
-    else if (tries === 1) msg = `${good}${i + 1}번째 블록부터 달라졌어요. 거북이는 처음에 위쪽을 보고 있어요.${hl ? ' 주황색 줄이 다음에 그릴 곳이에요.' : ''}`;
-    else msg = `${good}${i + 1}번째에는 【${name(sol[i])}】 블록이 와야 해요.${i < mine.length ? ' 그 뒤 블록은 지우고 다시 쌓아 봐요.' : ''}`;
+    else { msg = `${good}${i + 1}번째에는 【${name(sol[i])}】 블록이 와야 해요.${i < mine.length ? ' 그 뒤 블록은 지우고 다시 쌓아 봐요.' : ' 반짝이는 블록이에요!'}`; if (i >= mine.length) blink(sol[i]); }
     setTimeout(() => api.say(`💡 ${msg}`.replace(/【(.*?)】/g, '"$1"'), 'hint'), 900);
   }
   actions.append(back, reset, run);
   draw();
+  api.onHint1 = () => { setTimeout(() => nextHint(), 0); return ''; };
   api.onHint2 = () => api.say(`💡 이렇게 시작해 봐요: ${turtleText(pz.sol).split(' ').slice(0, 4).join(' ')} …`, 'hint');
 }
