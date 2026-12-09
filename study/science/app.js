@@ -7,7 +7,7 @@
   const $app = document.getElementById('app');
 
   // ---------------------------------------------------------------- 기록 (이 브라우저에만 저장)
-  const blank = () => ({ stars: 0, done: {}, cards: {}, wrap: {}, auto: true, sem: SCI.order[0], last: '' });
+  const blank = () => ({ stars: 0, done: {}, cards: {}, wrap: {}, auto: true, sem: SCI.order[0], last: '', exam: {} });
   let S = blank();
   try { S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* 새로 시작 */ }
   if (!SCI.semesters[S.sem]) S.sem = SCI.order[0];
@@ -73,6 +73,7 @@
 
   // ---------------------------------------------------------------- 화면 바꾸기
   const views = {};
+  let EX = null; // 📝 단원평가 준비 (exam.js)
   let alive = 0; // 화면이 바뀌면 숫자가 바뀌어, 돌던 실험 장치가 멈춰요
   const go = (name, arg) => { alive++; hush(); sayText = ''; document.getElementById('toast').classList.remove('on'); views[name](arg); window.scrollTo(0, 0); };
   $app.addEventListener('click', (ev) => {
@@ -103,10 +104,11 @@
       <div class="hero"><h1>🔬 과학 실험실</h1><p>예상하고, 직접 해 보고, 알아내요!</p></div>
       ${r ? `<button class="today" data-go="round" data-arg="${nid}" style="--c:${u.color}"><span class="em">🧪</span><span class="tx"><small>오늘의 실험 · ${u.no}단원 ${esc(u.name)} · ${no}번째</small><b>${esc(r.q)}</b><i>10분쯤 · 🃏 용어 카드 ${r.learn.cards.length}장을 얻을 수 있어요</i></span><span class="main">시작 ▶</span></button>`
         : `<div class="today done"><span class="em">🎉</span><span class="tx"><b>준비된 실험을 모두 했어요!</b><i>다음 실험은 곧 생겨요. 단원 지도에서 좋아하는 실험을 다시 해 봐요.</i></span></div>`}
-      <div class="grid3">
+      <div class="grid3 ${EX ? 'four' : ''}">
         <button class="tile" data-go="map"><span class="em">🗺️</span><b>단원 지도</b><span>${units().length}개 단원 · ${allPlan().length}개 실험<br>골라서 다시 해 볼 수도 있어요</span></button>
         <button class="tile" data-go="dex"><span class="em">🗂️</span><b>용어 도감</b><span>모은 카드 ${got} / ${allCards}장<br>카드를 누르면 다시 볼 수 있어요</span></button>
         <button class="tile" data-go="wrapList"><span class="em">🏅</span><b>단원 마무리</b><span>${wrapOpen.length ? `${wrapOpen.map((x) => `${x.no}단원`).join(', ')} 열렸어요!` : '단원을 다 하면 열려요'}<br>한눈에 정리 + 확인 문제</span></button>
+        ${EX ? EX.homeTile() : ''}
       </div>
       <div class="ubars">${units().map((x) => { const d = x.plan.filter((p) => S.done[p[0]]).length; return `<div class="ub" style="--c:${x.color}"><span><b>${x.no} ${esc(x.name)}</b> ${d}/${x.plan.length}</span><div class="track"><i style="width:${(d / x.plan.length) * 100}%"></i></div></div>`; }).join('')}</div>
       <p class="note">기록은 이 기기에만 저장돼요. 🔊 읽어 주기는 기기에 한국어 목소리가 있어야 소리가 나요.</p>`;
@@ -124,6 +126,7 @@
             ? `<div class="step soon"><span class="d">${i + 1}</span>${esc(title)}</div>`
             : `<button class="step ${st}" data-go="round" data-arg="${rid}"><span class="d">${st === 'done' ? '✓' : i + 1}</span>${esc(title)}</button>`;
         }).join('')}
+        ${EX ? EX.mapButton(u) : ''}
         ${SEM().wrap[u.id] ? (unitDone(u) ? `<button class="fin open" data-go="wrap" data-arg="${u.id}">🏅 단원 마무리${S.wrap[u.id] ? ' ✓' : ''}</button>` : `<div class="fin">🏅 단원 마무리 (${u.plan.filter((p) => !S.done[p[0]]).length}개 더!)</div>`) : ''}
       </section>`).join('')}</div>
       <p class="note">반짝이는 칸이 다음 차례예요. 끝낸 실험(✓)도 눌러서 다시 해 볼 수 있어요.</p>`;
@@ -397,6 +400,11 @@
     });
   };
 
+  // 📝 단원평가 준비: exam.js 가 화면을 더해요
+  if (SCI.examInit) {
+    EX = SCI.examInit({ S, save, addStars, esc, fmt, shuffle, toast, say, speak, hush, canSpeak, bubble, header, go, $app, SEM, units, unitOf, isAlive: () => alive });
+    Object.assign(views, EX.views);
+  }
   go('home');
   if (canSpeak) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); }
 })();

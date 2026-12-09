@@ -1,0 +1,19 @@
+{
+  "name": "코딩 방탈출",
+  "short_name": "코딩 방탈출",
+  "description": "반디와 함께 멈춘 공장 기계를 고치며 반복, 조건(만약), 순서와 버그 고치기를 배워요 (1~2학년)",
+  "lang": "ko",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#131838",
+  "theme_color": "#131838",
+  "categories": ["education", "kids", "games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

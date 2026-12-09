@@ -51,6 +51,7 @@ const FILES = [
   './vendor/peerjs.min.js',
   './vendor/jua/jua.css',
   '../../pe/common/camera.js',
+  '../../pe/common/exercise.js',
   '../../pe/common/sound.js',
   '../../pe/mugunghwa/pose.js',
 ];

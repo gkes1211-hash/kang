@@ -33,7 +33,7 @@
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const eraTag = (id) => { const e = eraById[id]; return `<span class="tag" style="--c:${e.color}">${e.emoji} ${esc(e.name)}</span>`; };
   const toast = (msg) => { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 1800); };
-  const header = (title) => `<header class="bar"><button class="back" data-go="home">← 처음으로</button><b>${title}</b><span class="stars">⭐ ${S.stars}</span></header>`;
+  const header = (title, extra = '') => `<header class="bar"><button class="back" data-go="home">← 처음으로</button><b>${title}</b>${extra}<span class="stars">⭐ ${S.stars}</span></header>`;
 
   // 소리 내어 읽기 (브라우저에 한국어 목소리가 있을 때만)
   const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
