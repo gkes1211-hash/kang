@@ -1,6 +1,7 @@
 // 📚 단어 공부 데이터: 초등 필수 영어 단어를 주제별 묶음으로.
 // 한 줄 = '영어|뜻|그림|종류|예문|예문 뜻'
-//   종류: n 이름(명사) · v 동작(동사) · a 모양·느낌(형용사) · t 때
+//   종류: n 이름(명사) · v 동작(동사) · a 모양·느낌(형용사) · t 때 · p 위치·방향 · d 어떻게·얼마나
+//   묶음 level: basic 🌱 기초 (이 파일) · mid 🌿 실력 · jr 🌳 도전 (words-2.js)
 //   예문의 {중괄호}는 이 단어가 들어가는 자리 (문장 속 빈칸 문제에 쓰여요. 꼬리 붙은 모양이어도 돼요)
 'use strict';
 
@@ -9,9 +10,33 @@ window.WORD_POS = {
   v: { name: '동작', role: 'V' },
   a: { name: '모양·느낌', role: 'C' },
   t: { name: '때', role: 'T' },
+  p: { name: '위치·방향', role: 'P' },
+  d: { name: '어떻게·얼마나', role: 'M' },
 };
 
-window.WORD_PACKS = [
+window.WORD_LEVELS = {
+  basic: { emoji: '🌱', name: '기초' },
+  mid: { emoji: '🌿', name: '실력' },
+  jr: { emoji: '🌳', name: '도전' },
+};
+
+window.WORD_PACKS = [];
+window.WORDS = [];
+// 글로 쓴 단어 묶음을 앱이 쓰는 모양으로 바꿔 더한다 (다른 단어 파일도 이걸로 더해요)
+window.addWordPacks = (packs, level) => {
+  for (const pk of packs) {
+    pk.level = level;
+    pk.words = pk.words.map((line) => {
+      const [en, ko, emoji, pos, ex, exKo] = line.split('|');
+      const m = ex.match(/\{([^}]+)\}/);
+      return { en, ko, emoji, pos, ex, exKo, form: m ? m[1] : en, pack: pk.id, level };
+    });
+    window.WORD_PACKS.push(pk);
+    window.WORDS.push(...pk.words);
+  }
+};
+
+window.addWordPacks([
   { id: 'school', emoji: '🏫', title: '학교', words: [
     'school|학교|🏫|n|I go to {school} every day.|나는 매일 학교에 간다.',
     'teacher|선생님|🧑‍🏫|n|My {teacher} is kind.|우리 선생님은 친절하시다.',
@@ -254,16 +279,4 @@ window.WORD_PACKS = [
     'nine|아홉|9️⃣|n|School starts at {nine}.|학교는 9시에 시작한다.',
     'ten|열|🔟|n|I can count to {ten}.|나는 열까지 셀 수 있다.',
   ] },
-];
-
-// 글로 쓴 단어를 앱이 쓰는 모양으로 바꾼다
-(() => {
-  for (const pk of window.WORD_PACKS) {
-    pk.words = pk.words.map((line) => {
-      const [en, ko, emoji, pos, ex, exKo] = line.split('|');
-      const m = ex.match(/\{([^}]+)\}/);
-      return { en, ko, emoji, pos, ex, exKo, form: m ? m[1] : en, pack: pk.id };
-    });
-  }
-  window.WORDS = window.WORD_PACKS.flatMap((pk) => pk.words);
-})();
+], 'basic');

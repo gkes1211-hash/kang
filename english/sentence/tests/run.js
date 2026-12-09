@@ -9,6 +9,7 @@ vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'data.js'), 'utf8'), ctx, { filename: 'data.js' });
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'grammar.js'), 'utf8'), ctx, { filename: 'grammar.js' });
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'words.js'), 'utf8'), ctx, { filename: 'words.js' });
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'words-2.js'), 'utf8'), ctx, { filename: 'words-2.js' });
 const { ROLES, STAGES } = ctx.window;
 let bad = 0;
 let count = 0;
@@ -73,6 +74,9 @@ for (const st of STAGES) for (const it of st.items) for (const c of it.en) {
 // 📚 단어
 const { WORD_PACKS, WORDS, WORD_POS } = ctx.window;
 const seenW = new Set();
+const { WORD_LEVELS } = ctx.window;
+const seenP = new Set();
+for (const pk of WORD_PACKS) { check(`묶음 ${pk.id}`, !seenP.has(pk.id), '묶음 id 가 겹쳐요'); seenP.add(pk.id); check(`묶음 ${pk.id}`, !!WORD_LEVELS[pk.level], `level "${pk.level}" 이 없어요`); }
 for (const pk of WORD_PACKS) {
   check(`묶음 ${pk.id}`, filled(pk.emoji) && filled(pk.title) && pk.words.length >= 5, '그림·이름이 있고 단어가 5개 이상이어야 해요');
   for (const w of pk.words) {
@@ -83,7 +87,8 @@ for (const pk of WORD_PACKS) {
     check(where, !!WORD_POS[w.pos], `종류 "${w.pos}" 가 없어요 (n·v·a·t)`);
     check(where, (w.ex.match(/\{/g) || []).length === 1, '예문에 {빈칸}이 꼭 하나 있어야 해요');
     // 빈칸 모양은 단어 그대로이거나 꼬리(s·es·ies)가 붙은 모양
-    const ok = w.form === w.en || [w.en + 's', w.en + 'es', w.en.replace(/y$/, 'ies')].includes(w.form);
+    const f = w.form.toLowerCase(); const e = w.en.toLowerCase();
+    const ok = f === e || [e + 's', e + 'es', e.replace(/y$/, 'ies')].includes(f);
     check(where, ok, `빈칸 "${w.form}" 이 단어 "${w.en}" 의 모양이 아니에요`);
   }
 }
