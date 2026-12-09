@@ -120,19 +120,19 @@
         <span class="nm">${esc(eraShort(e))}</span><span class="yr">${esc(spanShort(e))}</span>
         ${stitches(list, list.length && done === list.length)}</button>`;
     }).join('');
-    $app.innerHTML = `<div class="q-home">${menuLink}
+    $app.innerHTML = `<div class="q-home"><div class="q-side">${menuLink}
       <div class="q-who"><button class="q-me" data-go="advSetup">${m ? `<span class="av">${esc(m.av)}</span><b>${esc(m.name)} 대원</b><span>${lv.n}단계 ${esc(lv.name)}</span>` : '<span class="av">🧭</span><b>탐험대원 등록하기</b>'}</button><span class="q-st">⭐ ${S.stars}</span></div>
       <h1 class="q-title">어느 시대로<br>떠날까?</h1>
       ${due ? `<button class="q-review" data-go="advReview">🧠 기억 퀴즈 ${due}개가 찾아왔어요 <b>풀러 가기</b></button>` : ''}
-      ${ADV.resumeCard()}
+      ${ADV.resumeCard()}</div>
       <div class="quilt">${patches}</div>
-      <div class="q-tags">
+      <div class="q-foot"><div class="q-tags">
         <button data-go="book"><span>🗂️</span>인물 도감 <em>${met}/${H.people.length}</em></button>
         <button data-go="trainPick"><span>🚂</span>연표 기차</button>
         <button id="qz"${due ? ' data-go="advReview"' : ''}><span>🧠</span>기억 퀴즈 <em>${due}</em></button>
       </div>
       <button class="q-all" data-go="advList">🎮 모든 모험 한 줄로 보기 (${advDone()} / ${H.adventures.length})</button>
-      <p class="note">기록은 이 기기에만 저장돼요. 🔊 버튼은 기기에 한국어 목소리가 있어야 소리가 나요.</p></div>`;
+      <p class="note">기록은 이 기기에만 저장돼요. 🔊 버튼은 기기에 한국어 목소리가 있어야 소리가 나요.</p></div></div>`;
     if (!due) document.getElementById('qz').onclick = () => toast('🧠 아직 기억 퀴즈가 없어요. 모험을 하면 3일 뒤에 찾아와요!');
   };
 
@@ -298,7 +298,7 @@
       body = `<div class="cards">${st.ppl.map(personCard).join('')}</div>
         ${st.met < st.ppl.length ? `<button class="ghost wide" data-go="whoRound" data-arg="${id}">❓ 이 시대 인물 카드 열기 도전</button>` : ''}`;
     }
-    $app.innerHTML = `<section class="era-hero" style="${cloth(e)}">
+    $app.innerHTML = `<div class="q-era"><section class="era-hero" style="${cloth(e)}">
         <button class="q-back" data-go="home">← 조각보로</button><span class="q-st">⭐ ${S.stars}</span>
         <span class="pe" aria-hidden="true">${e.emoji}</span>
         <h1>${esc(e.name)}</h1>
@@ -311,7 +311,7 @@
         ${i > 0 ? `<button data-go="era" data-arg="${H.eras[i - 1].id}">← ${esc(eraShort(H.eras[i - 1]))}</button>` : '<span></span>'}
         <button data-go="home">🧩 조각보</button>
         ${i < H.eras.length - 1 ? `<button data-go="era" data-arg="${H.eras[i + 1].id}">${esc(eraShort(H.eras[i + 1]))} →</button>` : '<span></span>'}
-      </div>`;
+      </div></div>`;
     bindSay();
     if (H.rulerBind && tab === 'rulers') H.rulerBind(id, rulerApi);
   };
