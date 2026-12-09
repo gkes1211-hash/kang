@@ -21,6 +21,12 @@ const filled = (s) => typeof s === 'string' && s.trim().length > 0;
 // 시대
 uniq(H.eras, '시대');
 for (const e of H.eras) for (const k of ['name', 'emoji', 'color', 'span', 'one']) check(`시대 ${e.id}`, filled(e[k]), `${k} 가 비었어요`);
+// 첫 화면 조각보: 천 색(cloth)과 모험 묶음(parts: [[이 해부터, 이름, 보일 해], ...] 해 순서대로)
+for (const e of H.eras) {
+  check(`시대 ${e.id}`, /^#[0-9a-f]{6}$/i.test(e.cloth || ''), 'cloth (조각보 천 색) 가 #rrggbb 가 아니에요');
+  const parts = e.parts || [];
+  check(`시대 ${e.id}`, parts.every((p, i) => Array.isArray(p) && typeof p[0] === 'number' && filled(p[1]) && filled(p[2]) && (i === 0 || p[0] > parts[i - 1][0])), 'parts 는 [해, 이름, 보일 해] 를 해 순서대로');
+}
 
 // 인물
 uniq(H.people, '인물');

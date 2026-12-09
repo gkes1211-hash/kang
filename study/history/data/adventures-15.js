@@ -5,7 +5,7 @@ H.adventures = H.adventures || [];
 H.adventures.push(
   // ================================================================ 1910 나라를 빼앗긴 날 (무단 통치)
   {
-    id: 'gukchi', event: 'annex', era: 'modern', emoji: '⛓️', year: 1910,
+    id: 'gukchi', event: 'annex', era: 'modern', emoji: '⛓️', year: 1910, short: '나라를 빼앗긴 날',
     treasure: { emoji: '⛓️', name: '1910년, 빼앗긴 나라', when: '1910년 8월 29일 ~ 1945년 8월 15일', facts: [
       '⛓️ 1910년 8월 29일 일본에 나라를 빼앗겼어요 (국권 피탈)',
       '🏛️ 일본은 조선 총독부를 세워 우리나라를 다스렸어요',
