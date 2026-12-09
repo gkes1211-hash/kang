@@ -75,7 +75,7 @@
   // ---------------------------------------------------------------- 화면 바꾸기
   const views = {};
   let current = 'home';
-  const go = (name, arg) => { hush(); document.getElementById('toast').classList.remove('on'); current = name; views[name](arg); window.scrollTo(0, 0); };
+  const go = (name, arg) => { hush(); document.getElementById('toast').classList.remove('on'); current = name; document.body.classList.toggle('jjok', name === 'home' || name === 'era'); views[name](arg); window.scrollTo(0, 0); };
   $app.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-go]');
     if (b) go(b.dataset.go, b.dataset.arg);
@@ -101,21 +101,39 @@
   const metCount = () => H.people.filter((p) => S.people[p.id]).length;
   const advDone = () => H.adventures.filter((a) => S.adv && S.adv[a.id]).length;
 
+  // 첫 화면: 시대 조각보. 조각 하나가 시대 하나, 모험이 많은 시대일수록 커요. 끝낸 모험마다 바늘땀(■)이 채워져요.
+  const eraShort = (e) => e.name.replace(/ 시대$/, '');
+  const spanShort = (e) => e.span.replace(/년|무렵/g, '').replace(/\s+/g, ' ').trim();
+  const cloth = (e) => `--c:${e.cloth || e.color};--t:${e.clothInk || '#fff'}`;
+  const stitches = (list, fin) => `<span class="stitches" aria-hidden="true">${list.map((a) => `<i${S.adv[a.id] ? ' class="d"' : ''}></i>`).join('')}${fin ? '<b class="fin">🏅</b>' : ''}</span>`;
   views.home = () => {
     const lv = level();
     const m = S.explorer;
     const met = metCount();
-    $app.innerHTML = `${menuLink}
-      <div class="home-top"><h1>🧭 역사 탐험대</h1><span class="stars big">⭐ ${S.stars}</span></div>
-      ${m ? `<div class="badge-card"><span class="av">${esc(m.av)}</span><div><small>시간 여행 탐험대 · ${lv.n}단계 ${esc(lv.name)}</small><b>${esc(m.name)} 대원</b>
-        <div class="lvl"><i style="width:${lv.pct}%"></i></div><small class="lvl-next">${lv.next ? `다음 단계까지 ⭐ ${lv.next[0] - S.stars}개` : '최고 단계예요!'}</small></div></div>` : ''}
-      ${ADV.homeCard()}
-      <div class="doors">
-        <button class="door" data-go="eraMap"><span class="em">🗺️</span><b>시대 지도</b><i>고조선부터 지금까지, 시대마다 왕과 사건을 살펴봐요</i></button>
-        <button class="door" data-go="book"><span class="em">🗂️</span><b>인물 도감</b><i>내가 만난 인물 ${met} / ${H.people.length}</i><span class="mini-bar"><i style="width:${Math.round((met / H.people.length) * 100)}%"></i></span></button>
+    const due = ADV.dueCount();
+    const patches = H.eras.map((e, i) => {
+      const list = ADV.eraAdv(e.id);
+      const done = list.filter((a) => S.adv[a.id]).length;
+      const now = S.lastEra === e.id && done < list.length;
+      return `<button class="patch p${i}${now ? ' now' : ''}" data-go="era" data-arg="${e.id}" style="${cloth(e)}" aria-label="${esc(e.name)}: 모험 ${list.length}편 중 ${done}편 끝냄">
+        ${now ? '<span class="needle">🪡 하는 중</span>' : ''}<span class="pe" aria-hidden="true">${e.emoji}</span>
+        <span class="nm">${esc(eraShort(e))}</span><span class="yr">${esc(spanShort(e))}</span>
+        ${stitches(list, list.length && done === list.length)}</button>`;
+    }).join('');
+    $app.innerHTML = `<div class="q-home">${menuLink}
+      <div class="q-who"><button class="q-me" data-go="advSetup">${m ? `<span class="av">${esc(m.av)}</span><b>${esc(m.name)} 대원</b><span>${lv.n}단계 ${esc(lv.name)}</span>` : '<span class="av">🧭</span><b>탐험대원 등록하기</b>'}</button><span class="q-st">⭐ ${S.stars}</span></div>
+      <h1 class="q-title">어느 시대로<br>떠날까?</h1>
+      ${due ? `<button class="q-review" data-go="advReview">🧠 기억 퀴즈 ${due}개가 찾아왔어요 <b>풀러 가기</b></button>` : ''}
+      ${ADV.resumeCard()}
+      <div class="quilt">${patches}</div>
+      <div class="q-tags">
+        <button data-go="book"><span>🗂️</span>인물 도감 <em>${met}/${H.people.length}</em></button>
+        <button data-go="trainPick"><span>🚂</span>연표 기차</button>
+        <button id="qz"${due ? ' data-go="advReview"' : ''}><span>🧠</span>기억 퀴즈 <em>${due}</em></button>
       </div>
-      <button class="ghost wide" data-go="advList">🎮 다른 모험 고르기 (${advDone()} / ${H.adventures.length} 완료)</button>
-      <p class="note">기록은 이 기기에만 저장돼요. 🔊 버튼은 기기에 한국어 목소리가 있어야 소리가 나요.</p>`;
+      <button class="q-all" data-go="advList">🎮 모든 모험 한 줄로 보기 (${advDone()} / ${H.adventures.length})</button>
+      <p class="note">기록은 이 기기에만 저장돼요. 🔊 버튼은 기기에 한국어 목소리가 있어야 소리가 나요.</p></div>`;
+    if (!due) document.getElementById('qz').onclick = () => toast('🧠 아직 기억 퀴즈가 없어요. 모험을 하면 3일 뒤에 찾아와요!');
   };
 
   // ---------------------------------------------------------------- 한 판 흐름: 🎮 모험 → 🧑 인물 카드 → 📅 연표에 놓기
@@ -242,7 +260,7 @@
         </div></section>
       <div class="think"><b>💬 너라면?</b><p>${gloss(A.think)}</p><small>정답은 없어요. 가족이랑 이야기해 봐요!</small></div>
       <p class="muted center">🧠 3일 뒤에 기억 퀴즈가 찾아와요. 그때 다시 만나요!</p>
-      <div class="nav2"><button class="ghost" data-go="book">🗂️ 인물 도감</button><button class="ghost" data-go="eraMap">🗺️ 시대 지도</button><button class="main" data-go="home">처음으로</button></div>`;
+      <div class="nav2"><button class="ghost" data-go="book">🗂️ 인물 도감</button><button class="ghost" data-go="era" data-arg="${A.era}">🧩 ${esc(eraById[A.era].name)}</button><button class="main" data-go="home">처음으로</button></div>`;
   };
 
   // ---------------------------------------------------------------- 🗺️ 시대 지도 (세로 노선) · 시대 상세 (탭)
@@ -251,39 +269,25 @@
     const ppl = H.people.filter((p) => p.era === id);
     return { adv, advDone: adv.filter((a) => S.adv && S.adv[a.id]).length, ppl, met: ppl.filter((p) => S.people[p.id]).length, events: H.events.filter((v) => v.era === id) };
   };
-  views.eraMap = () => {
-    $app.innerHTML = `${header('🗺️ 시대 지도')}
-      <p class="lead">고조선부터 지금까지! 정거장을 누르면 그 시대를 자세히 볼 수 있어요.</p>
-      <div class="line">${H.eras.map((e, i) => {
-        const st = eraStats(e.id);
-        const rulers = H.rulers && H.rulers[e.id];
-        const chips = [
-          st.adv.length ? `<span class="${st.advDone === st.adv.length ? 'ok' : ''}">🎮 모험 ${st.advDone}/${st.adv.length}</span>` : '',
-          st.ppl.length ? `<span class="${st.met === st.ppl.length ? 'ok' : ''}">🧑 ${st.met}/${st.ppl.length}</span>` : '',
-          rulers ? `<span>${rulers.kind === 'presidents' ? '🏛️ 대통령' : '👑 왕'} ${rulers.list.length}명</span>` : '',
-          `<span>📅 사건 ${st.events.length}</span>`,
-        ].join('');
-        return `<button class="station" data-go="era" data-arg="${e.id}" style="--c:${e.color}">
-          <span class="dot"><span>${e.emoji}</span>${i < H.eras.length - 1 ? '<i></i>' : ''}</span>
-          <span class="info"><b>${esc(e.name)}</b><small>${esc(e.span)}</small><span class="p">${esc(e.one.split('.')[0])}.</span><span class="chips">${chips}</span></span>
-        </button>`;
-      }).join('')}</div>
-      <button class="ghost wide" data-go="trainPick">🚂 순서 맞히기 도전</button>`;
-  };
+  views.eraMap = () => go('home'); // 예전 시대 지도는 첫 화면 조각보로 합쳤어요
 
+  // 시대 안: 그 시대 모험만 (묶음별 칸), 왕·인물·사건·특징은 탭
   views.era = (arg) => {
     const [id, tabArg] = String(arg).split(':');
     const e = eraById[id];
+    if (!e) { go('home'); return; }
     const i = eraIndex[id];
     const st = eraStats(id);
     const rulers = H.rulers && H.rulers[id];
-    const tabs = [['traits', '✨ 특징'], ...(rulers ? [['rulers', rulers.kind === 'presidents' ? '🏛️ 대통령' : '👑 왕']] : []), ['events', '📅 사건'], ['people', '🧑 인물']];
-    const tab = tabs.some((t) => t[0] === tabArg) ? tabArg : 'traits';
+    const tabs = [['adv', '🎮 모험'], ...(rulers ? [['rulers', rulers.kind === 'presidents' ? '🏛️ 대통령' : '👑 왕']] : []), ['people', '🧑 인물'], ['events', '📅 사건'], ['traits', '✨ 특징']];
+    const tab = tabs.some((t) => t[0] === tabArg) ? tabArg : 'adv';
     let body = '';
-    if (tab === 'traits') {
+    if (tab === 'adv') {
+      body = ADV.eraTiles(e);
+    } else if (tab === 'traits') {
       const stories = H.stories.filter((s) => s.era === id);
       body = `<ul class="traits">${(e.traits || [e.one]).map((t) => `<li>${gloss(t)}</li>`).join('')}</ul>
-        ${st.adv.length ? `<h3>🎮 이 시대 모험</h3><div class="list">${st.adv.map((a) => `<button class="row" data-go="adv" data-arg="${a.id}"><span class="em">${a.emoji}</span><span class="txt"><b>${esc(a.title)} ${S.adv && S.adv[a.id] ? `<span class="done">${'⭐'.repeat(S.adv[a.id].stars)}</span>` : '<span class="new">NEW</span>'}</b></span></button>`).join('')}</div>` : ''}
+        ${canSpeak ? `<button class="ghost" data-say="${esc(e.name + '. ' + (e.traits || [e.one]).map((t) => t.replace(/^\S+\s/, '')).join(' '))}">🔊 읽어 줘</button>` : ''}
         ${stories.length ? `<h3>📖 이 시대 이야기</h3><div class="list">${stories.map((s) => `<button class="row" data-go="storyFrom" data-arg="${s.id}|era|${id}"><span class="em">${s.emoji}</span><span class="txt"><b>${esc(s.title)} ${S.stories[s.id] ? '<span class="done">✔ 읽음</span>' : ''}</b><i>${esc(s.hook)}</i></span></button>`).join('')}</div>` : ''}`;
     } else if (tab === 'rulers') {
       body = H.rulerTab ? H.rulerTab(id, rulerApi) : '';
@@ -294,18 +298,19 @@
       body = `<div class="cards">${st.ppl.map(personCard).join('')}</div>
         ${st.met < st.ppl.length ? `<button class="ghost wide" data-go="whoRound" data-arg="${id}">❓ 이 시대 인물 카드 열기 도전</button>` : ''}`;
     }
-    $app.innerHTML = `${header(`${e.emoji} ${esc(e.name)}`)}
-      <section class="era-card" style="--c:${e.color}">
-        <div class="span">${esc(e.span)}</div>
-        <p class="one">${gloss(e.one)}</p>
-        ${canSpeak ? `<button class="ghost" data-say="${esc(e.name + '. ' + (e.traits || [e.one]).map((t) => t.replace(/^\S+\s/, '')).join(' '))}">🔊 읽어 줘</button>` : ''}
+    $app.innerHTML = `<section class="era-hero" style="${cloth(e)}">
+        <button class="q-back" data-go="home">← 조각보로</button><span class="q-st">⭐ ${S.stars}</span>
+        <span class="pe" aria-hidden="true">${e.emoji}</span>
+        <h1>${esc(e.name)}</h1>
+        <p>${esc(e.span)}. ${esc(e.one.split('.')[0])}.</p>
+        ${stitches(st.adv)}<b class="cnt">모험 ${st.adv.length}편 중 ${st.advDone}편 끝냄</b>
       </section>
-      <div class="etabs" style="--c:${e.color}">${tabs.map(([k, n]) => `<button class="${k === tab ? 'on' : ''}" data-go="era" data-arg="${id}:${k}">${n}</button>`).join('')}</div>
-      <div class="etab-body">${body}</div>
-      <div class="nav2">
-        ${i > 0 ? `<button class="ghost" data-go="era" data-arg="${H.eras[i - 1].id}">← ${esc(H.eras[i - 1].name)}</button>` : '<span></span>'}
-        <button class="ghost" data-go="eraMap">🗺️ 시대 지도</button>
-        ${i < H.eras.length - 1 ? `<button class="ghost" data-go="era" data-arg="${H.eras[i + 1].id}">${esc(H.eras[i + 1].name)} →</button>` : '<span></span>'}
+      <div class="q-tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-go="era" data-arg="${id}:${k}">${n}</button>`).join('')}</div>
+      <div class="${tab === 'adv' ? 'q-board' : 'q-paper'}" style="${cloth(e)}">${body}</div>
+      <div class="q-nav">
+        ${i > 0 ? `<button data-go="era" data-arg="${H.eras[i - 1].id}">← ${esc(eraShort(H.eras[i - 1]))}</button>` : '<span></span>'}
+        <button data-go="home">🧩 조각보</button>
+        ${i < H.eras.length - 1 ? `<button data-go="era" data-arg="${H.eras[i + 1].id}">${esc(eraShort(H.eras[i + 1]))} →</button>` : '<span></span>'}
       </div>`;
     bindSay();
     if (H.rulerBind && tab === 'rulers') H.rulerBind(id, rulerApi);

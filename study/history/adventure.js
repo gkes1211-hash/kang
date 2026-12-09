@@ -66,32 +66,22 @@ H.makeAdventure = (api) => {
   // ---------------------------------------------------------------- 모험 목록
   const views = {};
   const isSide = (a) => (H.sideIds || []).includes(a.id);
-  // 진도 따라가기: 큰 줄기(핵심 모험) 진도의 다음 것을 추천. 지나온 시대에 새로 생긴 곁가지는 띠로 따로 알려 줌.
-  const nextPlan = () => {
-    const core = H.adventures.filter((a) => !isSide(a));
-    const pi = core.findIndex((a) => !S.adv[a.id]);
-    if (pi < 0) return { pick: H.adventures.find((a) => !S.adv[a.id]), missed: [] };
-    const P = core[pi];
-    const prevYear = pi > 0 ? core[pi - 1].year : -Infinity;
-    const onWay = H.adventures.filter((a) => isSide(a) && !S.adv[a.id] && a.year >= prevYear && a.year < P.year);
-    const missed = H.adventures.filter((a) => isSide(a) && !S.adv[a.id] && a.year < prevYear);
-    return { pick: onWay[0] || P, missed };
+  // 시대별로 고르기: 시대 안에서는 해 순서대로, 안 한 모험 중 가장 옛날 것이 "다음"
+  const short = (a) => a.short || a.title.split(':')[0];
+  const sub = (a) => (a.title.includes(':') ? a.title.slice(a.title.indexOf(':') + 1).trim() : '');
+  const eraAdv = (eraId) => H.adventures.filter((a) => a.era === eraId);
+  const nextIn = (eraId) => eraAdv(eraId).find((a) => !S.adv[a.id]);
+  // 이어서 하기: 마지막으로 모험한 시대의 다음 것. 그 시대를 다 했으면 다음 시대로.
+  const resume = () => {
+    const ids = H.eras.map((e) => e.id);
+    const start = Math.max(0, ids.indexOf(S.lastEra));
+    for (let k = 0; k < ids.length; k++) { const n = nextIn(ids[(start + k) % ids.length]); if (n) return n; }
+    return null;
   };
 
   views.advList = (arg) => {
     if (!S.explorer) { setup(() => go('advList', arg)); return; }
     const m = me();
-    const missed = arg === 'missed' ? nextPlan().missed : null;
-    if (missed && missed.length) {
-      $app.innerHTML = `${header('✨ 새로 생긴 이야기')}
-        <p class="lead">${esc(m.name)} 대원이 지나온 시대에 새 모험이 생겼어요! 골라서 다녀와요.</p>
-        <div class="list">${missed.map((a) => `<button class="row adv-row" data-go="adv" data-arg="${a.id}">
-          <span class="em">${a.emoji}</span>
-          <span class="txt"><b>${esc(a.title)} <span class="new">NEW</span></b><i>${esc(a.hook)}</i></span>
-          ${api.eraTag(a.era)}</button>`).join('')}</div>
-        <button class="ghost wide" data-go="advList">🎮 모든 모험 보기</button>`;
-      return;
-    }
     $app.innerHTML = `${header('🎮 역사 속으로')}
       <div class="badge-card"><span class="av">${m.av}</span><div><small>시간 여행 탐험대</small><b>${esc(m.name)} 대원</b></div>
         <button class="ghost" data-go="advSetup">바꾸기</button></div>
@@ -106,12 +96,13 @@ H.makeAdventure = (api) => {
         <div class="row soon"><span class="em">🐢</span><span class="txt"><b>다음 모험도 준비 중이에요</b><i>새 모험이 하나씩 더 열려요!</i></span></div>
       </div>`;
   };
-  views.advSetup = () => setup(() => go('advList'));
+  views.advSetup = () => setup(() => go('home'));
 
   // ---------------------------------------------------------------- 모험 하기
   views.adv = (id) => {
     const A = byId[id];
     if (!S.explorer) { setup(() => go('adv', id)); return; }
+    S.lastEra = A.era; save();
     const cast = Object.assign({ me: { name: `${me().name} 대원`, e: me().av } }, A.cast);
     let i = 0;
     let wrongs = 0;
@@ -384,25 +375,41 @@ H.makeAdventure = (api) => {
     draw();
   };
 
-  // 처음 화면의 "오늘의 탐험" 카드: 안 한 모험 중 가장 옛날 것 → 다 했으면 별이 적은 모험
-  const homeCard = () => {
-    const due = dueList().length;
-    const plan = nextPlan();
-    const fresh = plan.pick;
-    const missed = S.explorer ? plan.missed.length : 0;
+  // 처음 화면의 "이어서" 띠: 하던 시대의 다음 모험 (처음이면 고조선부터, 다 했으면 별이 적은 모험)
+  const resumeCard = () => {
+    const n = resume();
     const low = H.adventures.filter((a) => S.adv[a.id]).sort((a, b) => S.adv[a.id].stars - S.adv[b.id].stars)[0];
-    const pick = fresh || low || H.adventures[0];
-    const nth = H.adventures.indexOf(pick) + 1;
-    return `${due ? `<button class="review-banner" data-go="advReview">🧠 기억 퀴즈 ${due}개가 찾아왔어요! <b>풀러 가기 ▶</b></button>` : ''}
-      ${missed ? `<button class="missed-banner" data-go="advList" data-arg="missed">✨ 지나온 시대에 새 이야기 ${missed}편이 생겼어요 <b>보러 가기 ›</b></button>` : ''}
-      <button class="adv-hero" data-go="${S.explorer ? 'adv' : 'advList'}" data-arg="${pick.id}">
-        <small>${S.explorer ? (fresh ? `오늘의 탐험 · ${nth} / ${H.adventures.length}번째` : '모든 모험 완료! 별을 더 모아 볼까?') : '탐험대원이 되어 출동!'}</small>
-        <b>${pick.emoji} ${esc(pick.title)}</b>
-        <i>${fresh ? esc(pick.hook) : `지금 ${'⭐'.repeat(S.adv[pick.id].stars)} · ⭐3에 다시 도전!`}</i>
-        <span class="steps3"><span class="on">① 🎮 모험</span><span>${pick.person ? '② 🧑 인물 카드' : '② 🏺 보물 카드'}</span><span>③ 📅 연표에 놓기</span></span>
-        <span class="go">▶ 출발!</span>
-      </button>`;
+    const pick = n || low || H.adventures[0];
+    const first = !S.lastEra && !H.adventures.some((a) => S.adv[a.id]);
+    const era = H.eras.find((e) => e.id === pick.era);
+    const label = first ? '처음이라면 여기부터' : n ? '이어서 할 모험' : '모든 모험 끝! ⭐3에 다시 도전';
+    return `<button class="resume" data-go="adv" data-arg="${pick.id}"><span class="e">${pick.emoji}</span>
+      <span class="t"><small>${label}</small><b>${esc(era.name)} · ${esc(short(pick))}</b></span><span class="go">${first ? '출발' : '이어서'}</span></button>`;
   };
 
-  return { views, homeCard };
+  // 시대 안 모험 판: 묶음(parts)마다 해 순서로 칸을 놓아요. 큰 칸 = 큰 줄기, 작은 칸 = 곁가지
+  const eraTiles = (e) => {
+    const list = eraAdv(e.id);
+    const nx = nextIn(e.id);
+    const parts = e.parts && e.parts.length ? e.parts : [[-Infinity, '', '']];
+    const groups = parts.map((p) => ({ p, list: [] }));
+    list.forEach((a) => {
+      let k = 0;
+      parts.forEach((p, i) => { if (a.year >= p[0]) k = i; });
+      groups[k].list.push(a);
+    });
+    const tile = (a) => {
+      const r = S.adv[a.id]; const big = !isSide(a); const isNext = a === nx;
+      return `<button class="qt${big ? ' big' : ''}${r ? ' done' : ''}${isNext ? ' next' : ''}" data-go="adv" data-arg="${a.id}">
+        ${isNext ? '<span class="pin">다음</span>' : ''}<span class="e">${a.emoji}</span>
+        ${big ? `<span class="tx"><b>${esc(short(a))}</b>${sub(a) ? `<i>${esc(sub(a))}</i>` : ''}</span>` : `<span class="tx">${esc(short(a))}</span>`}
+        ${r ? `<span class="st" aria-label="별 ${r.stars}개">${'⭐'.repeat(r.stars)}</span>` : ''}</button>`;
+    };
+    return groups.filter((g) => g.list.length).map((g) => `<section class="grp">
+      ${g.p[1] ? `<h3>${esc(g.p[1])} <small>${esc(g.p[2])}</small></h3>` : ''}
+      <div class="qtiles">${g.list.map(tile).join('')}</div></section>`).join('')
+      + '<p class="tkey"><span><i class="k-done"></i>끝낸 모험</span><span><i class="k-todo"></i>아직</span><span><i class="k-next"></i>다음</span><span><i class="k-big"></i>큰 칸은 꼭 해 볼 큰 이야기</span></p>';
+  };
+
+  return { views, resumeCard, eraTiles, eraAdv, dueCount: () => dueList().length };
 };
