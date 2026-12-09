@@ -1,57 +1,53 @@
-// 🧭 오늘의 여정 (모험 2편 → 여정 끝 확인 5문제 → 도장) · 📝 이번 주 탐험 시험 (10문제 → 탐험 보고서)
+// 🧭 오늘의 여정 (모험 2편 → 여정 끝 확인 5문제 → 도장) 을 5회 하면 6회째는 📝 탐험 시험 (10문제 → 탐험 보고서)
+// 요일이 아니라 "회"로 세요. 매일 못 해도 괜찮아요: 끝내지 못한 회는 다음에 그대로 이어서 해요.
 // app.js 가 H.makeJourney(api) 를 불러 화면들과 처음 화면 카드를 받아 가요.
-// 기록: S.journey = { day, ids, done, checked } · S.week = { start, advs, days } · S.redo = [다시 볼 모험 id]
+// 기록: S.journey = { day, no, ids, done, checked, test } · S.cycle = { n, advs, marks } · S.redo = [다시 볼 모험 id]
 window.H = window.H || {};
 H.makeJourney = (api) => {
   'use strict';
   const { S, save, addStars, esc, gloss, header, go, $app, personById, ADV } = api;
   const { dayStr, byId, short } = ADV;
   const views = {};
+  const ROUNDS = 5; // 여정 5회 → 6회째 시험
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
-  const daysBetween = (a, b) => Math.round((new Date(`${b}T00:00`) - new Date(`${a}T00:00`)) / 86400000);
 
-  // ---------------------------------------------------------------- 이번 주 기록
-  const week = () => {
-    if (!S.week) { S.week = { start: dayStr(), advs: [], days: {} }; save(); }
-    return S.week;
+  // ---------------------------------------------------------------- 한 바퀴(1~5회 + 시험) 기록
+  const cycle = () => {
+    if (!S.cycle) { S.cycle = { n: 0, advs: [], marks: [] }; save(); }
+    return S.cycle;
   };
-  // 이번 주(월~일) 7칸: 여정을 끝낸 날에 도장
-  const weekDates = () => {
-    const d = new Date(); const back = (d.getDay() + 6) % 7; d.setDate(d.getDate() - back);
-    return Array.from({ length: 7 }, (_, i) => { const x = new Date(d); x.setDate(d.getDate() + i); return x; });
-  };
-  // 시험이 열리는 때: 토·일이거나 지난 시험에서 7일이 지났을 때, 이번 주 모험이 2편 이상이면
-  const testOpen = () => {
-    const w = week(); const wd = new Date().getDay();
-    return w.advs.length >= 2 && (wd === 0 || wd === 6 || daysBetween(w.start, dayStr()) >= 7);
-  };
-  const untilTest = () => { const wd = new Date().getDay(); return wd === 0 || wd === 6 ? 0 : 6 - wd; };
+  const cycleList = () => cycle().advs.map((id) => byId[id]).filter(Boolean);
 
-  // ---------------------------------------------------------------- 오늘의 여정 만들기
+  // ---------------------------------------------------------------- 이번 회 만들기
+  // 끝낸 회가 아니면 날이 바뀌어도 그 회를 이어서 해요. 끝냈으면 다음 날 새 회.
   const today = () => {
-    const d = dayStr();
-    if (S.journey && S.journey.day === d) return S.journey;
+    const d = dayStr(); const j = S.journey;
+    if (j && (!j.checked || j.day === d)) return j;
+    const c = cycle();
+    if (c.n >= ROUNDS && cycleList().length >= 2) {
+      S.journey = { day: d, no: ROUNDS + 1, test: true, ids: [], done: [], checked: false };
+      save();
+      return S.journey;
+    }
     const redo = (S.redo || []).filter((id) => byId[id]);
-    const fresh = ADV.upcoming(2);
-    let ids = fresh.map((a) => a.id);
+    let ids = ADV.upcoming(2).map((a) => a.id);
     // 시험에서 헷갈린 모험이 있으면 둘째 칸은 🔁 복습
     if (redo.length && ids[0] !== redo[0]) ids = [ids[0] || redo[1], redo[0]].filter(Boolean);
     if (ids.length < 2) { // 모든 모험을 다 했으면 별이 적은 모험으로
       const low = H.adventures.filter((a) => !ids.includes(a.id)).sort((a, b) => ((S.adv[a.id] || {}).stars || 0) - ((S.adv[b.id] || {}).stars || 0));
       while (ids.length < 2 && low.length) ids.push(low.shift().id);
     }
-    S.journey = { day: d, ids, done: [], checked: false };
+    S.journey = { day: d, no: Math.min(c.n, ROUNDS - 1) + 1, ids, done: [], checked: false };
     save();
     return S.journey;
   };
-  const inToday = (A) => S.journey && S.journey.day === dayStr() && S.journey.ids.includes(A.id);
+  const inToday = (A) => S.journey && !S.journey.test && !S.journey.checked && S.journey.ids.includes(A.id);
   const isRedo = (id) => (S.redo || []).includes(id);
 
-  // 모험을 끝낼 때마다 (adventure.js 의 finish 에서 불러요)
+  // 모험을 끝낼 때마다 (adventure.js 의 finish 에서 불러요). 이번 바퀴에 한 모험은 모두 시험 범위.
   const onAdvDone = (A) => {
-    const w = week();
-    if (!w.advs.includes(A.id)) w.advs.push(A.id);
+    const c = cycle();
+    if (!c.advs.includes(A.id)) c.advs.push(A.id);
     if (inToday(A) && !S.journey.done.includes(A.id)) {
       S.journey.done.push(A.id);
       if (isRedo(A.id)) S.redo = S.redo.filter((x) => x !== A.id);
@@ -61,25 +57,34 @@ H.makeJourney = (api) => {
 
   // ---------------------------------------------------------------- 처음 화면 카드
   const stepState = (j) => {
-    const left = j.ids.filter((id) => !j.done.includes(id));
     if (j.checked) return { kind: 'fin' };
+    if (j.test) return { kind: 'test' };
+    const left = j.ids.filter((id) => !j.done.includes(id));
     if (left.length) return { kind: 'adv', A: byId[left[0]], n: j.done.length };
     return { kind: 'check' };
   };
+  // 도장 칸 6개: 1~5회 여정 + 6회 시험
   const stampStrip = () => {
-    const w = week(); const d = dayStr();
-    const cells = weekDates().map((x) => {
-      const k = dayStr(x); const got = w.days[k]; const isToday = k === d;
-      const wk = x.getDay() === 0 || x.getDay() === 6;
-      return `<span class="wk-d${got ? ' got' : ''}${isToday ? ' wk-now' : ''}${wk ? ' we' : ''}"><i>${got ? '완' : wk ? '📝' : ''}</i>${DAYS[x.getDay()]}</span>`;
+    const c = cycle(); const j = S.journey;
+    const nowNo = j && !j.checked ? j.no : c.n + 1;
+    const cells = Array.from({ length: ROUNDS + 1 }, (_, i) => {
+      const no = i + 1; const isTest = no === ROUNDS + 1;
+      const got = !isTest && no <= c.n;
+      return `<span class="wk-d${got ? ' got' : ''}${no === nowNo ? ' wk-now' : ''}${isTest ? ' we' : ''}"><i>${got ? '완' : isTest ? '📝' : no}</i>${isTest ? '시험' : `${no}회`}</span>`;
     }).join('');
-    const u = untilTest();
-    const msg = testOpen() ? '📝 이번 주 탐험 시험이 열렸어요!' : u ? `📝 시험까지 ${u}일 · 이번 주 모험 ${w.advs.length}편` : `📝 이번 주 모험 ${w.advs.length}편 · 2편부터 시험이 열려요`;
+    const left = ROUNDS - c.n;
+    const msg = c.n >= ROUNDS ? '📝 다음은 탐험 시험! 1~5회에 한 모험에서 나와요' : `📝 ${left}회 더 하면 탐험 시험 · 지금까지 모험 ${c.advs.length}편`;
     return `<div class="wk"><div class="wk-row">${cells}</div><small>${msg}</small></div>`;
   };
   const homeCard = () => {
     const j = today();
     const st = stepState(j);
+    if (j.test) {
+      const list = cycleList();
+      return `<section class="jr jr-test"><div class="jr-top"><b>📝 ${j.no}회째 · 탐험 시험</b><span>약 5분</span></div>
+        <p class="jr-tx">${j.checked ? '시험 끝! 보고서를 받았어요. 다음에는 새 1회 여정이 시작돼요 👋' : `1~${ROUNDS}회에 다녀온 모험 ${list.length}편에서 10문제가 나와요`}</p>
+        ${j.checked ? ADV.resumeCard().replace('class="resume"', 'class="resume more"') : '<button class="jr-go" data-go="weekTest">시험 보기 ▶</button>'}${stampStrip()}</section>`;
+    }
     const row = (id, i) => {
       const A = byId[id]; const done = j.done.includes(id);
       const now = st.kind === 'adv' && st.A.id === id;
@@ -88,9 +93,8 @@ H.makeJourney = (api) => {
     const checkRow = `<li class="${j.checked ? 'j-done' : st.kind === 'check' ? 'j-now' : ''}"><span class="e">✅</span><span class="t">여정 끝 확인</span><span class="m">${j.checked ? '완' : '5문제'}</span></li>`;
     const btn = st.kind === 'adv' ? `<button class="jr-go" data-go="adv" data-arg="${st.A.id}">${st.n ? '다음 모험 ▶' : '여정 출발 ▶'}</button>`
       : st.kind === 'check' ? '<button class="jr-go" data-go="jCheck">여정 끝 확인 ▶</button>'
-        : `<div class="jr-fin">오늘 여정 끝! 내일 또 만나요 👋</div>${ADV.resumeCard().replace('class="resume"', 'class="resume more"')}`;
-    return `${testOpen() ? `<button class="q-review wk-open" data-go="weekTest">📝 이번 주 탐험 시험이 열렸어요 <b>시험 보기</b></button>` : ''}
-      <section class="jr"><div class="jr-top"><b>🧭 오늘의 여정</b><span>약 10분</span></div>
+        : `<div class="jr-fin">${j.no}회 여정 끝! 다음에 또 만나요 👋</div>${ADV.resumeCard().replace('class="resume"', 'class="resume more"')}`;
+    return `<section class="jr"><div class="jr-top"><b>🧭 ${j.no}회 여정</b><span>약 10분</span></div>
       <ol>${j.ids.map(row).join('')}${checkRow}</ol>${btn}${stampStrip()}</section>`;
   };
 
@@ -98,7 +102,7 @@ H.makeJourney = (api) => {
   const flowNext = (A) => {
     if (!inToday(A)) return null;
     const j = S.journey; const st = stepState(j);
-    const pos = `<div class="jr-pos">🧭 오늘의 여정 ${j.done.length} / ${j.ids.length}</div>`;
+    const pos = `<div class="jr-pos">🧭 ${j.no}회 여정 ${j.done.length} / ${j.ids.length}</div>`;
     if (st.kind === 'adv') return { pos, btn: `<button class="main wide" data-go="adv" data-arg="${st.A.id}">다음 모험: ${st.A.emoji} ${esc(short(st.A))} ▶</button>` };
     if (st.kind === 'check') return { pos, btn: '<button class="main wide" data-go="jCheck">✅ 여정 끝 확인 (5문제) ▶</button>' };
     return null;
@@ -173,7 +177,7 @@ H.makeJourney = (api) => {
   views.jCheck = () => {
     const j = today();
     const list = j.ids.map((id) => byId[id]).filter((A) => S.adv[A.id]);
-    if (!list.length) { go('home'); return; }
+    if (j.test || !list.length) { go('home'); return; }
     let qs = [];
     list.forEach((A) => { qs = qs.concat(shuffle(A.review).slice(0, list.length === 1 ? 4 : 2).map((r) => fromReview(A, r))); });
     qs = shuffle(qs);
@@ -181,27 +185,27 @@ H.makeJourney = (api) => {
     quizRun('✅ 여정 끝 확인', qs, (right) => {
       const n = right.filter(Boolean).length;
       const first = !j.checked;
-      j.checked = true; week().days[dayStr()] = true;
-      if (first) addStars(2 + n);
+      j.checked = true;
+      if (first) { const c = cycle(); c.n = Math.min(ROUNDS, c.n + 1); c.marks.push(dayStr()); addStars(2 + n); }
       save();
       $app.innerHTML = `${header('🧭 여정 완료')}
         <section class="result stamp-page">
-          <div class="stamp" aria-hidden="true"><span>여정<br>완료</span><small>${esc(dayStr().slice(5).replace('-', '.'))}</small></div>
-          <h1>${esc((S.explorer || { name: '탐험' }).name)} 대원, 오늘의 여정 완료!</h1>
-          <p class="muted">${first ? `도장 ⭐ 2개 + 한 번에 맞힌 문제 ⭐ ${n}개` : '오늘 도장은 벌써 받았어요'}</p>
+          <div class="stamp" aria-hidden="true"><span>${j.no}회<br>완료</span><small>${esc(dayStr().slice(5).replace('-', '.'))}</small></div>
+          <h1>${esc((S.explorer || { name: '탐험' }).name)} 대원, ${j.no}회 여정 완료!</h1>
+          <p class="muted">${first ? `도장 ⭐ 2개 + 한 번에 맞힌 문제 ⭐ ${n}개` : '이번 회 도장은 벌써 받았어요'}</p>
           <div class="sum">${list.map((A) => `<div><span class="em">${A.emoji}</span><b>${esc(short(A))}</b><small>${'⭐'.repeat(S.adv[A.id].stars)}</small></div>`).join('')}</div>
         </section>
         <section class="card jr-week">${stampStrip()}</section>
-        <p class="muted center">🧠 3일 뒤에 기억 퀴즈, 주말엔 이번 주 탐험 시험이 찾아와요</p>
-        <div class="nav2"><button class="ghost" data-go="book">🗂️ 인물 도감</button>${testOpen() ? '<button class="main" data-go="weekTest">📝 이번 주 시험 보기</button>' : ''}<button class="main" data-go="home">처음으로</button></div>`;
+        <p class="muted center">${cycle().n >= ROUNDS ? '📝 다음 회는 탐험 시험이에요. 1~5회 모험을 떠올려 봐요!' : '🧠 3일 뒤에 기억 퀴즈가 찾아와요'}</p>
+        <div class="nav2"><button class="ghost" data-go="book">🗂️ 인물 도감</button><button class="main" data-go="home">처음으로</button></div>`;
     });
   };
 
-  // ---------------------------------------------------------------- 📝 이번 주 탐험 시험 (10문제) → 탐험 보고서
+  // ---------------------------------------------------------------- 📝 6회째 탐험 시험 (10문제) → 탐험 보고서
   views.weekTest = () => {
-    const w = week();
-    const list = w.advs.map((id) => byId[id]).filter(Boolean);
-    if (list.length < 2) { go('home'); return; }
+    const j = today();
+    const list = cycleList();
+    if (!j.test || j.checked || list.length < 2) { go('home'); return; }
     const used = shuffle(list).slice(0, 7);
     let qs = [];
     const bank = Object.fromEntries(used.map((A) => [A.id, shuffle(A.review)]));
@@ -209,12 +213,12 @@ H.makeJourney = (api) => {
     const ppl = shuffle(list.filter((A) => A.person));
     const extra = [ppl.length ? personQ(ppl[0]) : null, wordQ(list), orderQ(list)].filter(Boolean);
     qs = shuffle(qs).concat(extra);
-    $app.innerHTML = `${header('📝 이번 주 탐험 시험')}
-      <section class="result"><div class="big-em">📝</div><h1>이번 주에 다녀온 곳, 기억나요?</h1>
-        <p class="muted">이번 주 모험 ${list.length}편에서 ${qs.length}문제. 틀려도 괜찮아요. 헷갈린 모험은 다음 여정에 🔁 복습으로 한 번 더 나와요.</p>
+    $app.innerHTML = `${header('📝 탐험 시험')}
+      <section class="result"><div class="big-em">📝</div><h1>1~${ROUNDS}회에 다녀온 곳, 기억나요?</h1>
+        <p class="muted">모험 ${list.length}편에서 ${qs.length}문제. 틀려도 괜찮아요. 헷갈린 모험은 다음 여정에 🔁 복습으로 한 번 더 나와요.</p>
         <div class="wt-list">${list.map((A) => `<span>${A.emoji} ${esc(short(A))}</span>`).join('')}</div>
         <button class="main wide" id="wt-go">시험 시작 ▶</button></section>`;
-    document.getElementById('wt-go').onclick = () => quizRun('📝 이번 주 탐험 시험', qs, (right) => report(list, qs, right));
+    document.getElementById('wt-go').onclick = () => quizRun('📝 탐험 시험', qs, (right) => report(list, qs, right));
   };
   function report(list, qs, right) {
     const per = {};
@@ -224,15 +228,16 @@ H.makeJourney = (api) => {
     const n = right.filter(Boolean).length;
     S.redo = Array.from(new Set((S.redo || []).concat(again.map((A) => A.id))));
     addStars(3 + n);
-    S.week = { start: dayStr(), advs: [], days: S.week.days || {} };
+    S.journey.checked = true;
+    S.cycle = { n: 0, advs: [], marks: [] };
     S.reports = (S.reports || []).concat([{ day: dayStr(), good: good.map((A) => A.id), again: again.map((A) => A.id) }]).slice(-12);
     save();
     const row = (A, ok) => `<li class="${ok ? 'ok' : 'again'}"><span class="e">${A.emoji}</span><span class="t"><b>${esc(short(A))}</b><small>${esc(H.eras.find((e) => e.id === A.era).name)}</small></span><span class="m">${ok ? '⭐ 기억 쏙' : '🔁 다시 보기'}</span></li>`;
     $app.innerHTML = `${header('🗒️ 탐험 보고서')}
       <section class="report">
-        <div class="rp-top"><span>시간 여행 탐험대</span><b>이번 주 탐험 보고서</b><small>${esc(dayStr().replace(/-/g, '.'))} · ${esc((S.explorer || { name: '탐험' }).name)} 대원</small></div>
+        <div class="rp-top"><span>시간 여행 탐험대</span><b>1~${ROUNDS}회 탐험 보고서</b><small>${esc(dayStr().replace(/-/g, '.'))} · ${esc((S.explorer || { name: '탐험' }).name)} 대원</small></div>
         <ul class="rp-list">${good.map((A) => row(A, true)).join('')}${again.map((A) => row(A, false)).join('')}</ul>
-        <p class="rp-note">${again.length ? `🔁 ${again.length}편은 다음 여정에 복습으로 한 번 더 나와요.` : '🎉 이번 주 모험을 모두 기억했어요!'}<br>⭐ ${3 + n}개 받았어요</p>
+        <p class="rp-note">${again.length ? `🔁 ${again.length}편은 다음 여정에 복습으로 한 번 더 나와요.` : '🎉 1~5회 모험을 모두 기억했어요!'}<br>⭐ ${3 + n}개 받았어요</p>
       </section>
       <div class="nav2"><button class="main" data-go="home">처음으로</button></div>`;
   }
