@@ -34,15 +34,18 @@ window.WordsUI = (() => {
     return r.x >= 2 ? 'hard' : 'learn';
   }
   const due = () => W().filter((w) => { const r = rec(w); return r && r.d <= today(); });
+  // 새로 배울 단어: 📌 고른 묶음 먼저, 그다음 🌿 실력 → 🌳 도전 차례 (🌱 기초는 📌로 고를 때만)
   function unseen() {
     const list = W().filter((w) => !rec(w));
     const f = ws().focus;
-    return f ? [...list.filter((w) => w.pack === f), ...list.filter((w) => w.pack !== f)] : list;
+    return [...list.filter((w) => w.pack === f), ...list.filter((w) => w.pack !== f && w.level !== 'basic')];
   }
   const newLeft = () => Math.max(0, NEW_PER_DAY - ws().newToday);
   const hardList = () => W().filter((w) => status(w) === 'hard');
   const posColor = (w) => sb().ROLES[window.WORD_POS[w.pos].role].color;
   const posPill = (w) => `<span class="pill" style="--c:${posColor(w)}">${esc(window.WORD_POS[w.pos].name)}</span>`;
+  const levelName = (w) => { const lv = window.WORD_LEVELS[w.level]; return `${lv.emoji} ${lv.name}`; };
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   const spellable = (w) => /^[A-Za-z]+$/.test(w.en) && w.en.length <= 10;
   const exHtml = (w, blank) => esc(w.ex).replace(/\{([^}]+)\}/, (_, f) => (blank ? '<span class="blank">?</span>' : `<b class="wmark" style="--c:${posColor(w)}">${f}</b>`));
   const exText = (w) => w.ex.replace(/[{}]/g, '');
@@ -56,7 +59,7 @@ window.WordsUI = (() => {
     const todo = d + left;
     return `<section class="word-box">
       <div class="wb-head"><h2>📚 오늘의 단어</h2><span class="small">🟢 ${n.done} · 🟠 ${n.learn} · 😵 ${n.hard}</span></div>
-      <p class="muted small">${todo ? `복습 ${d}개 · 새 단어 ${left}개` : '오늘 할 단어를 모두 했어요! 내일 또 만나요 👋'}</p>
+      <p class="muted small">${todo ? `복습 ${d}개 · 새 단어 ${left}개${left ? ` (${levelName(unseen()[0])})` : ''}` : '오늘 할 단어를 모두 했어요! 내일 또 만나요 👋'}</p>
       ${todo ? '<button type="button" class="btn big primary" data-go="wtoday">▶ 오늘의 단어 시작</button>' : ''}
       <div class="wb-btns">
         <button type="button" class="btn" data-go="wbook">📒 내 단어장</button>
@@ -124,12 +127,15 @@ window.WordsUI = (() => {
     if (s.kind === 'meaning') s.opts = sb().shuffle([w, ...others(w, 3, (x) => x.ko)]).map((x) => ({ v: x.en, label: x.ko }));
     if (s.kind === 'reverse' || s.kind === 'listen') s.opts = sb().shuffle([w, ...others(w, 3, (x) => x.en)]).map((x) => ({ v: x.en, label: x.en }));
     if (s.kind === 'blank') {
+      // 문장 첫머리 빈칸이면 보기를 모두 대문자로 시작 (정답만 대문자라 티 나지 않게)
+      const atStart = w.ex.startsWith('{');
+      const fix = (t) => (atStart ? cap(t) : t);
       const sameKind = W().filter((x) => x.pos === w.pos && x !== w && x.en.toLowerCase() !== w.form.toLowerCase());
-      const labels = new Set([w.form]);
-      if (w.form !== w.en) labels.add(w.en); // 꼬리(s·es) 붙은 모양이면 원래 모양도 보기에
-      for (const x of sb().shuffle(sameKind)) { if (labels.size >= 4) break; labels.add(x.en); }
+      const labels = new Set([fix(w.form)]);
+      if (w.form.toLowerCase() !== w.en.toLowerCase()) labels.add(fix(w.en)); // 꼬리(s·es) 붙은 모양이면 원래 모양도 보기에
+      for (const x of sb().shuffle(sameKind)) { if (labels.size >= 4) break; labels.add(fix(x.en)); }
       s.opts = sb().shuffle([...labels]).map((l) => ({ v: l, label: l }));
-      s.answer = w.form;
+      s.answer = fix(w.form);
     } else s.answer = w.en;
     if (s.kind === 'spell') {
       const letters = w.en.split('');
@@ -264,11 +270,16 @@ window.WordsUI = (() => {
   // ---------- 내 단어장 ----------
   function book() {
     const focus = ws().focus;
-    const rows = window.WORD_PACKS.map((pk) => {
+    let lastLevel = null;
+    const order = { mid: 0, jr: 1, basic: 2 }; // 지금 배우는 실력·도전 먼저, 기초는 맨 아래
+    const rows = window.WORD_PACKS.slice().sort((x, y) => order[x.level] - order[y.level]).map((pk) => {
+      const lv = window.WORD_LEVELS[pk.level];
+      const head = pk.level !== lastLevel ? `<h3 class="lv-head">${lv.emoji} ${esc(lv.name)}${pk.level === 'basic' ? ' <span class="muted small">(새 단어로는 안 나와요. 📌로 고르면 나와요)</span>' : ''}</h3>` : '';
+      lastLevel = pk.level;
       const n = { none: 0, learn: 0, hard: 0, done: 0 };
       for (const w of pk.words) n[status(w)]++;
       const all = pk.words.length;
-      return `<button type="button" class="pack" data-go="wpack" data-p="${pk.id}">
+      return `${head}<button type="button" class="pack" data-go="wpack" data-p="${pk.id}">
         <span class="st-emoji" aria-hidden="true">${pk.emoji}</span>
         <span class="pk-main"><b>${esc(pk.title)}</b>${focus === pk.id ? ' <span class="pin">📌 먼저 배우는 중</span>' : ''}
           <span class="pkbar"><i class="g" style="width:${(n.done / all) * 100}%"></i><i class="o" style="width:${((n.learn + n.hard) / all) * 100}%"></i></span>
@@ -293,7 +304,7 @@ window.WordsUI = (() => {
     }).join('');
     sb().show(`<section class="panel">
       <button type="button" class="link" data-go="wbook">← 내 단어장</button>
-      <h2 class="wb-title">${pk.emoji} ${esc(pk.title)}</h2>
+      <h2 class="wb-title">${pk.emoji} ${esc(pk.title)} <span class="muted small">${levelName(pk.words[0])}</span></h2>
       ${focus ? '<p class="pin">📌 새 단어를 이 묶음부터 배우고 있어요</p>'
     : `<button type="button" class="btn" data-go="wfocus" data-p="${pk.id}">📌 이 묶음부터 배우기</button>`}
       <ul class="wlist">${rows}</ul></section>`);
