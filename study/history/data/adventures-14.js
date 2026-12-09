@@ -240,7 +240,7 @@ H.adventures.push(
         done: '말 탄 군사와 걷는 군사, 스님까지 힘을 모았지.' },
       { type: 'repeat', who: 'yun', times: 9, button: '🏯 성 쌓기!',
         stage: { bg: 'land', sprites: [{ e: '⛰️', x: 84, y: 44, s: 50 }] },
-        meter: { label: '동북 9성 🏯', from: 0, to: 9 },
+        meter: { label: '동북 9성 🏯', from: 0, to: 100 },
         movers: [{ e: '🏯', x: [12, 76], y: 50 }],
         mid: '동북쪽에 성이 하나씩 늘어나요!',
         say: '1107년 여진을 물리쳤소! 이제 동북쪽에 성을 쌓아 지키세!',
