@@ -790,3 +790,48 @@ td.lost { color: #d9480f; font-weight: 800; }
 .pz-playing .pz-frame { height: 100%; border-radius: 10px; }
 .pz-playing .pz-msg { flex: none; min-height: 0; margin-top: 4px; font-size: 17px; }
 .pz-playing .pz-count b { font-size: 24px; }
+
+/* 🌈 무지개 물감 공방 놀이 문제 */
+.pot small { font-size: 14px; color: var(--muted); min-height: 1em; }
+.ap-meter { position: relative; height: 26px; border: 3px solid var(--brown); border-radius: 999px; background: #fff; overflow: hidden; margin: 0 auto 10px; max-width: 360px; }
+.ap-meter i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #ffb74d, #66bb6a); transition: width .5s; }
+.ap-meter span { position: relative; display: block; text-align: center; font-size: 16px; line-height: 20px; }
+.ap-pal { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 10px; }
+.ap-paint { display: flex; align-items: center; gap: 5px; padding: 5px 10px 5px 6px; border-radius: 999px; border: 3px solid var(--brown); background: #fff; font-size: 16px; }
+.ap-paint i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--brown); font-style: normal; font-size: 15px; display: grid; place-items: center; }
+.ap-paint.sel { background: var(--gold); transform: translateY(-2px); box-shadow: 0 3px 0 var(--brown); }
+.ap-symm { display: grid; grid-template-columns: repeat(var(--n), 1fr); width: min(100%, 360px); margin: 0 auto; aspect-ratio: 1; border: 4px solid var(--brown); border-radius: 10px; overflow: hidden; background: #fff; touch-action: none; user-select: none; }
+.ap-symm .cell { border: 1px solid #ead9c0; cursor: pointer; }
+.ap-symm .cell.given { background-color: #f3eadb; cursor: default; }
+.ap-symm:not(.horiz) .cell.ax { border-left: 4px dashed #ff7043; }
+.ap-symm.horiz .cell.ax { border-top: 4px dashed #ff7043; }
+.ap-symm.showax:not(.horiz) .cell.ax { border-left-color: #ff1744; animation: apGlow 1s infinite; }
+.ap-symm.showax.horiz .cell.ax { border-top-color: #ff1744; animation: apGlow 1s infinite; }
+.ap-symm .cell.bad { animation: apBlink .5s 4; }
+.ap-symm.done .cell { border-color: transparent; }
+@keyframes apBlink { 50% { box-shadow: inset 0 0 0 4px #ff1744; } }
+@keyframes apGlow { 50% { filter: brightness(1.4); } }
+.ap-found { text-align: center; font-size: 22px; margin-bottom: 6px; letter-spacing: 2px; }
+.ap-spot { display: flex; gap: 10px; }
+.ap-pic { --u: clamp(22px, 7.5vw, 40px); position: relative; flex: 1; aspect-ratio: 1; border: 4px solid var(--brown); border-radius: 16px; overflow: hidden; background: linear-gradient(#bfe6ff 0 30%, #9ad66b 30% 100%); touch-action: manipulation; user-select: none; cursor: pointer; }
+.ap-pic .obj { position: absolute; transform: translate(-50%, -50%); line-height: 1; pointer-events: none; }
+.ap-pic .ring, .ap-pic .flash { position: absolute; width: 22%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 4px solid #ff1744; border-radius: 50%; pointer-events: none; }
+.ap-pic .flash { border-color: #ffd600; animation: apGlow .4s 4; }
+.ap-pic .miss { position: absolute; transform: translate(-50%, -50%); color: #ff1744; font-style: normal; font-size: 22px; pointer-events: none; }
+@media (max-width: 560px) { .ap-spot { flex-direction: column; align-items: center; gap: 6px; } .ap-pic { width: min(100%, 250px); flex: none; --u: 24px; } }
+.ap-wheel { display: block; width: min(100%, 320px); margin: 0 auto 8px; }
+.ap-wheel .seg { cursor: pointer; }
+.ap-wheel .seg path { stroke: #5b3a1e; stroke-width: 3; }
+.ap-wheel .seg.blank path { stroke-dasharray: 6 4; }
+.ap-wheel .seg text { font-size: 15px; text-anchor: middle; pointer-events: none; font-family: inherit; }
+.ap-wheel .seg.blank text { font-size: 24px; }
+.ap-wheel .seg.starred path { stroke: #ffd600; stroke-width: 6; }
+.ap-wheel .seg.picked path, .ap-wheel .seg.flash path { stroke: #ff1744; stroke-width: 7; }
+.ap-wheel .seg.flash { animation: apGlow .4s 5; }
+.ap-wheel .star { font-size: 24px; text-anchor: middle; pointer-events: none; }
+.ap-tray { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ap-tray[hidden] { display: none; }
+.ap-chip { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 10px; border-radius: 16px; border: 3px solid var(--brown); background: #fff; font-size: 16px; box-shadow: 0 4px 0 var(--brown); }
+.ap-chip i { width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--brown); }
+.ap-chip.sel { background: var(--gold); transform: translateY(-3px); }
+.ap-chip:disabled { opacity: 0.3; box-shadow: none; }

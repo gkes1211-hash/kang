@@ -18,6 +18,7 @@ const FILES = [
   './chars/pets.json',
   './toon.js',
   './puzzles.js',
+  './artplay.js',
   './content.js',
   './content/h.js',
   './content/race.js',
