@@ -120,19 +120,19 @@
         <span class="nm">${esc(eraShort(e))}</span><span class="yr">${esc(spanShort(e))}</span>
         ${stitches(list, list.length && done === list.length)}</button>`;
     }).join('');
-    $app.innerHTML = `<div class="q-home">${menuLink}
+    $app.innerHTML = `<div class="q-home"><div class="q-side">${menuLink}
       <div class="q-who"><button class="q-me" data-go="advSetup">${m ? `<span class="av">${esc(m.av)}</span><b>${esc(m.name)} 대원</b><span>${lv.n}단계 ${esc(lv.name)}</span>` : '<span class="av">🧭</span><b>탐험대원 등록하기</b>'}</button><span class="q-st">⭐ ${S.stars}</span></div>
       <h1 class="q-title">어느 시대로<br>떠날까?</h1>
       ${due ? `<button class="q-review" data-go="advReview">🧠 기억 퀴즈 ${due}개가 찾아왔어요 <b>풀러 가기</b></button>` : ''}
-      ${ADV.resumeCard()}
+      ${JR.homeCard()}</div>
       <div class="quilt">${patches}</div>
-      <div class="q-tags">
+      <div class="q-foot"><div class="q-tags">
         <button data-go="book"><span>🗂️</span>인물 도감 <em>${met}/${H.people.length}</em></button>
         <button data-go="trainPick"><span>🚂</span>연표 기차</button>
         <button id="qz"${due ? ' data-go="advReview"' : ''}><span>🧠</span>기억 퀴즈 <em>${due}</em></button>
       </div>
       <button class="q-all" data-go="advList">🎮 모든 모험 한 줄로 보기 (${advDone()} / ${H.adventures.length})</button>
-      <p class="note">기록은 이 기기에만 저장돼요. 🔊 버튼은 기기에 한국어 목소리가 있어야 소리가 나요.</p></div>`;
+      <p class="note">기록은 이 기기에만 저장돼요. 🔊 버튼은 기기에 한국어 목소리가 있어야 소리가 나요.</p></div></div>`;
     if (!due) document.getElementById('qz').onclick = () => toast('🧠 아직 기억 퀴즈가 없어요. 모험을 하면 3일 뒤에 찾아와요!');
   };
 
@@ -251,16 +251,17 @@
   views.flowDone = () => {
     if (!flow) { go('home'); return; }
     const A = flow.A; const p = A.person ? personById[A.person] : { emoji: A.treasure.emoji, name: A.treasure.name };
-    $app.innerHTML = `${header('🎉 오늘 탐험 끝')}
-      <section class="result"><div class="big-em">🎉</div><h1>${esc((S.explorer || { name: '탐험' }).name)} 대원, 오늘 탐험 완료!</h1>
+    const jn = JR.flowNext(A);
+    $app.innerHTML = `${header(jn ? '🧭 오늘의 여정' : '🎉 오늘 탐험 끝')}
+      ${jn ? jn.pos : ''}<section class="result"><div class="big-em">🎉</div><h1>${esc((S.explorer || { name: '탐험' }).name)} 대원, ${jn ? '모험 하나 끝! 여정을 이어 가요' : '오늘 탐험 완료!'}</h1>
         <div class="sum">
           <div><span class="em">${A.emoji}</span><b>${esc(A.title.split(':')[0])}</b><small>모험 ${'⭐'.repeat(flow.stars)}</small></div>
           <div><span class="em">${p.emoji}</span><b>${esc(p.name)}</b><small>${A.person ? '인물 카드' : '보물 카드'}</small></div>
           <div><span class="em">📅</span><b>${(S.line || []).length}개</b><small>내 연표 사건</small></div>
         </div></section>
       <div class="think"><b>💬 너라면?</b><p>${gloss(A.think)}</p><small>정답은 없어요. 가족이랑 이야기해 봐요!</small></div>
-      <p class="muted center">🧠 3일 뒤에 기억 퀴즈가 찾아와요. 그때 다시 만나요!</p>
-      <div class="nav2"><button class="ghost" data-go="book">🗂️ 인물 도감</button><button class="ghost" data-go="era" data-arg="${A.era}">🧩 ${esc(eraById[A.era].name)}</button><button class="main" data-go="home">처음으로</button></div>`;
+      ${jn ? jn.btn : '<p class="muted center">🧠 3일 뒤에 기억 퀴즈가 찾아와요. 그때 다시 만나요!</p>'}
+      <div class="nav2"><button class="ghost" data-go="book">🗂️ 인물 도감</button><button class="ghost" data-go="era" data-arg="${A.era}">🧩 ${esc(eraById[A.era].name)}</button><button class="${jn ? 'ghost' : 'main'}" data-go="home">처음으로</button></div>`;
   };
 
   // ---------------------------------------------------------------- 🗺️ 시대 지도 (세로 노선) · 시대 상세 (탭)
@@ -298,7 +299,7 @@
       body = `<div class="cards">${st.ppl.map(personCard).join('')}</div>
         ${st.met < st.ppl.length ? `<button class="ghost wide" data-go="whoRound" data-arg="${id}">❓ 이 시대 인물 카드 열기 도전</button>` : ''}`;
     }
-    $app.innerHTML = `<section class="era-hero" style="${cloth(e)}">
+    $app.innerHTML = `<div class="q-era"><section class="era-hero" style="${cloth(e)}">
         <button class="q-back" data-go="home">← 조각보로</button><span class="q-st">⭐ ${S.stars}</span>
         <span class="pe" aria-hidden="true">${e.emoji}</span>
         <h1>${esc(e.name)}</h1>
@@ -311,7 +312,7 @@
         ${i > 0 ? `<button data-go="era" data-arg="${H.eras[i - 1].id}">← ${esc(eraShort(H.eras[i - 1]))}</button>` : '<span></span>'}
         <button data-go="home">🧩 조각보</button>
         ${i < H.eras.length - 1 ? `<button data-go="era" data-arg="${H.eras[i + 1].id}">${esc(eraShort(H.eras[i + 1]))} →</button>` : '<span></span>'}
-      </div>`;
+      </div></div>`;
     bindSay();
     if (H.rulerBind && tab === 'rulers') H.rulerBind(id, rulerApi);
   };
@@ -644,7 +645,9 @@
   if (H.rulerViews) Object.assign(views, H.rulerViews(rulerApi));
 
   // 🎮 역사 속으로 (adventure.js)
-  const ADV = H.makeAdventure({ S, save, addStars, toast, esc, gloss, speak, hush, canSpeak, header, go, $app, personById, eraTag, afterAdventure });
+  const ADV = H.makeAdventure({ S, save, addStars, toast, esc, gloss, speak, hush, canSpeak, header, go, $app, personById, eraTag, afterAdventure, onAdvDone: (A) => JR.onAdvDone(A) });
+  const JR = H.makeJourney({ S, save, addStars, esc, gloss, header, go, $app, personById, ADV });
+  Object.assign(views, JR.views);
   Object.assign(views, ADV.views);
   go('home');
   if (canSpeak) speechSynthesis.getVoices();

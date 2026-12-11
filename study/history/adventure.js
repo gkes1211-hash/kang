@@ -5,7 +5,7 @@ H.makeAdventure = (api) => {
   'use strict';
   const { S, save, addStars, toast, esc, gloss, speak, hush, canSpeak, header, go, $app, personById } = api;
   const AVATARS = ['🧒', '👧', '👦', '🧑‍🚀', '🦊', '🐯', '🐰', '🐼'];
-  const REVIEW_DAYS = [3, 7, 30];
+  const REVIEW_DAYS = [3, 30]; // 7일째 확인은 '이번 주 탐험 시험'이 맡아요
   H.adventures.sort((a, b) => a.year - b.year); // 옛날 → 요즘
   const byId = Object.fromEntries(H.adventures.map((a) => [a.id, a]));
   S.adv = S.adv || {};
@@ -78,6 +78,16 @@ H.makeAdventure = (api) => {
     for (let k = 0; k < ids.length; k++) { const n = nextIn(ids[(start + k) % ids.length]); if (n) return n; }
     return null;
   };
+  // 오늘의 여정에 넣을 다음 모험 n개 (이어서 하던 시대부터, 다 하면 다음 시대로)
+  const upcoming = (n, skip = []) => {
+    const ids = H.eras.map((e) => e.id);
+    const start = Math.max(0, ids.indexOf(S.lastEra));
+    const out = [];
+    for (let k = 0; k < ids.length && out.length < n; k++) {
+      eraAdv(ids[(start + k) % ids.length]).forEach((a) => { if (out.length < n && !S.adv[a.id] && !skip.includes(a.id)) out.push(a); });
+    }
+    return out;
+  };
 
   views.advList = (arg) => {
     if (!S.explorer) { setup(() => go('advList', arg)); return; }
@@ -102,7 +112,7 @@ H.makeAdventure = (api) => {
   views.adv = (id) => {
     const A = byId[id];
     if (!S.explorer) { setup(() => go('adv', id)); return; }
-    S.lastEra = A.era; save();
+    if (!(S.redo || []).includes(A.id)) S.lastEra = A.era; save(); // 🔁 복습 모험은 하던 시대를 바꾸지 않아요
     const cast = Object.assign({ me: { name: `${me().name} 대원`, e: me().av } }, A.cast);
     let i = 0;
     let wrongs = 0;
@@ -300,6 +310,7 @@ H.makeAdventure = (api) => {
       if (p) S.people[p.id] = true;
       S.adv[A.id] = { stars: Math.max(stars, prev ? prev.stars : 0), done: dayStr(), step: prev ? prev.step : 0, next: prev ? prev.next : addDays(REVIEW_DAYS[0]) };
       save();
+      if (api.onAdvDone) api.onAdvDone(A);
       const c = A.card;
       $app.innerHTML = `${header(`${A.emoji} 모험 완료`)}
         <div class="prog"><span class="now">① 모험 ✔</span><span>${A.person ? '② 인물 카드' : '② 보물 카드'}</span><span>③ 연표</span></div>
@@ -411,5 +422,5 @@ H.makeAdventure = (api) => {
       + '<p class="tkey"><span><i class="k-done"></i>끝낸 모험</span><span><i class="k-todo"></i>아직</span><span><i class="k-next"></i>다음</span><span><i class="k-big"></i>큰 칸은 꼭 해 볼 큰 이야기</span></p>';
   };
 
-  return { views, resumeCard, eraTiles, eraAdv, dueCount: () => dueList().length };
+  return { views, resumeCard, eraTiles, eraAdv, upcoming, short, dayStr, byId, dueCount: () => dueList().length };
 };
