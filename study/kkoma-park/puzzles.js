@@ -56,6 +56,7 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
   hush();
   if ((pz.type === 'choice' || pz.type === 'ox') && !pz.hint) { const c = clueOf(pz); if (c) pz = { ...pz, hint: c }; }
   host.innerHTML = '';
+  host.classList.remove('pz-playing'); // 체육관 게임의 전체 화면 표시가 다음 문제까지 남지 않게 (문제 글이 숨겨졌었다)
   host.hidden = false;
   host.style.setProperty('--pz', color);
   const card = el('div', 'pz-card');
@@ -78,7 +79,7 @@ export function openPuzzle(host, pz, { title, color = '#5b4bff', grade = 3, onSo
   const stats = { wrong: 0, hints: 0 };
   let done = false;
   let cleanup = () => {};
-  const close = () => { cleanup(); hush(); host.hidden = true; host.innerHTML = ''; };
+  const close = () => { cleanup(); hush(); host.hidden = true; host.innerHTML = ''; host.classList.remove('pz-playing'); };
   const say = (text, kind = '') => { msg.className = `pz-msg ${kind}`; msg.innerHTML = nl(text); if (kind === 'hint' || kind === 'bad') msg.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); };
   const shake = () => { card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); };
 
