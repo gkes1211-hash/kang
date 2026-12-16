@@ -187,3 +187,4 @@ h2 { font-size: 19px; margin: 18px 0 8px; }
 .listen-now .en { font-size: 24px; margin: 8px 0; }
 #view:focus { outline: none; }
 .start span.mic { display: grid; font-size: 32px; opacity: 1; flex: none; }
+mark { background: var(--me-soft); color: var(--ink); border-radius: 5px; padding: 0 3px; }

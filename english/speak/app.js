@@ -1,10 +1,10 @@
 // 영어 말하기 15분: 듣고 → 따라 말하고 → 내 말로 바꿔 말하는 하루 15분.
-// 세 층: 🧱 기본 틀(FRAMES) · 🙋 나의 이야기(STORIES) · 🎬 상황(SITUATIONS), 그리고 🔤 단어(WORDS)와 🔎 사전(DICT).
+// 세 층: 🧱 기본 틀(FRAMES) · 🙋 오늘의 대화(TALKS)와 나의 이야기(STORIES) · 🎬 상황(SITUATIONS), 그리고 🔤 단어(WORDS)와 🔎 사전(DICT).
 // 소리·음성 인식은 speech.js(Speech, Grade). 기록은 이 기기(localStorage)에만 남는다.
 'use strict';
 
 (() => {
-  const FRAMES = window.FRAMES, STORIES = window.STORIES, SITS = window.SITUATIONS;
+  const FRAMES = window.FRAMES, STORIES = window.STORIES, SITS = window.SITUATIONS, TALKS = window.TALKS;
   const KEY = 'kang-speak-v1';
   const NEW_PER_DAY = 10, MAX_REVIEW = 15, STUCK = 4;
   const INT = { 1: 1, 2: 3, 3: 7, 4: 14, 5: 30, 6: 60 };
@@ -20,7 +20,7 @@
 
   // ---------- 기록 ----------
   function load() {
-    const base = { w: {}, known: {}, mine: [], fr: {}, story: {}, sit: {}, said: 0, days: [], rate: 1, plan: null };
+    const base = { w: {}, known: {}, mine: [], fr: {}, story: {}, sit: {}, talk: {}, said: 0, days: [], rate: 1, plan: null };
     try { return { ...base, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return base; }
   }
   const store = load();
@@ -41,7 +41,8 @@
   const word = (en) => WMAP.get(en) || store.mine.find((m) => m.en === en) || null;
   const stuckCount = () => Object.values(store.w).filter((x) => x.b > STUCK).length;
   const framesDone = () => FRAMES.filter((f) => store.fr[f.id]).length;
-  const storiesDone = () => STORIES.filter((s) => store.story[s.id]?.n).length;
+  const talksDone = () => TALKS.filter((x) => store.talk[x.id]).length;
+  const todayTalk = () => TALKS[today() % TALKS.length];
   const sitsDone = () => SITS.filter((s) => store.sit[s.id]).length;
 
   // ---------- 소리 ----------
@@ -117,15 +118,18 @@
   // ---------- 오늘의 계획 ----------
   const STEPS = [
     { k: 'words', name: '단어' }, { k: 'shadow', name: '따라 말하기' }, { k: 'swap', name: '바꿔 말하기' },
-    { k: 'scene', name: '상황극·내 이야기' }, { k: 'review', name: '복습' },
+    { k: 'scene', name: '상황극·오늘의 대화' }, { k: 'review', name: '복습' },
   ];
   function plan() {
     const t = today();
-    if (store.plan && store.plan.t === t) return store.plan;
+    if (store.plan && store.plan.t === t) {
+      const sc = store.plan.scene; // 없어진 주제(예: 자기소개)가 계획에 남아 있으면 오늘의 대화로
+      if (sc.type === 'story' && !STORIES.some((x) => x.id === sc.id)) { store.plan.scene = { type: 'talk', id: todayTalk().id }; save(); }
+      return store.plan;
+    }
     const fr = FRAMES.find((f) => !store.fr[f.id]) || FRAMES.slice().sort((a, b) => (store.fr[a.id] || 0) - (store.fr[b.id] || 0))[0];
     const nextSit = SITS.find((s) => !store.sit[s.id]) || SITS[t % SITS.length];
-    const nextStory = STORIES.find((s) => !store.story[s.id]?.n) || STORIES[t % STORIES.length];
-    const scene = t % 2 === 0 ? { type: 'sit', id: nextSit.id } : { type: 'story', id: nextStory.id };
+    const scene = t % 2 === 0 ? { type: 'sit', id: nextSit.id } : { type: 'talk', id: todayTalk().id };
     store.plan = { t, frame: fr.id, scene, step: 0 };
     save();
     return store.plan;
@@ -147,7 +151,7 @@
       </button>
       <button class="search-bar" data-act="search">🔎 영어로 뭐지? <span class="small">한국어로 찾아보기</span></button>
       <button class="layer base" data-act="frames"><div><b>🧱 기본 틀</b><small>I want to ~ · Can I ~? · I used to ~</small></div><span class="meter">${framesDone()} / ${FRAMES.length}</span></button>
-      <button class="layer me" data-act="stories"><div><b>🙋 나의 이야기</b><small>자기소개 · 나의 하루 · 지난 주말</small></div><span class="meter">${storiesDone()} / ${STORIES.length}</span></button>
+      <button class="layer me" data-act="stories"><div><b>🙋 오늘의 대화</b><small>오늘 주제: ${todayTalk().emoji} ${esc(todayTalk().title)} · 나의 이야기</small></div><span class="meter">${talksDone()} / ${TALKS.length}</span></button>
       <button class="layer sit" data-act="sits"><div><b>🎬 상황</b><small>카페 · 식당 · 길 묻기 · 공항 · 호텔</small></div><span class="meter">${sitsDone()} / ${SITS.length}</span></button>
       <div class="stat"><div><b>${store.said}</b><span>지금까지 말한 문장</span></div><div><b>${streak()}일</b><span>연속</span></div><div><b>${stuckCount()}</b><span>입에 붙은 단어</span></div></div>
       <div class="tools">
@@ -173,7 +177,7 @@
   function card() {
     const c = sess.cards[sess.i];
     const head = top(`${sess.title} ${sess.i + 1} / ${sess.cards.length}`, sess.i, sess.cards.length, sess.back);
-    ({ wnew: wordNew, wrev: wordReview, shadow, swap, scene: sceneCard, story: storyCard })[c.type](c, head);
+    ({ wnew: wordNew, wrev: wordReview, shadow, swap, scene: sceneCard, story: storyCard, talk: talkCard })[c.type](c, head);
   }
 
   // ---------- 오늘의 15분 ----------
@@ -191,7 +195,7 @@
     if (k === 'words') cards = wordCards();
     else if (k === 'shadow') cards = fr.items.slice(0, 3).map((it) => ({ type: 'shadow', it, fr }));
     else if (k === 'swap') cards = fr.items.slice(3).map((it) => ({ type: 'swap', it, fr }));
-    else if (k === 'scene') cards = [{ type: p.scene.type === 'sit' ? 'scene' : 'story', id: p.scene.id }];
+    else if (k === 'scene') cards = [{ type: { sit: 'scene', story: 'story', talk: 'talk' }[p.scene.type], id: p.scene.id }];
     else if (k === 'review') cards = reviewCards(fr);
     if (!cards.length) { p.step++; save(); today15(); return; }
     run(STEPS[p.step].name, cards, after);
@@ -611,10 +615,76 @@
     run('🧱', cards, () => { store.fr[fr.id] = (store.fr[fr.id] || 0) + 1; save(); active(); framesList(); toast(`✅ ${fr.f} 끝!`); }, 'frames');
   }
   function storiesList() {
-    show(`<div class="top"><button class="x" data-act="home" aria-label="처음으로">←</button><b style="color:var(--ink)">🙋 나의 이야기</b></div>
-      <p class="sub">내 답을 골라 나만의 영어 이야기를 만들고 말해요</p><div style="margin-top:10px">
-      ${STORIES.map((s) => `<button class="list-item" data-act="story" data-id="${s.id}"><span class="em">${s.emoji}</span><div><b>${esc(s.title)}</b><small>${s.qs.length}문장</small></div><span class="right">${store.story[s.id]?.n ? '✓ 완성' : store.story[s.id]?.c ? '고름' : ''}</span></button>`).join('')}</div>`);
+    const tt = todayTalk();
+    show(`<div class="top"><button class="x" data-act="home" aria-label="처음으로">←</button><b style="color:var(--ink)">🙋 오늘의 대화</b></div>
+      <p class="sub">상대가 영어로 물어보면, 오늘 내 답을 골라 영어로 대답해요</p>
+      <button class="list-item" data-act="talk" data-id="${tt.id}" style="margin-top:10px;border:2px solid var(--me)"><span class="em">${tt.emoji}</span><div><small>오늘의 주제</small><b>${esc(tt.title)}</b></div><span class="right">${store.talk[tt.id] ? '✓' : ''}</span></button>
+      <h2>다른 주제</h2>
+      ${TALKS.filter((x) => x !== tt).map((x) => `<button class="list-item" data-act="talk" data-id="${x.id}"><span class="em">${x.emoji}</span><div><b>${esc(x.title)}</b><small>질문 ${x.qs.length}개</small></div><span class="right">${store.talk[x.id] ? '✓'.repeat(Math.min(store.talk[x.id], 3)) : ''}</span></button>`).join('')}
+      <h2>🙋 나의 이야기</h2><p class="sub">내 생활을 영어 문단으로 만들어 말해요</p><div style="margin-top:8px">
+      ${STORIES.map((x) => `<button class="list-item" data-act="story" data-id="${x.id}"><span class="em">${x.emoji}</span><div><b>${esc(x.title)}</b><small>${x.qs.length}문장</small></div><span class="right">${store.story[x.id]?.n ? '✓ 완성' : store.story[x.id]?.c ? '고름' : ''}</span></button>`).join('')}</div>`);
   }
+
+  // ---------- 💬 오늘의 대화 ----------
+  // 1번째: 질문 듣고 → 오늘 내 답 고르기 → 영어 보고 말하기 / 2번째: 영어 안 보고 한국어만 보고 대답하기
+  function talkCard(c, head) {
+    const tk = TALKS.find((x) => x.id === c.id);
+    const picks = [];
+    const ans = (i) => { const q = tk.qs[i], o = q.opts[picks[i]]; let ko = q.ko.replace('{}', o.ko); if (!/[.?!]$/.test(ko)) ko += '.'; return { en: q.en.replace('{}', o.en), enHtml: esc(q.en).replace('{}', `<mark>${esc(o.en)}</mark>`), ko }; };
+    const them = (q) => `<div class="bub them">${waveHtml()}<div class="reveal" hidden><p class="en" style="margin:2px 0">${esc(q.ask)}</p><p class="small muted" style="margin:0">${esc(q.askKo)}</p></div>
+      <div class="acts"><button data-act="kplay">🔊 다시 듣기</button><button data-act="kshow">글자 보기</button></div></div>`;
+    let k = 0, round = 1;
+    const label = () => `${tk.emoji} ${round === 1 ? '' : '다시 · '}${k + 1} / ${tk.qs.length}`;
+    const draw = () => {
+      const q = tk.qs[k];
+      const h = head.replace(/<span>[^<]*<\/span><\/div>$/, `<span>${esc(label())}</span></div>`);
+      if (round === 1 && picks[k] == null) {
+        show(`${h}<span class="tag me">💬 ${esc(tk.title)}</span>${them(q)}
+          <div class="ask"><b>오늘 내 답은?</b><div class="opts">${q.opts.map((o, oi) => `<button class="opt" data-act="kpick" data-o="${oi}">${esc(o.ko)}</button>`).join('')}</div></div>`);
+        say(q.ask);
+      } else {
+        const a = ans(k);
+        show(`${h}<span class="tag me">💬 ${esc(tk.title)}${round === 2 ? ' · 영어 안 보고' : ''}</span>${them(q)}
+          <div class="turn"><small class="muted">내 대답: 영어로 말해요</small>
+            ${round === 1 ? `<p class="en" style="font-size:21px;margin:4px 0">${a.enHtml}</p><p class="small muted" style="margin:0">${esc(a.ko)}</p>`
+              : `<p class="kobig">${esc(a.ko)}</p><p class="en" id="kans" hidden style="font-size:19px;margin:4px 0">${esc(a.en)}</p>`}
+            <div class="center"><button class="mic sm" data-act="kmic" aria-label="말하기" ${Speech.canListen ? '' : 'hidden'}>🎙</button><p class="note mic-state"></p></div>
+            <div id="res"></div></div>
+          ${micNote()}
+          <div class="row2"><button class="btn" data-act="kans">${round === 1 ? '▶ 내 대답 듣기' : '💡 영어 보기'}</button><button class="btn pri" data-act="knext">${k + 1 < tk.qs.length ? '다음 질문' : round === 1 ? '한 번 더 (영어 안 보고)' : '다 했어요'}</button></div>`);
+        if (round === 2 || picks[k] != null) say(q.ask);
+      }
+    };
+    let counted = false;
+    actions.kplay = () => say(tk.qs[k].ask);
+    actions.kshow = (el) => { const r = el.closest('.bub').querySelector('.reveal'); r.hidden = false; el.remove(); };
+    actions.kpick = (el) => { picks[k] = +el.dataset.o; counted = false; draw(); say(ans(k).en); };
+    actions.kans = () => { const a = ans(k); if (round === 2) $('#kans').hidden = false; say(a.en); };
+    actions.kmic = (el) => mic(el, [ans(k).en], (r) => {
+      if (!r.ok) { toast(r.msg); return; }
+      const a = ans(k);
+      if (!counted) { store.said++; counted = true; save(); }
+      const good = r.score >= 0.75;
+      $('#res').innerHTML = `<div class="heard ${good ? 'good' : ''}"><small>${good ? '맞아요' : '들린 말'}</small><p class="en">${good ? `<span class="ok">${esc(a.en)}</span>` : markHtml(a.en, r.heard)}</p>${good ? '<b class="goodmsg">✅ 좋아요!</b>' : '<small>빨간 낱말을 다시 들어 보고 한 번 더</small>'}</div>`;
+      if (!good) { if (round === 2) $('#kans').hidden = false; say(a.en); }
+    });
+    actions.knext = () => {
+      if (!counted && !Speech.canListen) store.said++;
+      counted = false;
+      k++;
+      if (k < tk.qs.length) { draw(); return; }
+      if (round === 1) { round = 2; k = 0; draw(); return; }
+      store.talk[tk.id] = (store.talk[tk.id] || 0) + 1; save(); active();
+      show(`<div class="done-card"><div class="em">${tk.emoji}</div><h1>오늘의 대화 끝!</h1>
+        <div class="story" style="text-align:left">${tk.qs.map((q, i) => `<p class="small muted en" style="margin:6px 0 0">— ${esc(q.ask)}</p><p class="en" style="margin:0 0 4px">${ans(i).enHtml}</p>`).join('')}</div>
+        <p class="muted small">더 해 보고 싶으면 Claude에게 <b>"${esc(tk.claude)}"</b>라고 말해 보세요</p>
+        <button class="btn pri wide" data-act="next">다음</button>
+        <p><button class="link" data-act="kall">▶ 대화 전체 듣기</button></p></div>`);
+      actions.kall = async () => { for (let i = 0; i < tk.qs.length; i++) { await say(tk.qs[i].ask); await wait(300); await say(ans(i).en); await wait(500); } };
+    };
+    draw();
+  }
+
   function sitsList() {
     show(`<div class="top"><button class="x" data-act="home" aria-label="처음으로">←</button><b style="color:var(--ink)">🎬 상황</b></div>
       <p class="sub">상대 말은 소리로만 들려요. 못 알아들으면 "글자 보기"</p><div style="margin-top:10px">
@@ -658,6 +728,7 @@
     });
     WORDS.forEach((w) => { add(w.ko, w.en, '단어'); });
     FRAMES.forEach((f) => f.items.forEach((it) => add(it.ko, it.en, '문장')));
+    TALKS.forEach((t) => t.qs.forEach((q) => { add(q.askKo, q.ask, '문장'); q.opts.forEach((o) => { let ko = q.ko.replace('{}', o.ko); add(ko, q.en.replace('{}', o.en), '문장'); }); }));
     SITS.forEach((s) => s.lines.forEach((l) => { if (l[0] === 'M') add(l[1], l[2][0], '문장'); else add(l[2], l[1], '문장'); }));
     return out;
   }
@@ -758,6 +829,7 @@
     next,
     frame: (el) => framePractice(el.dataset.id),
     story: (el) => run('🙋', [{ type: 'story', id: el.dataset.id }], storiesList, 'stories'),
+    talk: (el) => run('💬', [{ type: 'talk', id: el.dataset.id }], storiesList, 'stories'),
     sit: (el) => run('🎬', [{ type: 'scene', id: el.dataset.id }], sitsList, 'sits'),
     rate: (el) => { store.rate = +el.dataset.i; save(); document.querySelectorAll('[data-act="rate"]').forEach((b) => b.setAttribute('aria-pressed', String(b === el))); },
     tab: (el) => { bookTab = el.dataset.t; book(); },
