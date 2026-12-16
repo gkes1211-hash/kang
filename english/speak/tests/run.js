@@ -33,7 +33,7 @@ if (STORIES.length !== 10) bad(`이야기가 10개가 아님: ${STORIES.length}`
 uniq(STORIES.map((s) => s.id), '이야기 id');
 STORIES.forEach((s) => s.qs.forEach((q) => {
   if ((q.en.match(/\{\}/g) || []).length !== 1 || (q.ko.match(/\{\}/g) || []).length !== 1) bad(`${s.title}: {} 가 한 개가 아님 → ${q.q}`);
-  if (q.opts.length < 3) bad(`${s.title}: 보기가 3개보다 적음 → ${q.q}`);
+  if (!q.free && q.opts.length < 3) bad(`${s.title}: 보기가 3개보다 적음 → ${q.q}`);
   q.opts.forEach((o) => { if (!o.ko || !o.en) bad(`${s.title}: 빈 보기 → ${q.q}`); perfect(q.en.replace('{}', o.en)); });
 }));
 

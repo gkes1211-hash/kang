@@ -1,6 +1,6 @@
 // 앱 파일을 기기에 담아 두어 인터넷이 없어도 열리게 한다. 기록은 기기(localStorage)에만 있다.
 const PREFIX = 'speak-15-';
-const CACHE = `${PREFIX}v1`;
+const CACHE = `${PREFIX}v2`;
 const FILES = ['./', './index.html', './style.css', './speech.js', './frames.js', './stories.js', './situations.js', './words.js', './dict.js', './app.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 

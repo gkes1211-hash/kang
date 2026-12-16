@@ -473,31 +473,77 @@
   }
 
   // ---------- 🙋 나의 이야기 ----------
+  // 한글 이름 → 영어 글자 (국어의 로마자 표기법 기본 규칙, 흔한 성씨는 익숙한 표기로)
+  const RR_I = ['g', 'kk', 'n', 'd', 'tt', 'r', 'm', 'b', 'pp', 's', 'ss', '', 'j', 'jj', 'ch', 'k', 't', 'p', 'h'];
+  const RR_V = ['a', 'ae', 'ya', 'yae', 'eo', 'e', 'yeo', 'ye', 'o', 'wa', 'wae', 'oe', 'yo', 'u', 'wo', 'we', 'wi', 'yu', 'eu', 'ui', 'i'];
+  const RR_F = ['', 'k', 'k', 'k', 'n', 'n', 'n', 't', 'l', 'k', 'm', 'l', 'l', 'l', 'p', 'l', 'm', 'p', 'p', 't', 't', 'ng', 't', 't', 'k', 't', 'p', 't'];
+  const RR_FV = ['', 'g', 'kk', 'ks', 'n', 'nj', 'n', 'd', 'r', 'lg', 'lm', 'lb', 'ls', 'lt', 'lp', 'r', 'm', 'b', 'ps', 's', 'ss', 'ng', 'j', 'ch', 'k', 't', 'p', ''];
+  const SURNAME = { 김: 'Kim', 이: 'Lee', 박: 'Park', 최: 'Choi', 정: 'Jung', 강: 'Kang', 조: 'Cho', 윤: 'Yoon', 장: 'Jang', 임: 'Lim', 한: 'Han', 오: 'Oh', 서: 'Seo', 신: 'Shin', 권: 'Kwon', 황: 'Hwang', 안: 'Ahn', 송: 'Song', 류: 'Ryu', 유: 'Yoo', 홍: 'Hong', 전: 'Jeon', 고: 'Ko', 문: 'Moon', 손: 'Son', 양: 'Yang', 배: 'Bae', 백: 'Baek', 허: 'Heo', 남: 'Nam', 노: 'Noh', 하: 'Ha', 곽: 'Kwak', 성: 'Sung', 차: 'Cha', 주: 'Joo', 우: 'Woo', 구: 'Koo', 민: 'Min', 진: 'Jin', 나: 'Na', 지: 'Ji', 엄: 'Eom', 채: 'Chae', 원: 'Won', 천: 'Cheon', 방: 'Bang', 공: 'Kong', 현: 'Hyun', 변: 'Byun', 염: 'Yeom', 여: 'Yeo', 추: 'Choo', 도: 'Do', 소: 'So', 석: 'Seok', 선: 'Sun', 설: 'Seol', 마: 'Ma', 길: 'Gil', 연: 'Yeon', 위: 'Wi', 표: 'Pyo', 명: 'Myung', 기: 'Ki', 반: 'Ban', 왕: 'Wang', 금: 'Keum', 옥: 'Ok', 육: 'Yuk', 인: 'In', 맹: 'Maeng', 제: 'Je', 모: 'Mo', 탁: 'Tak', 국: 'Kook' };
+  const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+  function romanize(word) {
+    const cs = [...word].map((ch) => { const c = ch.charCodeAt(0) - 0xac00; return c >= 0 && c < 11172 ? [Math.floor(c / 588), Math.floor((c % 588) / 28), c % 28] : null; });
+    if (cs.some((x) => !x)) return word;
+    return cs.map(([i, v, f], k) => {
+      const nextVowel = cs[k + 1] && cs[k + 1][0] === 11;
+      return (k > 0 && cs[k - 1][2] && i === 11 ? '' : RR_I[i]) + RR_V[v] + (nextVowel ? RR_FV[f] : RR_F[f]);
+    }).join('');
+  }
+  function nameToEn(ko) {
+    const t = ko.trim();
+    if (!t) return '';
+    if (!/[가-힣]/.test(t)) return t.split(/\s+/).map(cap).join(' ');
+    const parts = t.split(/\s+/);
+    if (parts.length === 1 && t.length === 3 && SURNAME[t[0]]) return `${cap(romanize(t.slice(1)))} ${SURNAME[t[0]]}`;
+    return parts.map((p) => cap(romanize(p))).join(' ');
+  }
+  // 한국어 문장: 받침 있으면 "이에요", 없으면 "예요"
+  const copula = (name) => { const c = name.charCodeAt(name.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 ? `${name}이에요` : `${name}예요`; };
+  const freeOk = (q, v) => !q.free || (v && typeof v === 'object' && v.en);
   function storySentences(s, choice) {
     return s.qs.map((q, i) => {
-      const o = q.opts[choice[i]];
+      const o = q.free ? { en: choice[i].en, ko: copula(choice[i].ko || choice[i].en) } : q.opts[choice[i]];
       let ko = q.ko.replace('{}', o.ko);
       if (!/[.?!]$/.test(ko)) ko += '.';
-      return { en: q.en.replace('{}', o.en), enHtml: esc(q.en).replace('{}', `<mark>${esc(o.en)}</mark>`), ko };
+      const alt = q.free ? q.en.replace(' {}', '').replace('{}', '') : null; // 이름은 인식기가 잘 못 알아들어서, 이름 빼고 말해도 맞게
+      return { en: q.en.replace('{}', o.en), enHtml: esc(q.en).replace('{}', `<mark>${esc(o.en)}</mark>`), ko, alt };
     });
   }
   function storyCard(c, head) {
     const s = STORIES.find((x) => x.id === c.id);
     const saved = store.story[s.id];
-    if (saved?.c && !c.rechoose) { storySpeak(c, head, s, saved.c); return; }
-    const choice = saved?.c ? saved.c.slice() : [];
+    const valid = saved?.c && s.qs.every((q, i) => (q.free ? freeOk(q, saved.c[i]) : typeof saved.c[i] === 'number'));
+    if (valid && !c.rechoose) { storySpeak(c, head, s, saved.c); return; }
+    const choice = saved?.c ? s.qs.map((q, i) => (q.free ? (freeOk(q, saved.c[i]) ? { ...saved.c[i] } : null) : saved.c[i] ?? null)) : [];
     show(`${head}<span class="tag me">${s.emoji} ${esc(s.title)}</span>
       <p class="sub" style="margin-top:8px">내 답을 고르면 나만의 영어 이야기가 생겨요</p>
-      ${s.qs.map((q, qi) => `<div class="ask"><b>${esc(q.q)}</b><div class="opts">${q.opts.map((o, oi) => `<button class="opt" data-act="pick" data-q="${qi}" data-o="${oi}" aria-pressed="${choice[qi] === oi}">${esc(o.ko)}</button>`).join('')}</div></div>`).join('')}
+      ${s.qs.map((q, qi) => (q.free ? `<div class="ask"><b>${esc(q.q)}</b>
+          <input class="field" id="nameKo" data-q="${qi}" placeholder="예: 수연, 김수연 (한글로 써도 돼요)" value="${esc(choice[qi]?.ko || '')}" autocomplete="off" aria-label="이름">
+          <p class="small muted" style="margin:8px 0 0">영어로는 이렇게 말해요 (고쳐도 돼요)</p>
+          <input class="field en" id="nameEn" placeholder="Suyeon" value="${esc(choice[qi]?.en || '')}" autocomplete="off" aria-label="영어 이름"></div>`
+        : `<div class="ask"><b>${esc(q.q)}</b><div class="opts">${q.opts.map((o, oi) => `<button class="opt" data-act="pick" data-q="${qi}" data-o="${oi}" aria-pressed="${choice[qi] === oi}">${esc(o.ko)}</button>`).join('')}</div></div>`)).join('')}
       <div id="preview"></div>
-      <button class="btn pri wide" data-act="sgo" style="margin-top:14px" id="sgo" ${choice.length === s.qs.length ? '' : 'disabled'}>내 이야기 말해 보기</button>`);
+      <button class="btn pri wide" data-act="sgo" style="margin-top:14px" id="sgo" disabled>내 이야기 말해 보기</button>`);
     const preview = () => {
-      const ready = s.qs.every((_, i) => choice[i] != null);
+      const ready = s.qs.every((q, i) => (q.free ? freeOk(q, choice[i]) : choice[i] != null));
       $('#sgo').disabled = !ready;
       if (!ready) { $('#preview').innerHTML = ''; return; }
       const ss = storySentences(s, choice);
       $('#preview').innerHTML = `<div class="story"><span class="tag me">내 이야기</span><p class="en">${ss.map((x) => x.enHtml).join(' ')}</p><p class="small muted">${esc(ss.map((x) => x.ko).join(' '))}</p></div>`;
     };
+    const nk = $('#nameKo'), ne = $('#nameEn');
+    if (nk) {
+      const qi = +nk.dataset.q;
+      let enTouched = !!(choice[qi] && choice[qi].en && choice[qi].en !== nameToEn(choice[qi].ko || ''));
+      const sync = () => {
+        if (!enTouched) ne.value = nameToEn(nk.value);
+        const ko = nk.value.trim(), en = ne.value.trim();
+        choice[qi] = en ? { ko: ko || en, en } : null;
+        preview();
+      };
+      nk.addEventListener('input', sync);
+      ne.addEventListener('input', () => { enTouched = ne.value.trim() !== ''; sync(); });
+      ne.addEventListener('change', () => { if (ne.value.trim()) say(s.qs[qi].en.replace('{}', ne.value.trim())); });
+    }
     preview();
     actions.pick = (el) => {
       const q = +el.dataset.q, o = +el.dataset.o;
@@ -529,11 +575,11 @@
       if (!blind) say(x.en);
       let counted = false;
       actions.yplay = () => { if (blind) $('#res').innerHTML = `<div class="heard"><p class="en">${esc(x.en)}</p></div>`; say(x.en); };
-      actions.ymic = (el) => mic(el, [x.en], (r) => {
+      actions.ymic = (el) => mic(el, x.alt ? [x.en, x.alt] : [x.en], (r) => {
         if (!r.ok) { toast(r.msg); return; }
         if (!counted) { store.said++; counted = true; save(); }
         const good = r.score >= 0.75;
-        $('#res').innerHTML = `<div class="heard ${good ? 'good' : ''}"><small>들린 말</small><p class="en">${markHtml(x.en, r.heard)}</p>${good ? '<b class="goodmsg">✅ 좋아요!</b>' : ''}</div>`;
+        $('#res').innerHTML = `<div class="heard ${good ? 'good' : ''}"><small>${good ? '맞아요' : '들린 말'}</small><p class="en">${good ? `<span class="ok">${esc(x.en)}</span>` : markHtml(x.en, r.heard)}</p>${good ? '<b class="goodmsg">✅ 좋아요!</b>' : ''}</div>`;
         if (!good && blind) say(x.en);
       });
       actions.ynext = () => {

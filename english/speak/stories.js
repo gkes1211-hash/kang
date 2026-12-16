@@ -1,10 +1,11 @@
 // 🙋 나의 이야기: 내 답을 고르면 내 생활 영어 문단이 만들어진다.
 // 질문마다 [질문, 영어 문장 틀({}), 한국어 문장 틀({}), [ '한국어 보기|영어', ... ]]
+// 보기 대신 'name' 이면 이름을 직접 써요 (한글로 쓰면 영어 글자로 바꿔 줌).
 'use strict';
 
 window.STORIES = [
   ['me', '🙋', '자기소개', [
-    ['어떻게 불러 주면 좋아요?', 'Hi, I\'m {}.', '안녕하세요, 저는 {}.', ['민지예요|Minji', '지훈이에요|Jihoon', '수연이에요|Suyeon', '현우예요|Hyunwoo']],
+    ['이름이 뭐예요? (직접 써요)', 'Hi, I\'m {}.', '안녕하세요, 저는 {}.', 'name'],
     ['어디에 살아요?', 'I live in {}.', '저는 {}에 살아요.', ['서울|Seoul', '부산|Busan', '인천|Incheon', '대구|Daegu', '대전|Daejeon', '광주|Gwangju', '경기도|Gyeonggi-do']],
     ['나이대는요?', 'I\'m in my {}.', '저는 {}예요.', ['30대|thirties', '40대|forties', '50대|fifties']],
     ['영어 공부하는 까닭은요?', 'I\'m learning English {}.', '{} 영어를 배우고 있어요.', ['여행 가려고|for my trip', '아이와 함께하려고|with my kid', '일 때문에|for work', '그냥 재미로|for fun']],
@@ -66,5 +67,6 @@ window.STORIES = [
   ]],
 ].map(([id, emoji, title, qs]) => ({
   id, emoji, title,
-  qs: qs.map(([q, en, ko, opts]) => ({ q, en, ko, opts: opts.map((o) => { const [k, e] = o.split('|'); return { ko: k, en: e }; }) })),
+  qs: qs.map(([q, en, ko, opts]) => (opts === 'name' ? { q, en, ko, free: 'name', opts: [] }
+    : { q, en, ko, opts: opts.map((o) => { const [k, e] = o.split('|'); return { ko: k, en: e }; }) })),
 }));
