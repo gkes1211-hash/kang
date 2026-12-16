@@ -128,7 +128,7 @@ H.adventures.push(
 
   // ================================================================ 1938 민족 말살 통치와 강제 동원
   {
-    id: 'malsal', event: 'malsal', era: 'modern', emoji: '🔤', year: 1938,
+    id: 'malsal', event: 'malsal', era: 'modern', emoji: '🔤', year: 1938, short: '빼앗긴 말과 이름',
     treasure: { emoji: '🔤', name: '지켜 낸 우리말과 이름', when: '1938년 ~ 1945년', facts: [
       '🚫 학교에서 우리말 수업을 없애고 일본말만 쓰게 했어요',
       '📛 이름까지 일본식으로 바꾸게 했어요 (창씨개명)',

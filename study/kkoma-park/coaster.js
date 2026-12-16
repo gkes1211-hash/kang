@@ -157,7 +157,7 @@ export function buildCoaster(W, area, isLand) {
   tb.add(at(part(box(3.0, 0.15, 0.6), '#c98a52'), 0, 1.1, 1.4));
   const ts = makeSprite(['🎟️ 매표소', '자유이용권'], 1.3, { size: 52, bg: '#ffffff' }); ts.position.set(bx, 5.0, bz); W.add(ts);
   W.addObstacle(area, { box: [bx - 2, bz - 1.4, bx + 2, bz + 1.5] });
-  W.addInteract({ id: 'ticket', kind: 'ticket', area, x: bx, z: bz + 2.6, r: 1.5, label: '🎟️ 매표소 (자유이용권 🗝️10)', data: {}, mesh: tb });
+  W.addInteract({ id: 'ticket', kind: 'ticket', area, x: bx, z: bz + 2.6, r: 1.5, label: '🎟️ 매표소 (자유이용권 🗝️20)', data: {}, mesh: tb });
 
   // 💎 기념품 가게 (보석으로 사는 꾸미기)
   const gx = GIFT_SHOP.x; const gz = GIFT_SHOP.z; const gs = new THREE.Group(); gs.position.set(gx, 0, gz); W.add(gs);
