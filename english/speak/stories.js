@@ -4,12 +4,6 @@
 'use strict';
 
 window.STORIES = [
-  ['me', '🙋', '자기소개', [
-    ['이름이 뭐예요? (직접 써요)', 'Hi, I\'m {}.', '안녕하세요, 저는 {}.', 'name'],
-    ['어디에 살아요?', 'I live in {}.', '저는 {}에 살아요.', ['서울|Seoul', '부산|Busan', '인천|Incheon', '대구|Daegu', '대전|Daejeon', '광주|Gwangju', '경기도|Gyeonggi-do']],
-    ['나이대는요?', 'I\'m in my {}.', '저는 {}예요.', ['30대|thirties', '40대|forties', '50대|fifties']],
-    ['영어 공부하는 까닭은요?', 'I\'m learning English {}.', '{} 영어를 배우고 있어요.', ['여행 가려고|for my trip', '아이와 함께하려고|with my kid', '일 때문에|for work', '그냥 재미로|for fun']],
-  ]],
   ['day', '⏰', '나의 하루', [
     ['아침에 보통 몇 시에 일어나요?', 'I usually get up at {}.', '보통 {}에 일어나요.', ['6시|six', '7시|seven', '8시|eight', '9시|nine']],
     ['하루 시작은 어떻게 해요?', 'I go to work {}.', '{} 출근해요.', ['버스로|by bus', '지하철로|by subway', '차로|by car', '걸어서|on foot']],

@@ -3,9 +3,9 @@
 const path = require('path');
 global.window = {};
 const dir = path.join(__dirname, '..');
-['frames.js', 'stories.js', 'situations.js', 'words.js', 'dict.js'].forEach((f) => require(path.join(dir, f)));
+['frames.js', 'stories.js', 'talks.js', 'situations.js', 'words.js', 'dict.js'].forEach((f) => require(path.join(dir, f)));
 const { Grade } = require(path.join(dir, 'speech.js'));
-const { FRAMES, STORIES, SITUATIONS, WORDS, DICT } = window;
+const { FRAMES, STORIES, TALKS, SITUATIONS, WORDS, DICT } = window;
 
 const errs = [];
 const bad = (m) => errs.push(m);
@@ -29,13 +29,27 @@ FRAMES.forEach((f) => {
 });
 
 // 🙋 나의 이야기
-if (STORIES.length !== 10) bad(`이야기가 10개가 아님: ${STORIES.length}`);
+if (STORIES.length !== 9) bad(`이야기가 9개가 아님: ${STORIES.length}`);
 uniq(STORIES.map((s) => s.id), '이야기 id');
 STORIES.forEach((s) => s.qs.forEach((q) => {
   if ((q.en.match(/\{\}/g) || []).length !== 1 || (q.ko.match(/\{\}/g) || []).length !== 1) bad(`${s.title}: {} 가 한 개가 아님 → ${q.q}`);
   if (!q.free && q.opts.length < 3) bad(`${s.title}: 보기가 3개보다 적음 → ${q.q}`);
   q.opts.forEach((o) => { if (!o.ko || !o.en) bad(`${s.title}: 빈 보기 → ${q.q}`); perfect(q.en.replace('{}', o.en)); });
 }));
+
+// 💬 오늘의 대화
+if (TALKS.length < 12) bad(`대화 주제가 12개보다 적음: ${TALKS.length}`);
+uniq(TALKS.map((t) => t.id), '대화 id');
+TALKS.forEach((t) => {
+  if (!t.claude || t.qs.length < 3) bad(`${t.title}: Claude 말 또는 질문 부족`);
+  t.qs.forEach((q) => {
+    if (!q.ask || !q.askKo) bad(`${t.title}: 질문 빠짐`);
+    perfect(q.ask);
+    if ((q.en.match(/\{\}/g) || []).length !== 1 || (q.ko.match(/\{\}/g) || []).length !== 1) bad(`${t.title}: {} 가 한 개가 아님 → ${q.ask}`);
+    if (q.opts.length < 3) bad(`${t.title}: 보기가 3개보다 적음 → ${q.ask}`);
+    q.opts.forEach((o) => { if (!o.ko || !o.en) bad(`${t.title}: 빈 보기`); perfect(q.en.replace('{}', o.en)); });
+  });
+});
 
 // 🎬 상황
 if (SITUATIONS.length !== 12) bad(`상황이 12개가 아님: ${SITUATIONS.length}`);
@@ -72,4 +86,4 @@ DICT.join(';').split(';').forEach((p) => {
 
 if (errs.length) { console.log(errs.join('\n')); console.log(`✗ 문제 ${errs.length}개`); process.exit(1); }
 const sents = FRAMES.reduce((n, f) => n + f.items.length, 0);
-console.log(`✓ 틀 ${FRAMES.length}개(${sents}문장) · 이야기 ${STORIES.length}개 · 상황 ${SITUATIONS.length}개 · 단어 ${words.length}개 · 사전 ${dictN}개 모두 괜찮아요`);
+console.log(`✓ 틀 ${FRAMES.length}개(${sents}문장) · 대화 ${TALKS.length}개 · 이야기 ${STORIES.length}개 · 상황 ${SITUATIONS.length}개 · 단어 ${words.length}개 · 사전 ${dictN}개 모두 괜찮아요`);
