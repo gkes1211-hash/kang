@@ -75,6 +75,40 @@
         return { text: `${NM[n]}각${kind === 'p' ? '기둥' : '뿔'}의 ${W[w]}`, type: 'num', value: String(val) };
       },
     },
+    {
+      id: 'dn', unit: 3, name: '(소수) ÷ (자연수)', ex: '7.38 ÷ 3', target: [8, 11, 14],
+      gen(r, lv) {
+        // 단계 1: 몫이 1보다 큰 / 단계 2: 몫이 1보다 작은·몫에 0이 있는 / 단계 3: 0을 내려 계산
+        for (;;) {
+          const n = r.int(2, 9);
+          let q;
+          if (lv === 1) q = r.chance(0.4) ? r.int(11, 99) * 10 : r.int(101, 999);
+          else if (lv === 2) q = r.chance(0.5) ? r.int(11, 99) : r.int(1, 9) * 100 + r.int(1, 9);
+          else q = r.int(105, 999);
+          const A = q * n;
+          // 나누어지는 수: lv 3은 끝자리 0을 지워 소수 한 자리
+          if (lv === 3) { if (A % 10 !== 0 || q % 10 === 0) continue; }
+          if (lv === 1 && q % 10 === 0 && A % 10 !== 0) continue;
+          const a = lv === 3 ? ds(A / 10, 1) : ds(A, 2);
+          if (lv === 1 && D.toNumber(D.parse(a)) < n) continue;
+          return { text: `${a} ÷ ${n}`, ...nm(ds(q, 2)) };
+        }
+      },
+    },
+    {
+      id: 'nd', unit: 3, name: '(자연수) ÷ (자연수)의 몫을 소수로', ex: '11 ÷ 4', target: [7, 10, 13],
+      gen(r, lv) {
+        for (;;) {
+          const n = lv === 1 ? r.pick([2, 5]) : lv === 2 ? r.pick([4, 5, 8, 20, 25]) : r.pick([8, 12, 15, 16, 24, 40]);
+          const a = r.int(1, n * (lv === 1 ? 9 : 6));
+          if (a % n === 0) continue;
+          let s = 0, x = a;
+          while (x % n !== 0 && s < 4) { x *= 10; s++; }
+          if (x % n !== 0 || s > 3) continue;
+          return { text: `${a} ÷ ${n}`, ...nm(ds(x / n, s)) };
+        }
+      },
+    },
   ];
 
   // 아이가 쓴 글자를 채점: { ok } / { form: 'reduce'|'improper' } / { invalid } / { ok: false }
