@@ -81,13 +81,8 @@
     if (b) go(b.dataset.go, b.dataset.arg);
   });
 
-  // 학습 앱 모음(전체 메뉴)으로 돌아가는 버튼: 보통 브라우저나 "학습 앱 모음" 아이콘 창에서만 (이 앱만 따로 설치한 창에서는 감춤)
-  const menuLink = (() => {
-    let desk = false;
-    try { desk = sessionStorage.getItem('kang-desktop-menu') === '1'; } catch (e) { /* 표시 없음 */ }
-    const solo = matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches || navigator.standalone;
-    return solo && !desk ? '' : '<a class="menu-link" href="../../">← 🎒 학습 앱 모음</a>';
-  })();
+  // 학습 앱 모음으로 가는 버튼은 부모님 요청으로 뺐어요 (2026-12-23)
+  const menuLink = '';
 
   // ---------------------------------------------------------------- 처음 화면 (오늘 할 탐험 하나 + 문 두 개)
   const LEVELS = [[0, '새내기 탐험가'], [20, '꼬마 탐험가'], [50, '씩씩한 탐험가'], [100, '노련한 탐험가'], [180, '역사 박사'], [300, '시간 여행 대장']];
