@@ -4,6 +4,7 @@
 //   node study/science/tests/play.js u3 u4           그 단원만
 //   node study/science/tests/play.js u2 --shots 폴더   실험 화면을 폴더에 찍어 둬요 (사람이 눈으로 확인)
 //   node study/science/tests/play.js --sem 6-1 u1     다른 학기
+//   node study/science/tests/play.js --phone u1       휴대폰 크기(390×844)로, 화면이 옆으로 넘치는지도 확인
 //
 // 판마다: 예상 → 실험 장치 조작 → 관찰 → 퀴즈 → 끝, 그리고 단원 마무리까지 해요.
 // 노트북 크기(1366×660), file:// 주소로 열어요 (서버 없이). 오류가 있으면 끝에 모아 보여 주고 1로 끝나요.
@@ -16,20 +17,25 @@ const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); if (i < 0) return null; const v = args[i + 1]; args.splice(i, 2); return v; };
 const SHOTS = opt('--shots');
 const SEM = opt('--sem');
+const PHONE = args.includes('--phone'); if (PHONE) args.splice(args.indexOf('--phone'), 1);
 const UNITS = args;
 const URL = `file://${path.join(__dirname, '..', 'index.html')}`;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
 (async () => {
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 1366, height: 660 } });
+  const p = await b.newPage({ viewport: PHONE ? { width: 390, height: 844 } : { width: 1366, height: 660 } });
   const errs = [];
   p.on('pageerror', (e) => errs.push(`pageerror: ${e.message}`));
   p.on('console', (m) => { if (m.type() === 'error') errs.push(`console: ${m.text()}`); });
   await p.goto(URL);
   await p.waitForSelector('.today, .today.done');
 
-  const shot = async (name) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `${name}.png`) }); };
+  const wide = new Set();
+  const shot = async (name) => {
+    if (PHONE && await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) wide.add(name.replace(/\d+$/, ''));
+    if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `${name}.png`) });
+  };
   const answer = async (list) => {
     for (const q of list) {
       await p.waitForSelector('.ch:not(:disabled)');
@@ -57,7 +63,7 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
       }
       await p.click('.ctrls .main'); await p.waitForTimeout(1600);
       const lens = await (await p.$('.mx-lens')).boundingBox();
-      await p.mouse.move(lens.x + 45, lens.y + 45); await p.mouse.down();
+      await p.mouse.move(lens.x + lens.width / 2, lens.y + lens.height / 2); await p.mouse.down();
       for (let y = 190; y <= 360; y += 40) for (let x = 320; x <= 680; x += 30) { const q = await pt(x, y); await p.mouse.move(q.x, q.y); }
       await p.mouse.up(); await shot(`${id}-lab`);
     },
@@ -184,6 +190,7 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
     }
   }
   await b.close();
+  if (wide.size) errs.push(`휴대폰 화면이 옆으로 넘쳐요: ${[...wide].join(', ')}`);
   console.log(errs.length ? `\n✗ 문제 ${errs.length}개\n${errs.join('\n')}` : `\n✓ ${played}판 모두 끝까지 했어요 (오류 없음)`);
   process.exit(errs.length ? 1 : 0);
 })();
