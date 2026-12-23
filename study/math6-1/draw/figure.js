@@ -67,6 +67,14 @@
       <p class="fig-legend"><span class="sw on"></span>색칠한 부분 <span class="sw col"></span>가로의 ${H(M5.frac.mkRaw(f.shadeCols, f.cols))}만큼</p></div>`;
   }
 
+  // 모눈 칸 색칠: { cols, rows, on: [칸 번호(왼쪽 위부터 0, 1, 2, …)] } — 대각선·테두리처럼 아무 칸이나
+  function cells(f) {
+    const on = new Set(f.on);
+    const out = [];
+    for (let i = 0; i < f.cols * f.rows; i++) out.push(`<span class="${on.has(i) ? 'on' : ''}"></span>`);
+    return `<div class="fig-grid ${f.cols === f.rows ? 'sq' : ''}" style="--c:${f.cols};--r:${f.rows}" role="img" aria-label="모눈 ${f.cols * f.rows}칸 중 ${on.size}칸을 색칠한 그림">${out.join('')}</div>`;
+  }
+
   // 직사각형(정사각형) 넓이: { w: 가로 글자, h: 세로 글자, square }
   function rect(f) {
     return `<div class="fig-rect ${f.square ? 'sq' : ''}" role="img" aria-label="가로 ${H(M5.text.plain(f.w))}, 세로 ${H(M5.text.plain(f.h))}인 ${f.square ? '정사각형' : '직사각형'}">
@@ -222,7 +230,7 @@
     return `<div class="fig-digits" role="img" aria-label="디지털 숫자 ${f.nums.join(', ')}"><div class="dg-row">${f.nums.map((c) => `<span class="dg-box">${digit(c)}</span>`).join('')}</div>${f.rot ? '<button type="button" class="btn ghost small-btn rot-btn">↻ 숫자를 하나씩 180° 돌려 보기</button>' : ''}</div>`;
   }
 
-  const KINDS = { numberline, cards, chips, table, grid, rect, arrows, bars, spinner, bag, geo, digits };
+  const KINDS = { numberline, cards, chips, table, grid, cells, rect, arrows, bars, spinner, bag, geo, digits };
   function render(fig) {
     if (!fig) return '';
     const fn = KINDS[fig.type];

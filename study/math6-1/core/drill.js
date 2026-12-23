@@ -109,6 +109,35 @@
         }
       },
     },
+    {
+      id: 'rp', unit: 4, name: '비율을 백분율로', ex: '⟪3/4⟫ → □ %', target: [6, 8, 10],
+      gen(r, lv) {
+        // 단계 1: 소수 → % / 단계 2: 분수 → % / 단계 3: 비 → %
+        for (;;) {
+          if (lv === 1) { const p = r.chance(0.8) ? r.int(1, 99) : r.int(101, 250); return { text: `${ds(p, 2)} → □ %`, ...nm(String(p)) }; }
+          const b = r.pick(lv === 2 ? [2, 4, 5, 10, 20, 25, 50] : [8, 16, 20, 25, 40, 50, 200, 250]), a = r.int(1, lv === 2 ? b - 1 : b + Math.floor(b / 2));
+          if (a === b) continue;
+          const x = a * 100;
+          let s = 0, y = x;
+          while (y % b !== 0 && s < 1) { y *= 10; s++; }
+          if (y % b !== 0) continue;
+          const g = F.gcd(a, b);
+          if (lv === 2 && g !== 1) continue;
+          return { text: lv === 2 ? `⟪${a}/${b}⟫ → □ %` : `${a} : ${b}의 비율 → □ %`, ...nm(ds(y / b, s)) };
+        }
+      },
+    },
+    {
+      id: 'pr', unit: 4, name: '백분율을 소수로', ex: '35 % → □', target: [6, 8, 10],
+      gen(r, lv) {
+        // 단계 1: 두 자리 % / 단계 2: 한 자리·100 넘는 % / 단계 3: 소수 %
+        if (lv === 1) { const p = r.int(10, 99); return { text: `${p} % → □ (소수)`, ...nm(ds(p, 2)) }; }
+        if (lv === 2) { const p = r.chance(0.5) ? r.int(1, 9) : r.int(101, 350); return { text: `${p} % → □ (소수)`, ...nm(ds(p, 2)) }; }
+        const p = r.int(1, 999);
+        if (p % 10 === 0) return { text: `${ds(p * 10 + 5, 2)} % → □ (소수)`, ...nm(ds(p * 10 + 5, 4)) };
+        return { text: `${ds(p, 1)} % → □ (소수)`, ...nm(ds(p, 3)) };
+      },
+    },
   ];
 
   // 아이가 쓴 글자를 채점: { ok } / { form: 'reduce'|'improper' } / { invalid } / { ok: false }
