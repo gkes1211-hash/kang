@@ -91,7 +91,7 @@
   }
   M5.makeProblem = makeProblem;
   // 최상위 문제의 모양 고르기: 대표 문제(0)와 변형 1은 기본 모양, 변형 2·3은 비튼 모양 (n: 모양 수)
-  M5.topForm = (r, v, n) => (v == null ? r.int(0, n - 1) : Math.min([0, 0, 1, 2][v] || 0, n - 1));
+  M5.topForm = (r, v, n) => (v == null ? r.int(0, n - 1) : Math.min([0, 0, 1, 2, 1, 2][v] || 0, n - 1));
 
   // 이 문제에 원인(cause)이 같은 오답 패턴이 있는지 (객관식은 보기에 붙은 패턴까지 본다)
   function hasCause(p, cause) {

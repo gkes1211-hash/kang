@@ -2,7 +2,7 @@
 // 파일을 새로 만들면 아래 FILES 에도 넣어 주세요. (tests/run.js 가 빠진 파일이 없는지 확인해요)
 // 학습 기록은 여기가 아니라 브라우저의 localStorage('math5-v1')에 따로 저장돼요.
 const PREFIX = 'math5-';
-const CACHE = `${PREFIX}v23`;
+const CACHE = `${PREFIX}v24`;
 const FILES = [
   './',
   './index.html',
@@ -50,6 +50,13 @@ const FILES = [
   './templates/u4-more.js',
   './templates/u5-more.js',
   './templates/u6-more.js',
+  './templates/plus-common.js',
+  './templates/u1-plus.js',
+  './templates/u2-plus.js',
+  './templates/u3-plus.js',
+  './templates/u4-plus.js',
+  './templates/u5-plus.js',
+  './templates/u6-plus.js',
   './homework/sets.js',
   './draw/figure.js',
   './manifest.webmanifest',
