@@ -141,14 +141,14 @@
   }
 
   // 소단원 화면의 세 가지 버튼
-  //   basic: 📘 기본 → 응용 → 심화 (문제집 형식 틀, 단계 1~3: 기본=쉬움, 응용=보통, 심화=어려움·도전)
+  //   basic: 📘 응용 + 심화 (문제집 형식 틀 가운데 응용·심화 틀만 섞어서. 기본만 있는 쉬운 틀은 빼고, 단계 오르내림 없음)
   //   think: 🧩 사고력 (새로운 유형 틀: O/X와 이유, 틀린 줄 찾기, 퍼즐 …)
   //   top:   🏔️ 최상위 (tier 'top' 틀)
   M5.TIERS = ['기본', '응용', '심화'];
   M5.MODES = { basic: { max: 3 }, think: { max: 4 }, top: { max: 4 } };
   M5.modePool = function (scope, mode) {
     const inScope = M5.templates.filter((t) => t.unit === scope.unit && (!scope.sub || t.sub === scope.sub));
-    if (mode === 'basic') return inScope.filter((t) => t.style === 'A' && t.tier !== 'top');
+    if (mode === 'basic') return inScope.filter((t) => t.style === 'A' && t.tier !== 'top' && (!t.tiers || t.tiers.some((x) => x >= 2)));
     if (mode === 'think') return inScope.filter((t) => t.style === 'B' && t.tier !== 'top');
     if (mode === 'top') return inScope.filter((t) => t.tier === 'top');
     return inScope;
@@ -165,21 +165,16 @@
     if (!state.levels[lvKey]) state.levels[lvKey] = mode === 'top' ? 4 : 1;
     if (state.levels[lvKey] > MAX) state.levels[lvKey] = MAX;
     // 문제를 만들 때의 난이도: '심화'(3단계)는 어려움·도전을 섞는다
-    const probLevel = () => (mode === 'basic' && state.levels[lvKey] === 3 ? rng.pick([3, 4]) : state.levels[lvKey]);
+    //   응용+심화(basic): 심화 틀은 어려움·도전(3~4), 응용만 있는 틀은 보통·어려움(2~3)
+    const probLevel = (tpl) => (mode === 'basic' ? (tpl.tiers && !tpl.tiers.includes(3) ? rng.pick([2, 3]) : rng.pick([3, 4])) : state.levels[lvKey]);
     let okRun = 0;
     let badRun = 0;
     let last = null;
 
     function pickTemplate(skip) {
       const level = state.levels[lvKey];
-      let cand = pool.filter((t) => t.levels[0] <= level);
+      let cand = mode === 'basic' ? pool : pool.filter((t) => t.levels[0] <= level);
       if (!cand.length) cand = pool;
-      // 📘 기본·응용·심화: 단계마다 다른 문제 종류 (틀의 tiers: [1]=기본, [2]=응용, [3]=심화)
-      if (mode === 'basic') {
-        const tier = Math.min(level, 3);
-        const c = pool.filter((t) => !t.tiers || t.tiers.includes(tier));
-        if (c.length) cand = c;
-      }
       // 최근에 낸 문제밖에 만들 수 없었던 틀은 이번에는 빼기
       if (skip && skip.size) {
         const c = cand.filter((t) => !skip.has(t.id));
@@ -239,7 +234,7 @@
         // 최근 50문제와 같은 문제만 나오는 틀(문장 종류가 적은 O/X 등)이면 다른 틀로 바꿔 본다
         for (let i = 0; i < 6; i++) {
           const tpl = pickTemplate(skip);
-          const q = makeProblem(tpl, probLevel(), rng, avoid);
+          const q = makeProblem(tpl, probLevel(tpl), rng, avoid);
           if (!p || !q.repeat) p = q;
           if (!q.repeat) break;
           skip.add(tpl.id);
@@ -264,6 +259,7 @@
       // 처음 낸 답이 맞았는지 기록하고 난이도를 조절한다. 바뀌면 +1 / -1
       record(ok) {
         let change = 0;
+        if (mode === 'basic') return 0; // 응용+심화는 단계가 따로 없다
         if (ok) {
           okRun++; badRun = 0;
           if (okRun >= 3) {
