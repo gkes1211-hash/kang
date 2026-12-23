@@ -719,3 +719,43 @@ a.navb { color: inherit; text-decoration: none; display: inline-block; }
 .pend { text-align: left; display: inline-block; margin: 6px auto 10px; line-height: 1.8; }
 details.orig { text-align: left; background: var(--surface-2); border-radius: 12px; padding: 8px 14px; margin: 8px 0; }
 details.orig summary { cursor: pointer; font-weight: 700; }
+
+/* ---------- 새 홈·단원·소단원 화면 (2026-12) ---------- */
+.calc-card { display: flex; align-items: center; justify-content: space-between; gap: 20px; background: linear-gradient(90deg, #fff4e0, #fff); border: 2px solid #f0b35a; border-radius: 18px; padding: 18px 24px; margin: 6px 0 22px; }
+.calc-card h2 { margin: 0 0 4px; font-size: 24px; }
+.calc-card p { margin: 0; color: var(--ink-2); font-size: 17px; }
+.btn.calc { background: #e8890c; color: #fff; border-color: #e8890c; padding: 14px 30px; font-size: 20px; width: auto; white-space: nowrap; }
+.unit { position: relative; grid-template-columns: 1fr; padding: 20px 22px; gap: 6px; }
+.unit .no { grid-row: auto; width: auto; height: auto; justify-self: start; padding: 3px 10px; border-radius: 8px; font-size: 15px; }
+.unit .nm { font-size: 22px; }
+.ubadge { position: absolute; top: 16px; right: 16px; background: var(--bad-soft); color: var(--bad); font-weight: 800; font-size: 14px; border-radius: 99px; padding: 3px 11px; }
+.srows { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.srow { display: flex; align-items: center; gap: 16px; text-align: left; background: var(--surface); border: 2px solid var(--line); border-radius: 16px; padding: 16px 20px; box-shadow: var(--shadow); transition: border-color .15s; }
+.srow:hover { border-color: var(--accent); }
+.srow.mix { background: var(--surface-2); box-shadow: none; }
+.srow .sn { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); font-weight: 800; display: grid; place-items: center; }
+.srow .st { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.srow .st b { font-size: 21px; }
+.wb { flex: none; background: var(--bad-soft); color: var(--bad); font-weight: 800; font-size: 15px; border-radius: 99px; padding: 4px 12px; white-space: nowrap; }
+.wb.zero { background: var(--good-soft); color: var(--good); }
+.modes3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 16px 0 10px; }
+.mb3 { display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--surface); border: 2px solid var(--line); border-radius: 18px; padding: 20px 14px; box-shadow: var(--shadow); }
+.mb3 .e { font-size: 36px; }
+.mb3 b { font-size: 21px; }
+.mb3 span:last-child { color: var(--ink-2); font-size: 15px; }
+.mb3.main { border-color: var(--accent); background: #f6f9ff; }
+.mb3:not([disabled]):hover { border-color: var(--accent); }
+.mb3[disabled] { opacity: .5; }
+.mode-row.small { justify-content: flex-end; font-size: 15px; margin-bottom: 18px; }
+.wrongbox { background: var(--surface); border: 2px solid #f3c3a3; border-radius: 18px; padding: 18px 22px; }
+.wrongbox h3 { margin: 0 0 4px; font-size: 22px; display: flex; align-items: center; gap: 8px; }
+.wlist { list-style: none; margin: 8px 0 0; padding: 0; }
+.wq { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px dashed var(--line); }
+.wq .q { flex: 1; font-size: 17px; }
+.wq .q small { display: block; color: var(--ink-2); font-size: 14px; margin-top: 2px; }
+.wtag { flex: none; font-size: 13px; font-weight: 700; border-radius: 6px; padding: 3px 8px; white-space: nowrap; }
+.wtag.app { background: var(--accent-soft); color: var(--accent-ink); }
+.wtag.photo { background: var(--b-soft); color: var(--b-tag); }
+.wtag.due { background: #fff3cc; color: var(--hint-ink); }
+.wtag.retry { background: var(--good-soft); color: var(--good); }
+.linkb { background: none; border: 0; padding: 0; color: var(--accent-ink); text-decoration: underline; font-size: 14px; }
