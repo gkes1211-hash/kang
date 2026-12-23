@@ -122,7 +122,7 @@
       else if (go === 'records') records();
       else if (go === 'settings') settings();
       else if (go === 'review') reviewSession();
-      else if (go === 'hw') hwList();
+      else if (go === 'hw') hwBack();
       else if (go === 'drill') drillHome();
     }));
   }
@@ -175,53 +175,43 @@
   })();
 
   // ------------------------------------------------------------------ 홈
+  //   연산 연습 버튼 하나 + 단원 카드. 복습·문제집 오답·틀린 문제는 소단원 화면에 모인다.
+  const tierOf = (k) => Math.min(3, state.levels[k] || 1);
+  // 소단원에서 아직 다시 풀어야 할 문제: 복습 일정이 남은 유형, 다시 도전 유형, 끝나지 않은 문제집 오답
+  function wrongItems(subId) {
+    const today = S.todayStr();
+    const tsub = (tid) => { const t = M5.templates.find((x) => x.id === tid); return t ? t.sub : null; };
+    const dueIds = new Set(HW.dueSets(state, today).map((h) => h.id));
+    const rev = Object.values(state.review).filter((x) => (x.sub || tsub(x.tid)) === subId && M5.templates.some((t) => t.id === x.tid))
+      .sort((x, y) => (x.due < y.due ? -1 : x.due > y.due ? 1 : 0));
+    const retry = state.retry.filter((x) => tsub(x.tid) === subId && !state.review[x.tid]);
+    const hw = M5.homework.filter((h) => h.sub === subId).map((h) => ({ h, st: hwStatus(h, dueIds) })).filter((x) => x.st.cls !== 'done' && x.st.cls !== 'mast');
+    const hwDone = M5.homework.filter((h) => h.sub === subId).length - hw.length;
+    return { rev, due: rev.filter((x) => x.due <= today), retry, hw, hwDone, count: rev.length + retry.length + hw.length };
+  }
+  const wrongBadge = (c, zero) => (c ? `<span class="wb">틀린 문제 ${c}</span>` : zero ? '<span class="wb zero">틀린 문제 없음</span>' : '');
+
   function home() {
     S.ensureToday(state);
     onKey = null;
-    const t = state.today;
-    const today = S.todayStr();
-    const rate = t.solved ? Math.round((t.correct / t.solved) * 100) : 0;
-    const due = M5.review.dueList(state, today);
-    const upcoming = Object.values(state.review).map((x) => x.due).filter((d) => d > today).sort()[0];
-    const mode = state.settings.mode;
+    hwReturn = null;
+    const passed = DR.CATS.reduce((s, c) => s + Object.values((state.drill[c.id] || {}).best || {}).filter((b) => b.pass).length, 0);
     app.innerHTML = `${header(NAV)}
       <main class="home">
         ${menuLink}
-        <section class="review-card ${due.length ? 'has' : ''}">
-          <div>
-            <h2>📅 오늘의 복습 <b>${due.length}개</b></h2>
-            <p>${due.length ? '예전에 틀렸던 유형을 다시 풀어 봐요. 3번 연속 맞히면 완전히 익힌 거예요!' : upcoming ? `오늘은 복습할 유형이 없어요. 다음 복습은 ${fmtDate(upcoming)}이에요.` : '틀린 유형이 생기면 1일, 7일, 30일 뒤에 여기서 다시 풀어요.'}</p>
-          </div>
-          <button class="btn primary" data-go="review" ${due.length ? '' : 'disabled'}>복습 시작</button>
+        <section class="calc-card">
+          <div><h2>⚡ 연산 연습</h2><p>분수·소수의 곱셈, 어림, 평균을 <b>빠르고 정확하게</b>! 통과한 단계 <b>${passed} / ${DR.CATS.length * 3}</b></p></div>
+          <button class="btn calc" data-go="drill">연산하러 가기</button>
         </section>
-        ${hwCard()}
-        ${drillCard()}
-        <section class="today">
-          <div><span class="k">오늘 푼 문제</span><b>${t.solved}</b></div>
-          <div><span class="k">처음에 맞힌 문제</span><b>${t.correct}</b></div>
-          <div><span class="k">정답률</span><b>${rate}%</b></div>
-          <div><span class="k">오늘 통과한 유형</span><b>🏅 ${t.passed}</b></div>
-        </section>
-        <section class="minis three">
-          <button class="mini" data-go="retry"><span class="k">다음에 다시 도전</span><b>${state.retry.length}개</b></button>
-          <button class="mini" data-go="records"><span class="k">받은 도장</span><b>🏅 ${Object.keys(state.stamps).length}개 유형</b></button>
-          <button class="mini" data-go="records"><span class="k">완전히 익힌 유형</span><b>⭐ ${Object.keys(state.mastered).length}개</b></button>
-        </section>
-        <div class="mode-row">
-          <h2>단원을 골라요</h2>
-          <div class="mode" role="group" aria-label="모드 선택">
-            <button class="modeb ${mode === 'endless' ? 'on' : ''}" data-mode="endless">♾️ 무한 모드</button>
-            <button class="modeb ${mode === 'set10' ? 'on' : ''}" data-mode="set10">🔟 10문제 모드</button>
-          </div>
-        </div>
         <div class="units">
           ${UNITS.map((u) => {
-            const ready = M5.units.some((x) => x.id === u.id);
+            const unit = M5.units.find((x) => x.id === u.id);
             const r = rateOf('u' + u.id);
-            return `<button class="unit" data-unit="${u.id}" ${ready ? '' : 'disabled'}>
-              <span class="no">${u.id}</span>
+            const c = unit ? unit.subs.reduce((s, x) => s + wrongItems(x.id).count, 0) : 0;
+            return `<button class="unit" data-unit="${u.id}" ${unit ? '' : 'disabled'}>
+              <span class="no">${u.id}단원</span>${c ? `<span class="ubadge">틀린 문제 ${c}</span>` : ''}
               <span class="nm">${esc(u.name)}</span>
-              <span class="meta">${ready ? (r == null ? '시작해 볼까요?' : `정답률 ${r}%`) : esc(u.note)}</span>
+              <span class="meta">${unit ? `소단원 ${unit.subs.length}개${r == null ? '' : ` · 정답률 ${r}%`}` : esc(u.note)}</span>
             </button>`;
           }).join('')}
         </div>
@@ -232,50 +222,102 @@
     bindCommon();
     paintInstall();
     $$('.unit:not([disabled])').forEach((b) => b.addEventListener('click', () => subs(Number(b.dataset.unit))));
-    $$('.modeb').forEach((b) => b.addEventListener('click', () => {
-      state.settings.mode = b.dataset.mode;
-      save();
-      $$('.modeb').forEach((x) => x.classList.toggle('on', x === b));
-      toast(b.dataset.mode === 'set10' ? '10문제를 풀면 결과를 보여 줘요.' : '그만 풀 때까지 문제가 계속 나와요.');
-    }));
   }
 
-  // ------------------------------------------------------------------ 소단원 고르기
+  // ------------------------------------------------------------------ 단원: 소단원 목록
   function subs(unitId, summary = '') {
     onKey = null;
+    hwReturn = null;
     const u = M5.units.find((x) => x.id === unitId);
-    const tierOf = (k) => Math.min(3, state.levels[k] || 1);
-    const card = (key, name, desc) => {
-      const r = rateOf(key);
-      const scope = /^u\d+$/.test(key) ? { unit: unitId } : { unit: unitId, sub: key };
-      const has = (m) => M5.modePool(scope, m).length > 0;
-      return `<div class="subitem">
-        <div class="subhead"><span class="nm">${esc(name)}</span><span class="meta">${r == null ? '' : `정답률 ${r}%`}</span>${desc ? `<span class="desc">${esc(desc)}</span>` : ''}</div>
-        <div class="mbtns">
-          <button class="sub mb basic" data-sub="${key}" data-mode="basic"><b>📘 기본 → 응용 → 심화</b><span>지금: ${M5.TIERS[tierOf(key) - 1]}</span></button>
-          <button class="mb think" data-sub="${key}" data-mode="think" ${has('think') ? '' : 'disabled'}><b>🧩 사고력</b></button>
-          <button class="mb top" data-sub="${key}" data-mode="top" ${has('top') ? '' : 'disabled'}><b>🏔️ 최상위</b>${has('top') ? `<span>${topDone(scope)}</span>` : '<span>준비 중</span>'}</button>
-        </div>
-      </div>`;
+    const row = (s, i) => {
+      const w = wrongItems(s.id);
+      return `<button class="srow" data-sub="${s.id}">
+        <span class="sn">${i + 1}</span>
+        <span class="st"><b>${esc(s.name)}</b>${tierChips(tierOf(s.id))}</span>
+        ${wrongBadge(w.count, true)}
+      </button>`;
     };
-    app.innerHTML = `${header()}
+    app.innerHTML = `${header(NAV)}
       <main class="subs">
         <button class="back" data-go="home">← 단원 목록</button>
         ${summary}
         <h2>${u.id}단원 ${esc(u.name)}</h2>
-        <p class="lead">📘 <b>기본 → 응용 → 심화</b>: 기본부터 시작해서 3번 연속 맞히면 한 단계씩 올라가요.<br>🧩 <b>사고력</b>, 🏔️ <b>최상위</b>는 그 소단원 내용으로 만든 문제예요. 풀고 싶을 때 눌러요.</p>
-        <div class="sublist">
-          ${card('u' + u.id, '🔀 전체 섞기', '모든 소단원 문제가 골고루 나와요')}
-          ${u.subs.map((s, i) => card(s.id, `${i + 1}. ${s.name}`)).join('')}
+        <div class="srows">
+          ${u.subs.map(row).join('')}
+          <button class="srow mix" data-mix="1"><span class="sn">🔀</span><span class="st"><b>전체 섞기</b><span class="small muted">이 단원 모든 소단원 문제가 골고루 나와요 (📘 기본 → 응용 → 심화)</span></span></button>
         </div>
       </main>`;
     bindCommon();
-    $$('.mb').forEach((b) => b.addEventListener('click', () => {
-      const k = b.dataset.sub;
-      const scope = /^u\d+$/.test(k) ? { unit: unitId } : { unit: unitId, sub: k };
-      if (b.dataset.mode === 'top') topList(scope); else play(scope, { mode: b.dataset.mode });
-    }));
+    $$('.srow[data-sub]').forEach((b) => b.addEventListener('click', () => subPage(unitId, b.dataset.sub)));
+    $('.srow.mix').addEventListener('click', () => play({ unit: unitId }, { mode: 'basic' }));
   }
+
+  // ------------------------------------------------------------------ 소단원: 문제 풀기 + 틀린 문제 다시 풀기
+  function subPage(unitId, subId, summary = '') {
+    onKey = null;
+    hwReturn = null;
+    const u = M5.units.find((x) => x.id === unitId);
+    const sub = u.subs.find((x) => x.id === subId);
+    const scope = { unit: unitId, sub: subId };
+    const has = (m) => M5.modePool(scope, m).length > 0;
+    const w = wrongItems(subId);
+    const today = S.todayStr();
+    const tname = (tid) => { const t = M5.templates.find((x) => x.id === tid); return t ? t.styleName.replace(/^최상위( 이야기)?: /, '') : tid; };
+    const mode = state.settings.mode;
+    const items = [
+      ...w.rev.map((x) => x.due <= today
+        ? `<li class="wq"><span class="wtag due">🔁 오늘 복습</span><span class="q">${esc(tname(x.tid))}<small>${fmtDate(x.wrongDate || today)}에 틀림 · ${M5.review.stageName(x.stage)}</small></span><button class="btn primary small-btn" data-rev="${esc(x.tid)}">다시 풀기</button></li>`
+        : `<li class="wq"><span class="wtag app">📱 앱에서 틀림</span><span class="q">${esc(tname(x.tid))}<small>${fmtDate(x.wrongDate || today)}에 틀림 · 다음 복습 ${fmtDate(x.due)}</small></span><button class="btn small-btn" data-pre="${esc(x.tid)}">미리 풀기</button></li>`),
+      ...w.retry.map((x) => `<li class="wq"><span class="wtag retry">🌱 다시 도전</span><span class="q">${esc(tname(x.tid))}<small>비슷한 문제 5개 도전에서 어려웠던 유형</small></span><button class="btn primary small-btn" data-retry="${esc(x.tid)}">도전하기</button></li>`),
+      ...w.hw.map(({ h, st }) => `<li class="wq"><span class="wtag photo">📷 ${esc(h.source.replace(/\s*\(.*\)$/, ''))}</span><span class="q">${esc(h.title || '')}<small>${st.text}${h.childAnswer ? ` · 아이 답 ${esc(h.childAnswer)}` : ''}</small></span><button class="btn ${st.cls === 'done' ? '' : 'primary'} small-btn" data-hw="${esc(h.id)}">${st.btn}</button></li>`),
+    ];
+    app.innerHTML = `${header(NAV)}
+      <main class="subs">
+        <button class="back" id="sback">← ${u.id}단원</button>
+        ${summary}
+        <h2><span class="muted small">${u.id}단원 ›</span> ${esc(sub.name)}</h2>
+        <details class="concept"><summary>💡 개념 보기</summary><p>${txt(sub.concept)}</p></details>
+        <div class="modes3">
+          <button class="mb3 main" data-mode="basic"><span class="e">📘</span><b>기본 → 응용 → 심화</b><span>지금: ${M5.TIERS[tierOf(subId) - 1]}</span></button>
+          <button class="mb3" data-mode="think" ${has('think') ? '' : 'disabled'}><span class="e">🧩</span><b>사고력</b><span>새로운 유형 문제</span></button>
+          <button class="mb3" data-mode="top" ${has('top') ? '' : 'disabled'}><span class="e">🏔️</span><b>최상위</b><span>${has('top') ? topDone(scope) : '준비 중'}</span></button>
+        </div>
+        <div class="mode-row small">
+          <span class="muted">문제 수</span>
+          <div class="mode" role="group" aria-label="모드 선택">
+            <button class="modeb ${mode === 'endless' ? 'on' : ''}" data-m="endless">♾️ 그만 풀 때까지</button>
+            <button class="modeb ${mode === 'set10' ? 'on' : ''}" data-m="set10">🔟 10문제</button>
+          </div>
+        </div>
+        <section class="wrongbox">
+          <h3>✏️ 틀린 문제 다시 풀기 ${w.count ? `<span class="wb">${w.count}개</span>` : ''}</h3>
+          <p class="small muted">앱에서 틀린 유형은 1일·7일·30일 뒤에 다시 풀고, 3번 연속 맞히면 목록에서 빠져요. 📷 문제집 오답은 같은 유형을 ${HW.GOAL}번 연속 맞히면 끝나요.</p>
+          ${items.length ? `<ul class="wlist">${items.join('')}</ul>` : '<p class="muted">지금은 다시 풀 문제가 없어요. 잘하고 있어요! 👍</p>'}
+          ${w.due.length >= 2 ? `<div class="btns"><button class="btn primary" id="allrev">오늘 복습 ${w.due.length}개 한꺼번에 풀기</button></div>` : ''}
+          ${w.hwDone ? `<p class="small muted">✅ 알고 넘어간 문제집 오답 ${w.hwDone}개 <button class="linkb" id="hwall">모두 보기</button></p>` : ''}
+        </section>
+      </main>`;
+    bindCommon();
+    const me = () => subPage(unitId, subId);
+    $('#sback').addEventListener('click', () => subs(unitId));
+    $$('.mb3').forEach((b) => b.addEventListener('click', () => { if (b.dataset.mode === 'top') topList(scope); else play(scope, { mode: b.dataset.mode }); }));
+    $$('.modeb').forEach((b) => b.addEventListener('click', () => {
+      state.settings.mode = b.dataset.m;
+      save();
+      $$('.modeb').forEach((x) => x.classList.toggle('on', x === b));
+      toast(b.dataset.m === 'set10' ? '10문제를 풀면 결과를 보여 줘요.' : '그만 풀 때까지 문제가 계속 나와요.');
+    }));
+    $$('[data-rev]').forEach((b) => b.addEventListener('click', () => reviewSession({ only: [b.dataset.rev], back: me })));
+    $$('[data-pre]').forEach((b) => b.addEventListener('click', () => reviewSession({ only: [b.dataset.pre], back: me, early: true })));
+    const ha = $('#hwall');
+    if (ha) ha.addEventListener('click', hwList);
+    const all = $('#allrev');
+    if (all) all.addEventListener('click', () => reviewSession({ only: w.due.map((x) => x.tid), back: me }));
+    $$('[data-retry]').forEach((b) => b.addEventListener('click', () => play(scope, { retryTid: b.dataset.retry })));
+    $$('[data-hw]').forEach((b) => b.addEventListener('click', () => { hwReturn = me; hwOpen(M5.homework.find((h) => h.id === b.dataset.hw)); }));
+  }
+  // 문제 풀기에서 돌아갈 곳: 소단원이 있으면 소단원 화면, 없으면(전체 섞기) 단원 화면
+  const backTo = (scope, summary = '') => (scope.sub ? subPage(scope.unit, scope.sub, summary) : subs(scope.unit, summary));
 
   // 기본·응용·심화 고르기 (문제 화면의 '바꾸기')
   function tierPick(lv) {
@@ -1029,11 +1071,11 @@
     }
 
     // 소단원 고르기 화면으로 돌아가기
-    function back() { subs(scope.unit); }
+    function back() { backTo(scope); }
 
     // "그만 풀기": 오늘의 결과를 요약해서 소단원 고르기 페이지 맨 위에 보여 준다
     function result(finished10) {
-      if (!run.solved) { subs(scope.unit); return; }
+      if (!run.solved) { backTo(scope); return; }
       const rate = Math.round((run.correct / run.solved) * 100);
       const lv = sess.level;
       const lvMsg = lv > run.startLevel ? ' 단계가 올라갔어요! 🎉' : lv < run.startLevel ? ' 다음에는 조금 쉬운 문제부터 다시 올라가요.' : '';
@@ -1051,7 +1093,7 @@
           ${run.retried.length ? `<p class="small">🌱 다음에 다시 도전할 유형: ${list(run.retried)}</p>` : ''}
           <p class="small">${mode === 'basic' ? `지금 단계: <b>${M5.TIERS[lv - 1]}</b>.${lvMsg}` : mode === 'think' ? '🧩 사고력 문제를 풀었어요.' : '🏔️ 최상위 문제를 풀었어요.'} 맞힌 문제는 처음 낸 답으로 세어요.</p>
         </section>`;
-      subs(scope.unit, summary);
+      backTo(scope, summary);
     }
 
     if (opts.retryTid) {
@@ -1092,7 +1134,7 @@
         ${story.length ? `<h3 class="tops-h">🌟 이야기 문제 <span class="small muted">여러 가지를 이어서 푸는 긴 문제</span></h3><div class="topics">${story.map(card).join('')}</div>` : ''}
       </main>`;
     bindCommon();
-    $('#tback').addEventListener('click', () => subs(scope.unit));
+    $('#tback').addEventListener('click', () => backTo(scope));
     $$('.topic').forEach((b) => b.addEventListener('click', () => topTopic(M5.templates.find((t) => t.id === b.dataset.tid), scope)));
   }
 
@@ -1453,10 +1495,12 @@
     if ($('#wr')) $('#wr').addEventListener('click', goWrong);
   }
   // ------------------------------------------------------------------ 오늘의 복습 (기획서 7번)
-  function reviewSession() {
+  //   opts.only: 이 유형들만 / opts.back: 끝나면 돌아갈 화면 / opts.early: 복습 날짜 전에 미리 풀기 (일정은 그대로, 틀리면 다시 1일부터)
+  function reviewSession(opts = {}) {
     const today = S.todayStr();
-    const list = M5.review.dueList(state, today);
-    if (!list.length) { home(); return; }
+    const back = opts.back || home;
+    const list = opts.early ? opts.only.map((tid) => state.review[tid]).filter(Boolean) : M5.review.dueList(state, today).filter((x) => !opts.only || opts.only.includes(x.tid));
+    if (!list.length) { back(); return; }
     const results = [];
     const avoid = new Set(state.recent.map((x) => x.key));
     let i = 0;
@@ -1474,12 +1518,12 @@
       let before = null;
       solve(p, {
         fix: true,
-        banner: `<div class="banner rev"><span>📅 오늘의 복습 <b>${i + 1} / ${list.length}</b></span><span class="tag">${M5.review.stageName(it.stage)}</span><span class="goal">${esc(typeName(it.tid))}</span></div>`,
+        banner: `<div class="banner rev"><span>${opts.early ? '✏️ 미리 풀기' : '📅 오늘의 복습'} <b>${i + 1} / ${list.length}</b></span><span class="tag">${M5.review.stageName(it.stage)}</span><span class="goal">${esc(typeName(it.tid))}</span></div>`,
         nextLabel: i === list.length - 1 ? '복습 결과 보기 →' : '다음 복습 →',
         onFirst(ok) {
           before = { review: state.review[p.tid] ? Object.assign({}, state.review[p.tid]) : null, mastered: state.mastered[p.tid] };
           recordFirst(p, ok);
-          const res = M5.review.answered(state, p.tid, ok, today);
+          const res = opts.early ? { mastered: false, next: (state.review[p.tid] || {}).due || today, early: true } : M5.review.answered(state, p.tid, ok, today);
           results.push({ tid: p.tid, ok, res });
           save();
           if (res.mastered) toast('⭐ 3번 연속 맞혔어요! 이 유형은 완전히 익혔어요.');
@@ -1497,13 +1541,13 @@
           i++; step();
         },
         onStop: done,
-        onBack: home,
-        backLabel: '← 홈',
+        onBack: back,
+        backLabel: '← 돌아가기',
       });
     }
 
     function done() {
-      onKey = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); home(); } };
+      onKey = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); back(); } };
       const ok = results.filter((r) => r.ok);
       const mastered = results.filter((r) => r.res.mastered);
       const again = results.filter((r) => !r.ok);
@@ -1511,14 +1555,15 @@
       app.innerHTML = `${header(statsHtml())}
         <main class="center"><section class="panel">
           <div class="big-emoji">${again.length ? '📅' : '🎉'}</div>
-          <h2>오늘의 복습 끝!</h2>
+          <h2>${opts.early ? '미리 풀기 끝!' : '오늘의 복습 끝!'}</h2>
           <p>${results.length}개 중 <b>${ok.length}개</b>를 처음에 맞혔어요.</p>
           ${mastered.length ? `<div class="typelist"><b>⭐ 완전히 익힌 유형</b><ul>${li(mastered)}</ul></div>` : ''}
-          ${ok.length - mastered.length > 0 ? `<div class="typelist"><b>👍 맞힌 유형 (다음 복습)</b><ul>${li(ok.filter((r) => !r.res.mastered), (r) => fmtDate(r.res.next))}</ul></div>` : ''}
+          ${ok.length - mastered.length > 0 ? `<div class="typelist"><b>${opts.early ? '👍 맞힌 유형 (복습 날짜는 그대로)' : '👍 맞힌 유형 (다음 복습)'}</b><ul>${li(ok.filter((r) => !r.res.mastered), (r) => fmtDate(r.res.next))}</ul></div>` : ''}
           ${again.length ? `<div class="typelist"><b>🌱 내일 다시 복습할 유형</b><ul>${li(again)}</ul></div>` : ''}
-          <div class="btns"><button class="btn primary" data-go="home">홈으로 <kbd>Enter</kbd></button></div>
+          <div class="btns"><button class="btn primary" id="rvback">돌아가기 <kbd>Enter</kbd></button></div>
         </section></main>`;
       bindCommon();
+      $('#rvback').addEventListener('click', back);
     }
   }
 
@@ -1756,7 +1801,8 @@
       <button class="btn ${busy ? 'primary' : ''}" data-go="hw">${busy ? '연습하러 가기' : '목록 보기'}</button>
     </section>`;
   }
-  const hwBack = () => hwList();
+  let hwReturn = null; // 소단원 화면에서 열었으면 그리로 돌아간다
+  const hwBack = () => (hwReturn ? hwReturn() : hwList());
   function hwStatus(h, dueIds) {
     const s = state.hw && state.hw[h.id];
     if (dueIds.has(h.id)) return { cls: 'due', text: '📅 오늘 다시 확인해요', btn: '다시 확인하기' };
