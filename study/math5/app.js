@@ -176,7 +176,6 @@
 
   // ------------------------------------------------------------------ 홈
   //   연산 연습 버튼 하나 + 단원 카드. 복습·문제집 오답·틀린 문제는 소단원 화면에 모인다.
-  const tierOf = (k) => Math.min(3, state.levels[k] || 1);
   // 소단원에서 아직 다시 풀어야 할 문제: 복습 일정이 남은 유형, 다시 도전 유형, 끝나지 않은 문제집 오답
   function wrongItems(subId) {
     const today = S.todayStr();
@@ -233,7 +232,7 @@
       const w = wrongItems(s.id);
       return `<button class="srow" data-sub="${s.id}">
         <span class="sn">${i + 1}</span>
-        <span class="st"><b>${esc(s.name)}</b>${tierChips(tierOf(s.id))}</span>
+        <span class="st"><b>${esc(s.name)}</b><span class="small muted">${rateOf(s.id) == null ? '아직 안 풀었어요' : `정답률 ${rateOf(s.id)}%`}</span></span>
         ${wrongBadge(w.count, true)}
       </button>`;
     };
@@ -244,7 +243,7 @@
         <h2>${u.id}단원 ${esc(u.name)}</h2>
         <div class="srows">
           ${u.subs.map(row).join('')}
-          <button class="srow mix" data-mix="1"><span class="sn">🔀</span><span class="st"><b>전체 섞기</b><span class="small muted">이 단원 모든 소단원 문제가 골고루 나와요 (📘 기본 → 응용 → 심화)</span></span></button>
+          <button class="srow mix" data-mix="1"><span class="sn">🔀</span><span class="st"><b>전체 섞기</b><span class="small muted">이 단원 모든 소단원 문제가 골고루 나와요 (📘 응용 + 심화)</span></span></button>
         </div>
       </main>`;
     bindCommon();
@@ -278,7 +277,7 @@
         <h2><span class="muted small">${u.id}단원 ›</span> ${esc(sub.name)}</h2>
         <details class="concept"><summary>💡 개념 보기</summary><p>${txt(sub.concept)}</p></details>
         <div class="modes3">
-          <button class="mb3 main" data-mode="basic"><span class="e">📘</span><b>기본 → 응용 → 심화</b><span>지금: ${M5.TIERS[tierOf(subId) - 1]}</span></button>
+          <button class="mb3 main" data-mode="basic"><span class="e">📘</span><b>응용 + 심화</b><span>어려운 문제만 섞어서</span></button>
           <button class="mb3" data-mode="think" ${has('think') ? '' : 'disabled'}><span class="e">🧩</span><b>사고력</b><span>새로운 유형 문제</span></button>
           <button class="mb3" data-mode="top" ${has('top') ? '' : 'disabled'}><span class="e">🏔️</span><b>최상위</b><span>${has('top') ? topDone(scope) : '준비 중'}</span></button>
         </div>
@@ -804,7 +803,7 @@
     const sess = M5.createSession({ scope, state, rng, mode });
     const set10 = state.settings.mode === 'set10';
     const run = { solved: 0, correct: 0, streak: 0, best: 0, lastBreak: 0, startLevel: sess.level, passed: [], retried: [], normal: 0 };
-    const levelText = () => (mode === 'basic' ? tierChips(sess.level) : mode === 'think' ? `🧩 <b>사고력</b> <span class="stars">${stars(sess.level)}</span>` : '🏔️ <b>최상위</b>') + (set10 ? ` <span class="set10">🔟 ${run.normal + 1} / 10번째</span>` : '');
+    const levelText = () => (mode === 'basic' ? '📘 <b>응용 + 심화</b>' : mode === 'think' ? `🧩 <b>사고력</b> <span class="stars">${stars(sess.level)}</span>` : '🏔️ <b>최상위</b>') + (set10 ? ` <span class="set10">🔟 ${run.normal + 1} / 10번째</span>` : '');
 
     // 처음 낸 답 기록 (sign = -1이면 "문제가 이상해요"로 되돌리기)
     function count(p, ok, sign = 1) {
@@ -884,22 +883,12 @@
         levelText: levelText(),
         levelText2: levelText,
         levelNow: () => sess.level,
-        onLevel: mode === 'basic' ? (n) => {
-          sess.setLevel(n);
-          save();
-          toast(`다음 문제부터 ${M5.TIERS[n - 1]} 문제가 나와요.`);
-        } : null,
         onFirst(ok) {
           count(p, ok);
           run.normal++;
           const change = sess.record(ok);
-          if (mode === 'basic') {
-            if (change > 0) toast(`🎉 3번 연속 맞혔어요! ${M5.TIERS[sess.level - 1]} 단계로 올라가요.`);
-            if (change < 0) toast(`${M5.TIERS[sess.level - 1]} 문제로 다시 다져 볼게요. 천천히 해요!`);
-          } else {
-            if (change > 0) toast('⭐ 잘하고 있어요! 다음 문제부터 조금 더 어려워져요.');
-            if (change < 0) toast('다음 문제부터 조금 쉽게 해 볼게요. 천천히 해요!');
-          }
+          if (change > 0) toast('⭐ 잘하고 있어요! 다음 문제부터 조금 더 어려워져요.');
+          if (change < 0) toast('다음 문제부터 조금 쉽게 해 볼게요. 천천히 해요!');
         },
         onDone(r) {
           if (!r.firstOk) {
@@ -1078,7 +1067,6 @@
       if (!run.solved) { backTo(scope); return; }
       const rate = Math.round((run.correct / run.solved) * 100);
       const lv = sess.level;
-      const lvMsg = lv > run.startLevel ? ' 단계가 올라갔어요! 🎉' : lv < run.startLevel ? ' 다음에는 조금 쉬운 문제부터 다시 올라가요.' : '';
       const list = (ids) => [...new Set(ids)].map((id) => esc(typeName(id))).join(', ');
       const where = (scope.sub ? M5.findSub(scope.sub).sub.name : '전체 섞기') + (mode === 'think' ? ' · 사고력' : mode === 'top' ? ' · 최상위' : '');
       const summary = `<section class="summary" aria-label="오늘의 결과">
@@ -1091,7 +1079,7 @@
           </div>
           ${run.passed.length ? `<p class="small">🏅 통과한 유형: ${list(run.passed)}</p>` : ''}
           ${run.retried.length ? `<p class="small">🌱 다음에 다시 도전할 유형: ${list(run.retried)}</p>` : ''}
-          <p class="small">${mode === 'basic' ? `지금 단계: <b>${M5.TIERS[lv - 1]}</b>.${lvMsg}` : mode === 'think' ? '🧩 사고력 문제를 풀었어요.' : '🏔️ 최상위 문제를 풀었어요.'} 맞힌 문제는 처음 낸 답으로 세어요.</p>
+          <p class="small">${mode === 'basic' ? '📘 응용 + 심화 문제를 풀었어요.' : mode === 'think' ? '🧩 사고력 문제를 풀었어요.' : '🏔️ 최상위 문제를 풀었어요.'} 맞힌 문제는 처음 낸 답으로 세어요.</p>
         </section>`;
       backTo(scope, summary);
     }
@@ -1982,7 +1970,7 @@
           <h2>알고 넘어갔어요!</h2>
           <p><b>${esc(h.source)}</b>와 같은 유형을 ${HW.GOAL}번 연속 맞혔어요.</p>
           <p class="muted">잊지 않게 내일, 7일 뒤, 30일 뒤에 문제 2개씩 다시 확인해요.</p>
-          <p>더 단단하게 하고 싶으면 같은 소단원을 <b>📘 기본 → 응용 → 심화</b>로 연습해 봐요.</p>
+          <p>더 단단하게 하고 싶으면 같은 소단원을 <b>📘 응용 + 심화</b>로 연습해 봐요.</p>
           <div class="btns"><button class="btn" data-go="hw">오답 목록</button><button id="lad" class="btn primary">📘 이 소단원 연습하기 <kbd>Enter</kbd></button></div>
         </section></main>`;
       bindCommon();
