@@ -127,6 +127,54 @@
     }));
   }
 
+  // ------------------------------------------------------------------ 📌 체크한 문제
+  //   처음에 틀렸거나, 오래 걸렸거나(3분, 최상위 4분 넘게), 아이가 직접 "어려웠어요"로 체크한 문제.
+  //   똑같은 문제를 나중에 다시 풀고(맞히면 체크가 지워져요), 그 문제와 비슷한 유형을 더 자주 낸다.
+  const CHECK_MAX = 80;
+  const WHY = { wrong: '틀렸던 문제', slow: '오래 걸린 문제', self: '어려웠던 문제' };
+  const slowMs = (p) => { const t = M5.templates.find((x) => x.id === p.tid); return t && t.tier === 'top' ? 240000 : 180000; };
+  const canCheck = (p) => !!p && !String(p.tid).startsWith('hw:') && M5.templates.some((t) => t.id === p.tid);
+  const checkOf = (p) => (state.checked || {})[p.key];
+  function addCheck(p, why) {
+    if (!canCheck(p)) return false;
+    if (!state.checked) state.checked = {};
+    const old = state.checked[p.key];
+    state.checked[p.key] = {
+      key: p.key, tid: p.tid, unit: p.unit, sub: p.sub, styleName: p.styleName,
+      why: old && old.why === 'wrong' ? 'wrong' : why, at: Date.now(), day: S.todayStr(), tries: old ? old.tries : 0,
+      p: JSON.parse(JSON.stringify(p)),
+    };
+    const keys = Object.keys(state.checked);
+    if (keys.length > CHECK_MAX) {
+      keys.sort((x, y) => state.checked[x].at - state.checked[y].at);
+      for (const k of keys.slice(0, keys.length - CHECK_MAX)) delete state.checked[k];
+    }
+    save();
+    return true;
+  }
+  function removeCheck(p) {
+    if (state.checked && state.checked[p.key]) { delete state.checked[p.key]; save(); }
+  }
+  // 다시 풀었는데 아직 어려웠을 때: 다음에 또 나오게 시간만 바꾼다
+  function keepCheck(p) {
+    const c = checkOf(p);
+    if (c) { c.tries = (c.tries || 0) + 1; c.at = Date.now(); c.day = S.todayStr(); save(); }
+  }
+  const checkedIn = (scope) => Object.values(state.checked || {})
+    .filter((x) => x.unit === scope.unit && (!scope.sub || x.sub === scope.sub) && M5.templates.some((t) => t.id === x.tid))
+    .sort((x, y) => x.at - y.at);
+  const cloneP = (x) => JSON.parse(JSON.stringify(x.p));
+  function remember(p) {
+    if (String(p.tid).startsWith('hw:')) return;
+    state.recent.push({ key: p.key, tid: p.tid, sub: p.sub, styleName: p.styleName, style: p.style });
+    if (state.recent.length > 50) state.recent.splice(0, state.recent.length - 50);
+  }
+  // tid와 비슷한 유형의 다른 틀로 새 문제 (숫자만 바꾼 문제가 아니라). 비슷한 틀이 없으면 같은 틀로
+  function relatedProblem(tid, level) {
+    const t = M5.pickRelated(tid, rng) || M5.templates.find((x) => x.id === tid);
+    return M5.makeProblem(t, Math.max(t.levels[0], Math.min(level || 3, t.levels[1])), rng, new Set(state.recent.map((x) => x.key)));
+  }
+
   // 처음 낸 답을 기록한다 (sign = -1이면 "문제가 이상해요"로 되돌리기)
   //   오늘 기록, 날짜별 기록, 소단원·단원 정답률, 틀린 유형 횟수, 복습 일정
   function recordFirst(p, ok, sign = 1) {
@@ -240,12 +288,14 @@
         <h2>${u.id}단원 ${esc(u.name)}</h2>
         <div class="srows">
           ${u.subs.map(row).join('')}
+          ${checkedIn({ unit: unitId }).length ? `<button class="srow mix" id="uchk"><span class="sn">📌</span><span class="st"><b>체크한 문제 다시 풀기</b><span class="small muted">이 단원에서 틀렸거나 어려웠던 문제 ${checkedIn({ unit: unitId }).length}개</span></span></button>` : ''}
           <button class="srow mix" data-mix="1"><span class="sn">🔀</span><span class="st"><b>전체 섞기</b><span class="small muted">이 단원 모든 소단원 문제가 골고루 나와요 (📘 응용 + 심화)</span></span></button>
         </div>
       </main>`;
     bindCommon();
     $$('.srow[data-sub]').forEach((b) => b.addEventListener('click', () => subPage(unitId, b.dataset.sub)));
-    $('.srow.mix').addEventListener('click', () => play({ unit: unitId }, { mode: 'basic' }));
+    $('.srow.mix[data-mix]').addEventListener('click', () => play({ unit: unitId }, { mode: 'basic' }));
+    if ($('#uchk')) $('#uchk').addEventListener('click', () => checkedSession({ unit: unitId }, () => subs(unitId)));
   }
 
   // ------------------------------------------------------------------ 소단원: 문제 풀기 (틀린 문제는 문제 풀기에 섞여 나온다)
@@ -257,6 +307,7 @@
     const scope = { unit: unitId, sub: subId };
     const has = (m) => M5.modePool(scope, m).length > 0;
     const mode = state.settings.mode;
+    const chk = checkedIn(scope);
     app.innerHTML = `${header(NAV)}
       <main class="subs">
         <button class="back" id="sback">← ${u.id}단원</button>
@@ -264,10 +315,11 @@
         <h2><span class="muted small">${u.id}단원 ›</span> ${esc(sub.name)}</h2>
         <details class="concept"><summary>💡 개념 보기</summary><p>${txt(sub.concept)}</p></details>
         <div class="modes3">
-          <button class="mb3 main" data-mode="basic"><span class="e">📘</span><b>응용 + 심화</b><span>어려운 문제만 섞어서</span></button>
+          <button class="mb3 main" data-mode="basic"><span class="e">📘</span><b>응용 + 심화</b><span>여러 유형 · 약한 유형은 더 자주</span></button>
           <button class="mb3" data-mode="think" ${has('think') ? '' : 'disabled'}><span class="e">🧩</span><b>사고력</b><span>새로운 유형 문제</span></button>
           <button class="mb3" data-mode="top" ${has('top') ? '' : 'disabled'}><span class="e">🏔️</span><b>최상위</b><span>${has('top') ? topDone(scope) : '준비 중'}</span></button>
         </div>
+        ${chk.length ? `<button class="chkgo" id="chkgo"><span class="e">📌</span><span><b>체크한 문제 다시 풀기</b><span class="small muted">틀렸거나 어려웠던 문제 ${chk.length}개 · 똑같은 문제 + 비슷한 유형 한 문제씩</span></span></button>` : ''}
         <div class="mode-row small">
           <span class="muted">문제 수</span>
           <div class="mode" role="group" aria-label="모드 선택">
@@ -278,6 +330,7 @@
       </main>`;
     bindCommon();
     $('#sback').addEventListener('click', () => subs(unitId));
+    if ($('#chkgo')) $('#chkgo').addEventListener('click', () => checkedSession(scope, () => subPage(unitId, subId)));
     $$('.mb3').forEach((b) => b.addEventListener('click', () => { if (b.dataset.mode === 'top') topList(scope); else play(scope, { mode: b.dataset.mode }); }));
     $$('.modeb').forEach((b) => b.addEventListener('click', () => {
       state.settings.mode = b.dataset.m;
@@ -315,6 +368,7 @@
     let pendingRes = null;
     let formNoted = false; // 약분·대분수 안내를 기록했는지
     let essayWarned = false; // 서술형: 풀이를 안 쓰고 냈을 때 한 번 안내했는지
+    const t0 = Date.now();
 
     const a = p.answer;
     M5.current = p; // 지금 화면의 문제 (브라우저 자동 테스트에서 쓴다)
@@ -373,6 +427,7 @@
             <div id="hints"></div>
             <details id="concept" class="concept"><summary>📘 개념 다시 보기</summary><p>${txt(info.sub.concept)}</p></details>
             <div class="bottom">
+              ${canCheck(p) ? '<button id="chk" class="btn ghost chkb"></button>' : ''}
               <button id="weird" class="btn ghost">🚩 문제가 이상해요</button>
               <button id="stop" class="btn ghost">그만 풀기</button>
             </div>
@@ -381,6 +436,14 @@
       bindCommon();
       $('#submit').addEventListener('click', submit);
       $('#weird').addEventListener('click', () => opts.onWeird(result));
+      if ($('#chk')) {
+        paintCheck();
+        $('#chk').addEventListener('click', () => {
+          if (checkOf(p)) { removeCheck(p); toast('체크를 지웠어요.'); }
+          else { addCheck(p, 'self'); toast('📌 체크했어요. 나중에 다시 풀어요!'); }
+          paintCheck();
+        });
+      }
       $('#stop').addEventListener('click', () => opts.onStop());
       $('#back').addEventListener('click', () => opts.onBack());
       // 단계 바꾸기: 바꾼 다음에도 '바꾸기' 단추가 남아 있어서 몇 번이든 다시 바꿀 수 있어요
@@ -423,6 +486,14 @@
       }
     }
     function firstField() { return p.essay ? $('#essay') : ($('#in0') || $('#fw')); }
+    function paintCheck() {
+      const b = $('#chk');
+      if (!b) return;
+      const on = !!checkOf(p);
+      b.textContent = on ? '📌 체크했어요' : '📌 어려웠어요 (체크)';
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+    }
 
     // ----- 입력
     const canInput = () => phase === 'answer' || phase === 'retry' || phase === 'copy';
@@ -575,7 +646,14 @@
         result.firstOk = !!res.ok;
         result.firstInput = Array.isArray(input) ? input.slice() : input;
         result.firstRes = res;
-        opts.onFirst(!!res.ok);
+        result.ms = Date.now() - t0;
+        opts.onFirst(!!res.ok, result);
+        // 틀렸거나 오래 걸린 문제는 📌 체크 (다시 풀기에서 나온 문제는 그쪽에서 정한다)
+        if (!opts.noAutoCheck && canCheck(p)) {
+          if (!res.ok) addCheck(p, 'wrong');
+          else if (result.ms > slowMs(p) && !checkOf(p)) { addCheck(p, 'slow'); toast('📌 오래 걸린 문제라 체크해 뒀어요. 나중에 다시 풀어요.'); }
+          paintCheck();
+        }
         if (res.ok) return finish(`<p class="good">${rng.pick(PRAISE)}</p>${solutionHtml(false)}`);
         if (!opts.fix) {
           // 비슷한 문제 도전 중: 정답은 아직 보여 주지 않고, 도전이 끝난 뒤 같이 고친다
@@ -848,6 +926,7 @@
     //   응용 + 심화(전체 섞기 포함)에서 3문제 중 1문제는 전에 틀린 문제를 낸다:
     //   복습할 날이 된 유형(1일·7일·30일), 다음에 다시 도전할 유형, 📷 문제집 오답(사진 문제 → 같은 유형 연속 정답 → 1일·7일·30일 다시 확인)
     const mixOn = mode === 'basic';
+    const runStart = Date.now();
     let mixTurn = 0, mixRot = 0;
     const hwMakers = {};
     const tplOf = (tid) => M5.templates.find((t) => t.id === tid);
@@ -855,6 +934,8 @@
     function wrongQueue() {
       const today = S.todayStr();
       const q = [];
+      // 📌 체크한 문제 (이번에 풀기 시작하기 전에 체크한 것): 똑같은 문제를 다시
+      for (const x of checkedIn(scope)) if (x.at < runStart) q.push({ k: 'chk', x });
       for (const x of Object.values(state.review)) { const t = tplOf(x.tid); if (t && x.due <= today && inScope(t.sub)) q.push({ k: 'rev', tid: x.tid }); }
       for (const x of state.retry) { const t = tplOf(x.tid); if (t && !state.review[x.tid] && inScope(t.sub)) q.push({ k: 'retry', tid: x.tid }); }
       const dueIds = new Set(HW.dueSets(state, today).map((h) => h.id));
@@ -865,31 +946,28 @@
       }
       return q;
     }
-    function remember(p) {
-      if (String(p.tid).startsWith('hw:')) return;
-      state.recent.push({ key: p.key, tid: p.tid, sub: p.sub, styleName: p.styleName, style: p.style });
-      if (state.recent.length > 50) state.recent.splice(0, state.recent.length - 50);
-    }
-    function fromTpl(tid, level) {
-      const tpl = tplOf(tid);
-      return M5.makeProblem(tpl, Math.max(tpl.levels[0], Math.min(level || 1, tpl.levels[1])), rng, new Set(state.recent.map((x) => x.key)));
-    }
     const mixBanner = (icon, what, extra = '') => `<div class="banner rev"><span>${icon} <b>${what}</b></span>${extra}</div>`;
     // 섞어 낼 문제 하나와, 처음 낸 답으로 할 일
     function makeWrong(e) {
       const today = S.todayStr();
+      if (e.k === 'chk') {
+        const p = cloneP(e.x);
+        return { p, noAutoCheck: true, banner: mixBanner('📌', '체크한 문제 다시 풀기', `<span class="tag">${WHY[e.x.why] || ''}</span>`), after(ok, r) {
+          if (ok && r.ms <= slowMs(p)) { removeCheck(p); toast('👏 체크한 문제를 이번엔 해냈어요! 체크를 지웠어요.'); } else keepCheck(p);
+        } };
+      }
       if (e.k === 'rev') {
         const it = state.review[e.tid];
-        const p = fromTpl(e.tid, it.level);
-        return { p, banner: mixBanner('🔁', '전에 틀린 유형이에요', `<span class="tag">${M5.review.stageName(it.stage)}</span>`), after(ok) {
+        const p = relatedProblem(e.tid, it.level);
+        return { p, banner: mixBanner('🔁', '전에 틀린 유형과 비슷한 문제', `<span class="tag">${M5.review.stageName(it.stage)}</span>`), after(ok) {
           const res = M5.review.answered(state, e.tid, ok, today);
           if (res.mastered) toast('⭐ 3번 연속 맞혔어요! 이 유형은 완전히 익혔어요.');
         } };
       }
       if (e.k === 'retry') {
         const it = state.retry.find((x) => x.tid === e.tid);
-        const p = fromTpl(e.tid, it && it.level);
-        return { p, banner: mixBanner('🌱', '전에 어려웠던 유형이에요'), after(ok) {
+        const p = relatedProblem(e.tid, it && it.level);
+        return { p, banner: mixBanner('🌱', '전에 어려웠던 유형과 비슷한 문제'), after(ok) {
           if (ok) { state.retry = state.retry.filter((x) => x.tid !== e.tid); toast('👏 전에 어려웠던 유형을 맞혔어요!'); }
         } };
       }
@@ -933,8 +1011,9 @@
       solve(m.p, {
         fix: true,
         banner: m.banner,
+        noAutoCheck: !!m.noAutoCheck,
         levelText: levelText(),
-        onFirst(ok) { count(m.p, ok); run.normal++; m.after(ok); save(); },
+        onFirst(ok, r) { count(m.p, ok); run.normal++; m.after(ok, r); save(); },
         onDone() { nextNormal(); },
         onWeird(r) { weirdSave(m.p, r); nextNormal(); },
         onStop: stop,
@@ -1557,6 +1636,55 @@
   }
   // ------------------------------------------------------------------ 오늘의 복습 (기획서 7번)
   //   opts.only: 이 유형들만 / opts.back: 끝나면 돌아갈 화면 / opts.early: 복습 날짜 전에 미리 풀기 (일정은 그대로, 틀리면 다시 1일부터)
+  // 📌 체크한 문제 다시 풀기: 체크한 문제마다 ① 똑같은 문제 ② 비슷한 유형의 다른 문제 하나
+  //   ①을 처음에 맞히고 오래 걸리지 않았으면 체크를 지운다
+  function checkedSession(scope, back) {
+    const list = checkedIn(scope);
+    if (!list.length) { back(); return; }
+    const cleared = [], still = [];
+    let i = 0, second = false;
+    step();
+    function advance() { if (second) { second = false; i++; } else second = true; step(); }
+    function step() {
+      if (i >= list.length) { done(); return; }
+      const x = list[i];
+      const p = second ? relatedProblem(x.tid, 3) : cloneP(x);
+      remember(p);
+      solve(p, {
+        fix: true,
+        noAutoCheck: !second,
+        banner: `<div class="banner rev"><span>📌 ${second ? '비슷한 유형 한 문제 더' : '체크한 문제 다시 풀기'} <b>${i + 1} / ${list.length}</b></span><span class="tag">${second ? esc(p.styleName) : WHY[x.why] || ''}</span></div>`,
+        nextLabel: second && i === list.length - 1 ? '결과 보기 →' : '다음 문제 →',
+        onFirst(ok, r) {
+          recordFirst(p, ok);
+          if (second) return;
+          if (ok && r.ms <= slowMs(p)) { removeCheck(p); cleared.push(x); } else { keepCheck(p); still.push(x); }
+        },
+        onDone: advance,
+        onWeird(r) { reportProblem(p); if (r.firstOk != null) recordFirst(p, r.firstOk, -1); advance(); },
+        onStop: done,
+        onBack: back,
+        backLabel: '← 돌아가기',
+      });
+    }
+    function done() {
+      onKey = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); back(); } };
+      const li = (arr) => arr.map((x) => `<li>${esc(typeName(x.tid))}</li>`).join('');
+      const left = checkedIn(scope).length;
+      app.innerHTML = `${header(statsHtml())}
+        <main class="center"><section class="panel">
+          <div class="big-emoji">${still.length || !cleared.length ? '📌' : '🎉'}</div>
+          <h2>체크한 문제 다시 풀기 끝!</h2>
+          ${cleared.length ? `<div class="typelist"><b>👏 이번엔 해냈어요 (체크를 지웠어요)</b><ul>${li(cleared)}</ul></div>` : ''}
+          ${still.length ? `<div class="typelist"><b>📌 아직 어려운 문제 (체크를 남겨 둬요)</b><ul>${li(still)}</ul></div>` : ''}
+          <p class="muted">${left ? `남은 체크한 문제 ${left}개는 📘 응용 + 심화를 풀 때도 섞여 나와요.` : '체크한 문제를 모두 해냈어요!'}</p>
+          <div class="btns"><button class="btn primary" id="ckback">돌아가기 <kbd>Enter</kbd></button></div>
+        </section></main>`;
+      bindCommon();
+      $('#ckback').addEventListener('click', back);
+    }
+  }
+
   function reviewSession(opts = {}) {
     const today = S.todayStr();
     const back = opts.back || home;
