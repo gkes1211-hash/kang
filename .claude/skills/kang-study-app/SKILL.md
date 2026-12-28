@@ -78,6 +78,7 @@ README.md                              부모님도 읽을 수 있는 설명
 | 역사 탐험대 | `study/history/` | `node study/history/tests/run.js` |
 | 코딩 방탈출 | `study/coding-escape/` | `node study/coding-escape/tests/run.js` |
 | 영어 문장 블록 | `english/sentence/` | `node english/sentence/tests/run.js` |
+| 영어 말하기 15분 (어른용) | `english/speak/` | `node english/speak/tests/run.js` |
 | 꼬마 탐험대 공원, 플래너, 여행 영어, 체육 게임, 음악, 할 일(todo) | 각 폴더 | 검사 스크립트 없음 → 브라우저로 확인 |
 
 ## 관련 스킬

@@ -6,6 +6,7 @@ import SCI from './content/sci.js';
 import MATH from './content/math.js';
 import { WORDS, SENT } from './content/eng.js';
 import { MELODIES, MUSIC, PAINTS, MIXES, ART, PE_MOVES, PE } from './content/arts.js';
+import { artPuzzles } from './artplay.js';
 import { LEVELS, CODE_Q } from './content/code.js';
 import FIRE from './content/fire.js';
 import MARKET from './content/market.js';
@@ -34,7 +35,7 @@ export const SUBJECTS = [
   { id: 'turtle', name: '거북이 그림 공방', short: '그림 코딩', emoji: '🐢', color: '#2bab6b', host: '🐢', hostName: '거북이 화가', hello: '안녕! 나는 그림 그리는 거북이야. 명령 블록으로 나를 움직여서 본보기 그림을 똑같이 그려 줘!', island: 'coding', stages: true },
   { id: 'bug', name: '나만의 블록놀이터', short: '만들기', emoji: '🧩', color: '#e8574d', host: '🦝', hostName: '너구리 선생님', hello: '내 캐릭터가 먼저 "따라 해봐!" 하고 보여 줄 거야. 똑같이 움직이게 블록을 쌓아 봐! 어려우면 💡 힌트!', island: 'coding', stages: true },
   { id: 'music', name: '딩동 음악 무대', short: '음악', emoji: '🎤', color: '#f06aa8', host: '🐦', hostName: '꾀꼬리 가수', hello: '오늘 밤 공연인데 악보가 흩어졌어! 노래로 금고를 열어 줘!', island: 'play' },
-  { id: 'art', name: '무지개 물감 공방', short: '미술', emoji: '🌈', color: '#ff9346', host: '🦊', hostName: '여우 화가', hello: '무지개 색이 사라졌어! 물감을 섞어서 색을 되찾아 줄래?', island: 'play' },
+  { id: 'art', name: '무지개 물감 공방', short: '미술', emoji: '🌈', color: '#ff9346', host: '🦊', hostName: '여우 화가', hello: '무지개 색이 사라졌어! 물감도 섞고 그림도 완성해서 색을 되찾아 줄래?', island: 'play' },
   { id: 'pe', name: '튼튼 운동장', short: '체육', emoji: '⚽', color: '#5cbf3c', host: '🐯', hostName: '호랑이 코치', hello: '어흥! 몸을 움직여야 상자가 열린다! 준비됐지?', island: 'play' },
   { id: 'fire', name: '삐뽀 소방서', short: '안전', emoji: '🚒', color: '#e8322d', host: '🐶', hostName: '강아지 소방관', hello: '삐뽀삐뽀! 출동 준비! 안전 퀴즈 3개를 풀면 꼬마 소방관이 될 수 있어!', island: 'life' },
   { id: 'market', name: '알뜰 꼬마 시장', short: '경제', emoji: '🛒', color: '#f2a516', host: '🐿️', hostName: '다람쥐 사장님', hello: '어서 오세요! 돈을 똑똑하게 쓰는 꼬마 손님을 찾고 있어요. 도전해 볼래요?', island: 'life' },
@@ -121,10 +122,7 @@ export function puzzlesFor(subj, grade, stage = 0) {
       const [notes] = draw(`mel:${g}`, MELODIES[g]);
       return [{ type: 'melody', notes, q: '계이름대로 건반을 눌러 금고를 열어요.', hint: '🔊 들어 보기를 누르고 따라 해 봐요.' }, ...draw(`music:${g}`, MUSIC[g], 2)];
     }
-    case 'art': {
-      const [mix] = draw(`mix:${g}`, MIXES.filter((m) => m.grades.includes(g)));
-      return [{ type: 'color', mix, q: `물감을 섞어 "${mix.name}"을(를) 만들어요.`, hint: `${mix.parts.length}가지 물감을 섞어요.`, ex: `${mix.parts.join(' + ')} = ${mix.name}` }, ...draw(`art:${g}`, ART[g], 2)];
-    }
+    case 'art': return artPuzzles(g); // 색 똑같이 만들기 · 대칭 그림 · 틀린 그림 찾기 · 색상환 중 3가지
     case 'pe': {
       const m = PE_MOVES[g];
       const [a, b] = shuffle(['squat', 'jack', 'knee']);

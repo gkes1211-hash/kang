@@ -91,7 +91,7 @@
   }
   M5.makeProblem = makeProblem;
   // 최상위 문제의 모양 고르기: 대표 문제(0)와 변형 1은 기본 모양, 변형 2·3은 비튼 모양 (n: 모양 수)
-  M5.topForm = (r, v, n) => (v == null ? r.int(0, n - 1) : Math.min([0, 0, 1, 2][v] || 0, n - 1));
+  M5.topForm = (r, v, n) => (v == null ? r.int(0, n - 1) : Math.min([0, 0, 1, 2, 1, 2][v] || 0, n - 1));
 
   // 이 문제에 원인(cause)이 같은 오답 패턴이 있는지 (객관식은 보기에 붙은 패턴까지 본다)
   function hasCause(p, cause) {
@@ -99,37 +99,77 @@
       || (p.answer.options || []).some((o) => o.pattern && o.pattern.cause === cause);
   }
 
+  // 비슷한 유형 찾기: 숫자만 바꾼 문제가 아니라, 같은 소단원에서 문제 이름(styleName)이 닮은 다른 틀
+  //   이름을 두 글자씩 잘라(전개·개도·도의 …) 겹치는 정도로 닮은 정도(0~1)를 잰다
+  const gramCache = {};
+  function grams(t) {
+    if (gramCache[t.id]) return gramCache[t.id];
+    const nm = String(t.styleName || '').replace(/^최상위( 이야기)?:\s*/, '').replace(/[^가-힣A-Za-z0-9]/g, '');
+    const g = new Set();
+    for (let i = 0; i + 1 < nm.length; i++) g.add(nm.slice(i, i + 2));
+    return (gramCache[t.id] = g);
+  }
+  M5.relatedness = function (a, b) {
+    if (!a || !b) return 0;
+    if (a.id === b.id) return 1;
+    const ga = grams(a), gb = grams(b);
+    let both = 0;
+    for (const x of ga) if (gb.has(x)) both++;
+    const any = ga.size + gb.size - both;
+    return (a.sub === b.sub ? 0.15 : 0) + (any ? 0.85 * both / any : 0);
+  };
+  // tid와 비슷한 다른 틀 (같은 소단원, 최상위 제외), 닮은 순서대로
+  M5.relatedTemplates = function (tid) {
+    const t = M5.templates.find((x) => x.id === tid);
+    if (!t) return [];
+    return M5.templates.filter((x) => x.sub === t.sub && x.id !== t.id && x.tier !== 'top')
+      .map((x) => ({ t: x, r: M5.relatedness(t, x) }))
+      .sort((a, b) => b.r - a.r);
+  };
+  // 비슷한 유형의 다른 틀 하나 고르기 (닮은 틀일수록 자주, 응용·심화 틀을 먼저)
+  M5.pickRelated = function (tid, rng, skip) {
+    let list = M5.relatedTemplates(tid).filter((x) => !(skip && skip.has(x.t.id)));
+    const hard = list.filter((x) => x.t.style === 'A' ? !x.t.tiers || x.t.tiers.some((v) => v >= 2) : true);
+    if (hard.length) list = hard;
+    list = list.slice(0, 6);
+    if (!list.length) return null;
+    return rng.weighted(list, list.map((x) => 0.2 + x.r)).t;
+  };
+
   // 비슷한 문제 도전 (기획서 3번 6): 같은 틀로 숫자·상황을 바꾼 문제 + 같은 원인의 오답 패턴을 가진 같은 소단원의 다른 틀
   // cause가 없으면(어떤 오답 패턴과도 맞지 않았으면) 모두 같은 틀에서 낸다.
   M5.similarProblems = function (orig, cause, rng, avoidKeys, n = 5) {
+    // 숫자만 바꾼 문제는 1개만 내고, 나머지는 비슷한 유형의 다른 틀에서 (같은 원인의 오답 패턴이 있는 틀을 먼저)
     const tpl = M5.templates.find((t) => t.id === orig.tid);
-    const sibs = M5.templates.filter((t) => t.sub === orig.sub && t.id !== tpl.id && t.levels[0] <= orig.level);
     const avoid = new Set(avoidKeys || []);
     avoid.add(orig.key);
+    const rel = M5.relatedTemplates(orig.tid).filter((x) => x.t.levels[0] <= Math.max(orig.level, 3)).map((x) => x.t);
+    const withCause = cause ? rel.filter((t) => hasCauseTpl(t, cause, orig.level, rng)) : [];
+    const order = [...withCause.slice(0, 3), ...rel.filter((t) => !withCause.slice(0, 3).includes(t)).slice(0, 5)];
     const out = [];
-    for (let i = 0; i < n; i++) {
-      let p = null;
-      if (cause && i >= n - 2) {
-        for (const t of rng.shuffle(sibs)) {
-          for (let k = 0; k < 4 && !p; k++) {
-            const q = makeProblem(t, orig.level, rng, avoid);
-            if (hasCause(q, cause) && !avoid.has(q.key)) p = q;
-          }
-          if (p) break;
-        }
+    const used = {};
+    const make = (t) => {
+      const q = makeProblem(t, orig.level, rng, avoid);
+      if (avoid.has(q.key)) return null;
+      avoid.add(q.key);
+      used[t.id] = (used[t.id] || 0) + 1;
+      return q;
+    };
+    const first = make(tpl);
+    if (first) out.push(first);
+    // 다른 틀마다 1문제씩, 모자라면 한 번 더 돌고, 그래도 모자라면 같은 틀로
+    for (let round = 0; round < 2 && out.length < n; round++) {
+      for (const t of order) {
+        if (out.length >= n) break;
+        if ((used[t.id] || 0) > round) continue;
+        const q = make(t);
+        if (q) { q.simFallback = true; out.push(q); }
       }
-      if (!p) p = makeProblem(tpl, orig.level, rng, avoid);
-      if (avoid.has(p.key)) {
-        // 같은 틀로는 새 문제를 더 만들 수 없을 때(문장 종류가 적은 틀): 같은 소단원의 다른 틀에서
-        // 같은 원인의 오답 패턴이 있는 틀을 먼저 찾고, 없으면 아무 틀이나
-        const order = [...rng.shuffle(sibs.filter((t) => cause && hasCauseTpl(t, cause, orig.level, rng))), ...rng.shuffle(sibs)];
-        for (const t of order) {
-          const q = makeProblem(t, orig.level, rng, avoid);
-          if (!avoid.has(q.key)) { q.simFallback = true; p = q; break; }
-        }
-      }
-      avoid.add(p.key);
-      out.push(p);
+    }
+    while (out.length < n) {
+      const q = makeProblem(tpl, orig.level, rng, avoid);
+      avoid.add(q.key);
+      out.push(q);
     }
     return rng.shuffle(out);
   };
@@ -141,14 +181,14 @@
   }
 
   // 소단원 화면의 세 가지 버튼
-  //   basic: 📘 기본 → 응용 → 심화 (문제집 형식 틀, 단계 1~3: 기본=쉬움, 응용=보통, 심화=어려움·도전)
+  //   basic: 📘 응용 + 심화 (문제집 형식 틀 가운데 응용·심화 틀만 섞어서. 기본만 있는 쉬운 틀은 빼고, 단계 오르내림 없음)
   //   think: 🧩 사고력 (새로운 유형 틀: O/X와 이유, 틀린 줄 찾기, 퍼즐 …)
   //   top:   🏔️ 최상위 (tier 'top' 틀)
   M5.TIERS = ['기본', '응용', '심화'];
   M5.MODES = { basic: { max: 3 }, think: { max: 4 }, top: { max: 4 } };
   M5.modePool = function (scope, mode) {
     const inScope = M5.templates.filter((t) => t.unit === scope.unit && (!scope.sub || t.sub === scope.sub));
-    if (mode === 'basic') return inScope.filter((t) => t.style === 'A' && t.tier !== 'top');
+    if (mode === 'basic') return inScope.filter((t) => t.style === 'A' && t.tier !== 'top' && (!t.tiers || t.tiers.some((x) => x >= 2)));
     if (mode === 'think') return inScope.filter((t) => t.style === 'B' && t.tier !== 'top');
     if (mode === 'top') return inScope.filter((t) => t.tier === 'top');
     return inScope;
@@ -165,21 +205,16 @@
     if (!state.levels[lvKey]) state.levels[lvKey] = mode === 'top' ? 4 : 1;
     if (state.levels[lvKey] > MAX) state.levels[lvKey] = MAX;
     // 문제를 만들 때의 난이도: '심화'(3단계)는 어려움·도전을 섞는다
-    const probLevel = () => (mode === 'basic' && state.levels[lvKey] === 3 ? rng.pick([3, 4]) : state.levels[lvKey]);
+    //   응용+심화(basic): 심화 틀은 어려움·도전(3~4), 응용만 있는 틀은 보통·어려움(2~3)
+    const probLevel = (tpl) => (mode === 'basic' ? (tpl.tiers && !tpl.tiers.includes(3) ? rng.pick([2, 3]) : rng.pick([3, 4])) : state.levels[lvKey]);
     let okRun = 0;
     let badRun = 0;
     let last = null;
 
     function pickTemplate(skip) {
       const level = state.levels[lvKey];
-      let cand = pool.filter((t) => t.levels[0] <= level);
+      let cand = mode === 'basic' ? pool : pool.filter((t) => t.levels[0] <= level);
       if (!cand.length) cand = pool;
-      // 📘 기본·응용·심화: 단계마다 다른 문제 종류 (틀의 tiers: [1]=기본, [2]=응용, [3]=심화)
-      if (mode === 'basic') {
-        const tier = Math.min(level, 3);
-        const c = pool.filter((t) => !t.tiers || t.tiers.includes(tier));
-        if (c.length) cand = c;
-      }
       // 최근에 낸 문제밖에 만들 수 없었던 틀은 이번에는 빼기
       if (skip && skip.size) {
         const c = cand.filter((t) => !skip.has(t.id));
@@ -211,8 +246,20 @@
         tplCount[x.tid] = (tplCount[x.tid] || 0) + 1;
         subCount[x.sub] = (subCount[x.sub] || 0) + 1;
       }
+      // 약점(체크한 문제·복습할 틀린 유형): 같은 틀보다 '비슷한 다른 틀'을 더 자주 낸다
+      const weak = [];
+      for (const x of Object.values(state.checked || {})) weak.push(x.tid);
+      for (const x of Object.values(state.review || {})) weak.push(x.tid);
+      const weakT = [...new Set(weak)].map((id) => M5.templates.find((t) => t.id === id)).filter((t) => t && t.unit === scope.unit && (!scope.sub || t.sub === scope.sub));
+      const weakSubs = new Set(weakT.map((t) => t.sub));
       const weights = group.map((t) => {
         let w = 1 / (1 + (tplCount[t.id] || 0));
+        if (weakT.length) {
+          let r = 0, self = false;
+          for (const k of weakT) { if (k.id === t.id) self = true; else if (k.sub === t.sub) r = Math.max(r, M5.relatedness(k, t)); }
+          w *= 1 + 2.5 * r + (self ? 0.3 : 0);
+          if (!scope.sub && weakSubs.has(t.sub)) w *= 1.5;
+        }
         if (!scope.sub) w *= 1 / (1 + (subCount[t.sub] || 0) / 4);
         if (t.weak && t.weak.length) w *= 1.5;
         // 약점 자동 갱신 (기획서 7번): 이 아이가 자주 틀린 유형일수록 조금 더 자주 (최대 1.5배)
@@ -239,7 +286,7 @@
         // 최근 50문제와 같은 문제만 나오는 틀(문장 종류가 적은 O/X 등)이면 다른 틀로 바꿔 본다
         for (let i = 0; i < 6; i++) {
           const tpl = pickTemplate(skip);
-          const q = makeProblem(tpl, probLevel(), rng, avoid);
+          const q = makeProblem(tpl, probLevel(tpl), rng, avoid);
           if (!p || !q.repeat) p = q;
           if (!q.repeat) break;
           skip.add(tpl.id);
@@ -264,6 +311,7 @@
       // 처음 낸 답이 맞았는지 기록하고 난이도를 조절한다. 바뀌면 +1 / -1
       record(ok) {
         let change = 0;
+        if (mode === 'basic') return 0; // 응용+심화는 단계가 따로 없다
         if (ok) {
           okRun++; badRun = 0;
           if (okRun >= 3) {

@@ -47,14 +47,9 @@
   };
   document.addEventListener('click', (ev) => { if (ev.target.closest('#spk')) speak(sayText); });
 
-  // 학습 앱 모음(전체 메뉴)으로 돌아가는 버튼: 이 앱만 따로 설치한 창에서는 감춰요
-  const menuLink = (() => {
-    let desk = false;
-    try { desk = sessionStorage.getItem('kang-desktop-menu') === '1'; } catch (e) { /* 표시 없음 */ }
-    const solo = matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches || navigator.standalone;
-    return solo && !desk ? '' : '<a class="pill" href="../../">← 🎒 학습 앱 모음</a>';
-  })();
-  const autoBtn = () => (canSpeak ? `<button type="button" class="pill auto" data-act="auto" title="말풍선을 자동으로 읽어 줘요">${S.auto ? '🔊 읽어 주기 켜짐' : '🔇 읽어 주기 꺼짐'}</button>` : '');
+  // 학습 앱 모음으로 가는 버튼은 부모님 요청으로 뺐어요 (2026-12-23)
+  const menuLink = '';
+  const autoBtn = () => (canSpeak ? `<button type="button" class="pill auto" data-act="auto" title="말풍선을 자동으로 읽어 줘요">${S.auto ? '🔊<span class="lw"> 읽어 주기</span> 켜짐' : '🔇<span class="lw"> 읽어 주기</span> 꺼짐'}</button>` : '');
   const header = (title, back = '← 처음으로', backGo = 'home') => `<header class="bar"><button class="pill" data-go="${backGo}">${back}</button><b>${title}</b>${autoBtn()}<span class="stars">⭐ ${S.stars}</span></header>`;
 
   // ---------------------------------------------------------------- 학기 · 단원 · 판 찾기
@@ -80,7 +75,7 @@
     const a = ev.target.closest('[data-act]');
     if (a && a.dataset.act === 'auto') {
       S.auto = !S.auto; save(); hush();
-      document.querySelectorAll('[data-act="auto"]').forEach((x) => { x.textContent = S.auto ? '🔊 읽어 주기 켜짐' : '🔇 읽어 주기 꺼짐'; });
+      document.querySelectorAll('[data-act="auto"]').forEach((x) => { x.innerHTML = S.auto ? '🔊<span class="lw"> 읽어 주기</span> 켜짐' : '🔇<span class="lw"> 읽어 주기</span> 꺼짐'; });
       if (S.auto && sayText) speak(sayText);
       return;
     }

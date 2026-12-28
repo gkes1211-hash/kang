@@ -106,6 +106,7 @@
         ${nx ? `<button type="button" class="btn big primary" data-go="intro" data-st="${nx.id}">▶ 이어서 하기 · ${nx.id}단계 ${esc(nx.title)}</button>`
     : '<p class="allclear">🎉 모든 단계를 끝냈어요! 단계마다 🏆 도전에 도전해 보세요.</p>'}
       </section>
+      ${window.WordsUI ? window.WordsUI.homeBox() : ''}
       <section class="gram-box">
         <h2>🔧 문법 연습장</h2>
         <div class="gram-cards">
@@ -622,9 +623,12 @@
       case 'reset':
         if (confirm('모든 별과 기록을 지울까요?')) { store.done = {}; store.ch = {}; save(); home(); }
         break;
-      default: break;
+      default: window.WordsUI?.go(b.dataset.go, b); break;
     }
   });
+
+  // 📚 단어 공부(words-app.js)가 같이 쓰는 도우미
+  window.SB = { esc, say, show, shuffle, store, save, home, ROLES, canSpeak: () => !!synth && store.sound };
 
   home();
 
