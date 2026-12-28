@@ -36,6 +36,39 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
     if (PHONE && await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) wide.add(name.replace(/\d+$/, ''));
     if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `${name}.png`) });
   };
+  // 🧠 떠올리기 · 💪 다지기 · ✍️ 한 문장: 단원평가식 문제 (exam.js 의 renderQ). 첫 문제는 일부러 한 번 틀려요.
+  const clickText = async (sel, text) => { const els = await p.$$(sel); for (const e of els) { if ((await e.textContent()).replace(/^✓ /, '').trim() === text) { await e.click(); return true; } } throw new Error(`"${text}" 버튼이 없어요`); };
+  const exQ = () => p.evaluate(() => {
+    const id = document.querySelector('.ex-host').dataset.qid;
+    const uid = id.startsWith('e') ? null : id.split('-')[0];
+    const banks = Object.values(SCI.semesters).flatMap((x) => Object.entries(x.exam || {}));
+    const m = /^(u\d+)-note(\d+)$/.exec(id);
+    if (m) { const E = banks.find(([u]) => u === m[1])[1]; return { t: 'fill', s: E.notes[+m[2]].s }; }
+    void uid;
+    for (const [, E] of banks) { const q = E.qs.find((x) => x.id === id); if (q) return q; }
+    return null;
+  });
+  const exAnswer = async (name) => {
+    let first = true;
+    for (let n = 0; n < 12 && (await p.$('.ex-host')); n++) {
+      const qid = await p.$eval('.ex-host', (h) => h.dataset.qid);
+      const q = await exQ();
+      if (!q) throw new Error(`문제 ${qid} 를 찾지 못했어요`);
+      if (first && q.t === 'choice') { await clickText('.ex-opts .opt', q.choices[1]); first = false; }
+      if (q.t === 'choice') await clickText('.ex-opts .opt:not(:disabled)', q.choices[0]);
+      else if (q.t === 'ox') await clickText('.ex-opts .opt', q.a ? '⭕ 맞아요' : '❌ 틀려요');
+      else if (q.t === 'order') { for (const it of q.items) await clickText('.ex-opts .chip:not(.used)', it); }
+      else if (q.t === 'multi') { for (const o of q.options.slice(0, q.n)) await clickText('.ex-opts .opt', o); await p.click('.ex-ok'); }
+      else if (q.t === 'fill') { for (const w of (q.s.match(/\[(.+?)\]/g) || []).map((x) => x.slice(1, -1))) await clickText('.ex-opts .chip', w); }
+      await p.waitForSelector('.after .main');
+      await shot(`${name}${n}`);
+      await p.click('.after .main');
+      await p.waitForTimeout(80);
+      const still = await p.$('.ex-host');
+      if (still && (await p.$eval('.ex-host', (h) => h.dataset.qid)) === qid) break;
+    }
+  };
+
   const answer = async (list) => {
     for (const q of list) {
       await p.waitForSelector('.ch:not(:disabled)');
@@ -160,6 +193,8 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
           if (!(await p.$('.bar [data-go="map"], .tile[data-go="map"]'))) await p.click('.bar [data-go="home"]');
           await p.click('[data-go="map"]');
           await p.click(`.step[data-arg="${rid}"]`);
+          await p.waitForSelector('.choices.big, .ex-host');
+          if (await p.$('.ex-host')) await exAnswer(`${id}-warm`);
           await p.waitForSelector('.choices.big'); await shot(`${id}-predict`);
           await p.click('.choices.big .ch[data-i="0"]');
           const R = await p.evaluate(({ sid, rid }) => SCI.semesters[sid].rounds[rid], { sid, rid });
@@ -170,7 +205,9 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
           await p.waitForSelector('#toQuiz'); await shot(`${id}-learn`);
           await p.click('#toQuiz');
           await answer(R.quiz);
-          await p.waitForSelector('.finish');
+          await p.waitForSelector('.finish, .ex-host');
+          if (await p.$('.ex-host')) await exAnswer(`${id}-drill`);
+          await p.waitForSelector('.finish'); await shot(`${id}-finish`);
           console.log(`✓ ${id} ${R.title}`); played++;
           await p.click('.finish [data-go="home"]');
         } catch (e) {

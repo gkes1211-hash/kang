@@ -374,3 +374,13 @@ button.tc:hover { transform: translateY(-2px); }
   .today small { font-size: 13px; }
   .today .main { flex-basis: 100%; text-align: center; }
 }
+
+/* 한 판 늘리기: 떠올리기 · 다지기 · 한 문장 (2026-12-28) */
+.prog span { padding: 5px 11px; }
+.prog span.on { padding: 5px 14px; }
+.stage-intro { text-align: center; font-weight: 800; color: var(--acd); background: #e6f6f2; border-radius: 999px; padding: 6px 16px; margin: 0 auto 8px; width: fit-content; max-width: 100%; }
+.sum-box { text-align: left; background: #fffbea; border: 2px dashed #e8c95b; border-radius: 18px; padding: 12px 18px; margin: 14px auto; max-width: 560px; }
+.sum-box b { display: block; margin-bottom: 4px; }
+.sum-box p { margin: 4px 0; font-size: 18px; }
+.sum-box em { font-style: normal; font-weight: 800; color: var(--acd); background: #d7f1ec; border-radius: 6px; padding: 0 5px; }
+.finish .small { font-size: 15px; color: var(--ink-2); }

@@ -157,21 +157,72 @@
   };
 
   // ---------------------------------------------------------------- 한 판
-  const STEPS = ['🤔 예상', '🧪 해 보기', '👀 관찰', '💡 알게 된 것', '⭐ 퀴즈'];
-  const prog = (k) => `<div class="prog">${STEPS.map((n, i) => `<span class="${i < k ? 'ok' : i === k ? 'on' : ''}">${n}${i < k ? ' ✓' : ''}</span>`).join('')}</div>`;
-  let R = null; // 지금 하는 판 { id, r, u, guess, gain, newCards }
-  const roundTop = (k) => `${header(`${R.u.no}단원 · ${esc(R.r.title)}`, '✕ 그만하기')}${prog(k)}`;
+  // 한 판: 🧠 떠올리기(지난 실험 2문제) → 🤔 예상 → 🧪 해 보기 → 👀 관찰 → 💡 알게 된 것 → ⭐ 퀴즈 → 💪 다지기(단원평가식 4문제) → ✍️ 한 문장 정리
+  // 떠올리기·다지기·한 문장은 📝 단원평가 준비의 문제와 핵심 정리(data/<학기>/exam-u○.js)에서 그 판(round) 것을 꺼내 써요.
+  const STEPS = { warm: ['🧠', '떠올리기'], predict: ['🤔', '예상'], lab: ['🧪', '해 보기'], obs: ['👀', '관찰'], learn: ['💡', '알게 된 것'], quiz: ['⭐', '퀴즈'], drill: ['💪', '다지기'], sum: ['✍️', '한 문장'] };
+  const prog = (key) => {
+    const keys = R.steps; const k = keys.indexOf(key);
+    return `<div class="prog">${keys.map((s, i) => `<span class="${i < k ? 'ok' : i === k ? 'on' : ''}" title="${STEPS[s][1]}">${STEPS[s][0]}${i === k ? ` ${STEPS[s][1]}` : ''}</span>`).join('')}</div>`;
+  };
+  let R = null; // 지금 하는 판 { id, r, u, guess, gain, newCards, steps, warm, drill, notes, missed }
+  const roundTop = (key) => `${header(`${R.u.no}단원 · ${esc(R.r.title)}`, '✕ 그만하기')}${prog(key)}`;
+
+  // 떠올리기: 이 학기에서 끝낸 다른 판 중 마지막 판 하나 + 그 전 판 하나에서 1문제씩
+  const warmQs = (rid) => {
+    if (!EX) return [];
+    const done = Object.keys(SEM().rounds).filter((id) => S.done[id] && id !== rid);
+    if (!done.length) return [];
+    const last = done.includes(S.last) ? S.last : done[done.length - 1];
+    const older = shuffle(done.filter((id) => id !== last))[0];
+    return [last, older].filter(Boolean).flatMap((id) => EX.roundQs(id, 1)).slice(0, 2);
+  };
 
   views.round = (rid) => {
     const r = SEM().rounds[rid];
     if (!r) { go('map'); return; }
-    R = { id: rid, r, u: unitOf(rid), guess: -1, gain: 0, newCards: [] };
-    stagePredict();
+    R = { id: rid, r, u: unitOf(rid), guess: -1, gain: 0, newCards: [], missed: 0 };
+    R.warm = warmQs(rid);
+    R.drill = EX ? EX.roundQs(rid, 4, R.warm.map((q) => q.id)) : [];
+    R.notes = EX ? EX.roundNotes(rid, 2) : [];
+    R.steps = ['warm', 'predict', 'lab', 'obs', 'learn', 'quiz', 'drill', 'sum'].filter((k) => (k === 'warm' ? R.warm.length : k === 'drill' ? R.drill.length : k === 'sum' ? R.notes.length : true));
+    if (R.warm.length) stageWarm(); else stagePredict();
   };
+
+  // 단원평가식 문제 여러 개 (떠올리기 · 다지기 · 한 문장이 같이 써요). 틀린 문제는 오답 노트로.
+  function exSet(key, qs, intro, label, then) {
+    let k = 0;
+    $app.innerHTML = `${roundTop(key)}<p class="stage-intro">${esc(intro)}</p><div class="qnum"></div>${bubble(intro)}<div class="ex-host"></div>`;
+    const host = $app.querySelector('.ex-host');
+    const next = () => {
+      if (k >= qs.length) { then(); return; }
+      const q = qs[k++];
+      $app.querySelector('.qnum').innerHTML = `${label(q)} ${k} / ${qs.length}${EX.qTag(q) ? ` · ${EX.qTag(q)}` : ''}`;
+      host.dataset.qid = q.id;
+      EX.renderQ(host, q, 'practice', (res) => {
+        R.gain += res.first ? 2 : 1;
+        if (!res.first) { R.missed++; if (!String(q.id).includes('-note')) EX.markWrong(q); }
+        next();
+      }, k === qs.length ? (then === finishRound ? '결과 보기 ▶' : '다음 단계 ▶') : '다음 ▶', true);
+    };
+    next();
+  }
+
+  function stageWarm() {
+    const t = (q) => (SEM().rounds[q.round] ? SEM().rounds[q.round].title : '');
+    exSet('warm', R.warm, '시작하기 전에! 지난 실험, 기억나?', (q) => `🧠 지난 실험 「${esc(t(q))}」`, stagePredict);
+  }
+  function stageDrill() {
+    if (!R.drill.length) { stageSum(); return; }
+    exSet('drill', R.drill, '이번엔 단원평가에 나오는 모양으로 풀어 봐!', () => '💪 다지기', stageSum);
+  }
+  function stageSum() {
+    if (!R.notes.length) { finishRound(); return; }
+    exSet('sum', R.notes, '오늘 알게 된 것을 한 문장으로 정리해 봐.', () => '✍️ 한 문장', finishRound);
+  }
 
   function stagePredict() {
     const P = R.r.predict;
-    $app.innerHTML = `${roundTop(0)}${bubble(P.say)}
+    $app.innerHTML = `${roundTop('predict')}${bubble(P.say)}
       <div class="choices big">${P.choices.map((c, i) => `<button type="button" class="ch pch" data-i="${i}"><span class="em">${c[0]}</span>${esc(c[1])}</button>`).join('')}</div>
       <p class="hint">틀려도 괜찮아요! 직접 해 보면서 확인할 거예요.</p>`;
     say(P.say);
@@ -186,7 +237,7 @@
 
   function stageLab() {
     const my = alive;
-    $app.innerHTML = `${roundTop(1)}${bubble('')}
+    $app.innerHTML = `${roundTop('lab')}${bubble('')}
       <div class="lab"><div class="benchcol"><div class="bench"></div><div class="ctrls"></div></div><div class="side"></div></div>`;
     const ctrls = $app.querySelector('.ctrls');
     const api = {
@@ -212,7 +263,7 @@
   function stageObserve() {
     const list = R.r.observe;
     let k = 0;
-    $app.innerHTML = `${roundTop(2)}${bubble('')}<div class="qhost"></div>`;
+    $app.innerHTML = `${roundTop('obs')}${bubble('')}<div class="qhost"></div>`;
     const host = $app.querySelector('.qhost');
     const next = () => {
       if (k >= list.length) { stageLearn(); return; }
@@ -231,7 +282,7 @@
     L.cards.forEach((id) => { S.cards[id] = true; });
     save();
     const C = SEM().cards;
-    $app.innerHTML = `${roundTop(3)}
+    $app.innerHTML = `${roundTop('learn')}
       <div class="learn">
         <div>
           ${bubble(ok ? L.right : L.wrong)}
@@ -253,13 +304,13 @@
   function stageQuiz() {
     const list = R.r.quiz;
     let k = 0;
-    $app.innerHTML = `${roundTop(4)}<div class="qnum"></div>${bubble('')}<div class="qhost"></div>`;
+    $app.innerHTML = `${roundTop('quiz')}<div class="qnum"></div>${bubble('')}<div class="qhost"></div>`;
     const host = $app.querySelector('.qhost');
     const next = () => {
-      if (k >= list.length) { finishRound(); return; }
+      if (k >= list.length) { stageDrill(); return; }
       $app.querySelector('.qnum').textContent = `퀴즈 ${k + 1} / ${list.length}`;
       const item = list[k++];
-      ask(host, item, (g) => { R.gain += g; next(); }, { last: k === list.length ? '끝! 결과 보기 ▶' : '다음 퀴즈 ▶' });
+      ask(host, item, (g) => { R.gain += g; next(); }, { last: k === list.length ? (R.drill.length ? '💪 다지기로 ▶' : '끝! 결과 보기 ▶') : '다음 퀴즈 ▶' });
     };
     next();
   }
@@ -278,6 +329,8 @@
         <div class="big">🏆</div>
         <h2>${esc(R.r.title)} 실험을 마쳤어요!</h2>
         <p class="gain">이번 판에서 ⭐ ${R.gain}개를 모았어요</p>
+        ${R.notes.length ? `<div class="sum-box"><b>✍️ 오늘의 한 문장</b>${R.notes.map((q) => `<p>${esc(q.s).replace(/\[(.+?)\]/g, '<em>$1</em>')}</p>`).join('')}</div>` : ''}
+        ${R.missed ? `<p class="small">📒 헷갈린 문제 ${R.missed}개는 오답 노트에 모아 뒀어요. 내일 다시 나와요.</p>` : ''}
         ${R.newCards.length ? `<p>새 용어 카드: ${R.newCards.map((id) => `<b>${SEM().cards[id].em} ${esc(SEM().cards[id].name)}</b>`).join(', ')}</p>` : ''}
         ${openWrap ? `<p class="unlock">🏅 ${u.no}단원 마무리가 열렸어요! 한눈에 정리하고 확인 문제를 풀어 봐요.</p>` : ''}
         <div class="row center">
