@@ -107,8 +107,8 @@
     const met = metCount();
     const due = ADV.dueCount();
     // 2026-12-29 부모님 요청: 조각보 대신 "오늘의 여정"이 메인, 시대별 모험은 아래에 같은 크기 버튼으로.
-    // 오늘의 여정을 끝내야 시대별 모험이 열려요 (그 전에는 눌러도 안내만 나와요).
-    const open = JR.doneToday();
+    // 시대별 모험은 언제나 열려 있어요 (부모님: 잠글 필요는 없음). 안내 글만 오늘의 여정을 먼저 하라고 해요.
+    const open = true; const fin = JR.doneToday();
     const tiles = H.eras.map((e) => {
       const list = ADV.eraAdv(e.id);
       const done = list.filter((a) => S.adv[a.id]).length;
@@ -130,7 +130,7 @@
       ${due ? `<button class="q-review" data-go="advReview">🧠 기억 퀴즈 ${due}개가 찾아왔어요 <b>풀러 가기</b></button>` : ''}
       ${JR.homeCard()}
       <section class="t-eras">
-        <div class="t-eh"><b>🧩 시대별 모험</b><span>${open ? '더 하고 싶으면 시대를 골라요. 여정 순서는 그대로예요' : '🔒 오늘의 여정을 끝내면 열려요'}</span></div>
+        <div class="t-eh"><b>🧩 시대별 모험</b><span>${fin ? '더 하고 싶으면 시대를 골라요. 여정 순서는 그대로예요' : '오늘의 여정을 먼저 하고, 더 하고 싶으면 시대를 골라요'}</span></div>
         <div class="era-grid">${tiles}</div>
         <button class="q-all${open ? '' : ' locked'}" ${open ? 'data-go="advList"' : 'data-lock="1"'}>🎮 모든 모험 한 줄로 보기 (${advDone()} / ${H.adventures.length})</button>
       </section>
