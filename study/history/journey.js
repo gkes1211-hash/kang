@@ -91,7 +91,7 @@ H.makeJourney = (api) => {
       const list = cycleList();
       return `<section class="jr jr-test"><div class="jr-top"><b>📝 ${j.no}회째 · 탐험 시험</b><span>약 5분</span></div>
         <p class="jr-tx">${j.checked ? '시험 끝! 보고서를 받았어요. 다음에는 새 1회 여정이 시작돼요 👋' : `1~${ROUNDS}회에 다녀온 모험 ${list.length}편에서 10문제가 나와요`}</p>
-        ${j.checked ? ADV.resumeCard().replace('class="resume"', 'class="resume more"') : '<button class="jr-go" data-go="weekTest">시험 보기 ▶</button>'}${stampStrip()}</section>`;
+        ${j.checked ? '<div class="jr-fin">시험 끝! 더 하고 싶으면 아래 시대별 모험에서 골라요 👇</div>' : '<button class="jr-go" data-go="weekTest">시험 보기 ▶</button>'}${stampStrip()}</section>`;
     }
     const row = (id, i) => {
       const A = byId[id]; const done = j.done.includes(id);
@@ -104,7 +104,7 @@ H.makeJourney = (api) => {
     const btn = warm.length ? '<button class="jr-go" data-go="jWarm">여정 출발 ▶</button>'
       : st.kind === 'adv' ? `<button class="jr-go" data-go="adv" data-arg="${st.A.id}">${st.n ? '다음 모험 ▶' : '여정 출발 ▶'}</button>`
       : st.kind === 'check' ? '<button class="jr-go" data-go="jCheck">여정 끝 확인 ▶</button>'
-        : `<div class="jr-fin">${j.no}회 여정 끝! 다음에 또 만나요 👋</div>${ADV.resumeCard().replace('class="resume"', 'class="resume more"')}`;
+        : `<div class="jr-fin">${j.no}회 여정 끝! 🎉<br><small>더 하고 싶으면 아래 시대별 모험에서 골라요 👇</small></div>`;
     return `<section class="jr"><div class="jr-top"><b>🧭 ${j.no}회 여정</b><span>약 12분</span></div>
       <ol>${warmRow}${j.ids.map(row).join('')}${checkRow}</ol>${btn}${stampStrip()}</section>`;
   };
@@ -313,5 +313,7 @@ H.makeJourney = (api) => {
       <div class="nav2"><button class="main" data-go="home">처음으로</button></div>`;
   }
 
-  return { views, homeCard, flowNext, onAdvDone, today };
+  // 오늘 할 회를 끝냈는지 (끝내면 처음 화면의 시대별 모험이 열려요)
+  const doneToday = () => !!today().checked;
+  return { views, homeCard, flowNext, onAdvDone, today, inToday, doneToday };
 };

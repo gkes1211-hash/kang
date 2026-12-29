@@ -106,28 +106,36 @@
     const m = S.explorer;
     const met = metCount();
     const due = ADV.dueCount();
-    const patches = H.eras.map((e, i) => {
+    // 2026-12-29 부모님 요청: 조각보 대신 "오늘의 여정"이 메인, 시대별 모험은 아래에 같은 크기 버튼으로.
+    // 오늘의 여정을 끝내야 시대별 모험이 열려요 (그 전에는 눌러도 안내만 나와요).
+    const open = JR.doneToday();
+    const tiles = H.eras.map((e) => {
       const list = ADV.eraAdv(e.id);
       const done = list.filter((a) => S.adv[a.id]).length;
-      const now = S.lastEra === e.id && done < list.length;
-      return `<button class="patch p${i}${now ? ' now' : ''}" data-go="era" data-arg="${e.id}" style="${cloth(e)}" aria-label="${esc(e.name)}: 모험 ${list.length}편 중 ${done}편 끝냄">
-        ${now ? '<span class="needle">🪡 하는 중</span>' : ''}<span class="pe" aria-hidden="true">${e.emoji}</span>
+      const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+      return `<button class="era-t${open ? '' : ' locked'}" ${open ? `data-go="era" data-arg="${e.id}"` : 'data-lock="1"'} style="${cloth(e)}" aria-label="${esc(e.name)}: 모험 ${list.length}편 중 ${done}편 끝냄">
+        <span class="pe" aria-hidden="true">${e.emoji}</span>
         <span class="nm">${esc(eraShort(e))}</span><span class="yr">${esc(spanShort(e))}</span>
-        ${stitches(list, list.length && done === list.length)}</button>`;
+        <span class="era-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
+        <span class="cnt">${done === list.length && list.length ? '🏅 ' : ''}모험 ${done} / ${list.length}</span></button>`;
     }).join('');
-    $app.innerHTML = `<div class="q-home"><div class="q-side">${menuLink}
-      <div class="q-who"><button class="q-me" data-go="advSetup">${m ? `<span class="av">${esc(m.av)}</span><b>${esc(m.name)} 대원</b><span>${lv.n}단계 ${esc(lv.name)}</span>` : '<span class="av">🧭</span><b>탐험대원 등록하기</b>'}</button><span class="q-st">⭐ ${S.stars}</span></div>
-      <h1 class="q-title">어느 시대로<br>떠날까?</h1>
+    $app.innerHTML = `<div class="t-home">${menuLink}
+      <div class="t-top"><div class="q-who"><button class="q-me" data-go="advSetup">${m ? `<span class="av">${esc(m.av)}</span><b>${esc(m.name)} 대원</b><span>${lv.n}단계 ${esc(lv.name)}</span>` : '<span class="av">🧭</span><b>탐험대원 등록하기</b>'}</button><span class="q-st">⭐ ${S.stars}</span></div>
+        <div class="q-tags">
+          <button data-go="book"><span>🗂️</span>인물 도감 <em>${met}/${H.people.length}</em></button>
+          <button data-go="trainPick"><span>🚂</span>연표 기차</button>
+          <button id="qz"${due ? ' data-go="advReview"' : ''}><span>🧠</span>기억 퀴즈 <em>${due}</em></button>
+        </div></div>
+      <h1 class="t-title">오늘의 여정을 떠나요!</h1>
       ${due ? `<button class="q-review" data-go="advReview">🧠 기억 퀴즈 ${due}개가 찾아왔어요 <b>풀러 가기</b></button>` : ''}
-      ${JR.homeCard()}</div>
-      <div class="quilt">${patches}</div>
-      <div class="q-foot"><div class="q-tags">
-        <button data-go="book"><span>🗂️</span>인물 도감 <em>${met}/${H.people.length}</em></button>
-        <button data-go="trainPick"><span>🚂</span>연표 기차</button>
-        <button id="qz"${due ? ' data-go="advReview"' : ''}><span>🧠</span>기억 퀴즈 <em>${due}</em></button>
-      </div>
-      <button class="q-all" data-go="advList">🎮 모든 모험 한 줄로 보기 (${advDone()} / ${H.adventures.length})</button>
-      <p class="note">기록은 이 기기에만 저장돼요. 🔊 버튼은 기기에 한국어 목소리가 있어야 소리가 나요.</p></div></div>`;
+      ${JR.homeCard()}
+      <section class="t-eras">
+        <div class="t-eh"><b>🧩 시대별 모험</b><span>${open ? '더 하고 싶으면 시대를 골라요. 여정 순서는 그대로예요' : '🔒 오늘의 여정을 끝내면 열려요'}</span></div>
+        <div class="era-grid">${tiles}</div>
+        <button class="q-all${open ? '' : ' locked'}" ${open ? 'data-go="advList"' : 'data-lock="1"'}>🎮 모든 모험 한 줄로 보기 (${advDone()} / ${H.adventures.length})</button>
+      </section>
+      <p class="note">기록은 이 기기에만 저장돼요. 🔊 버튼은 기기에 한국어 목소리가 있어야 소리가 나요.</p></div>`;
+    $app.querySelectorAll('[data-lock]').forEach((el) => { el.onclick = () => toast('🧭 오늘의 여정을 먼저 끝내면 열려요!'); });
     if (!due) document.getElementById('qz').onclick = () => toast('🧠 아직 기억 퀴즈가 없어요. 모험을 하면 3일 뒤에 찾아와요!');
   };
 
@@ -727,7 +735,7 @@
   if (H.rulerViews) Object.assign(views, H.rulerViews(rulerApi));
 
   // 🎮 역사 속으로 (adventure.js)
-  const ADV = H.makeAdventure({ S, save, addStars, toast, esc, gloss, speak, hush, canSpeak, header, go, $app, personById, eraTag, afterAdventure, onAdvDone: (A) => JR.onAdvDone(A) });
+  const ADV = H.makeAdventure({ S, save, addStars, toast, esc, gloss, speak, hush, canSpeak, header, go, $app, personById, eraTag, afterAdventure, onAdvDone: (A) => JR.onAdvDone(A), inJourney: (A) => JR.inToday(A) });
   const JR = H.makeJourney({ S, save, addStars, esc, gloss, header, go, $app, personById, ADV });
   Object.assign(views, JR.views);
   Object.assign(views, ADV.views);
