@@ -3,6 +3,7 @@
 //   node study/history/tests/play-journey.js            (노트북 1366×800)
 //   node study/history/tests/play-journey.js --phone    (핸드폰 390×844)
 //   --shots <폴더>  화면 사진 저장 · --n <횟수>  여정 몇 번 할지 (기본 3)
+//   --seed-end  끝낸 모험 3편을 맨 뒤(대한민국)에서 골라, 고조선 첫 모험부터 해 봐요
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
@@ -10,6 +11,7 @@ const { chromium } = require('playwright');
 const args = process.argv.slice(2);
 const phone = args.includes('--phone');
 const shotDir = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null;
+const seedEnd = args.includes('--seed-end');
 const times = args.includes('--n') ? Number(args[args.indexOf('--n') + 1]) : 3;
 const url = `file://${path.resolve(__dirname, '..', 'index.html')}`;
 
@@ -44,16 +46,16 @@ const url = `file://${path.resolve(__dirname, '..', 'index.html')}`;
 
   // 끝낸 모험 3편이 있는 대원으로 시작 (그래야 🧠 떠올리기가 나와요)
   await p.goto(url);
-  await p.evaluate(() => {
+  await p.evaluate((seedEnd) => {
     const d = new Date(); const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const ids = H.adventures.slice(0, 3).map((a) => a.id);
+    const ids = (seedEnd ? H.adventures.slice(-3) : H.adventures.slice(0, 3)).map((a) => a.id);
     const S = { stars: 20, people: {}, stories: {}, trains: 0, best: {}, last: '', adv: {}, explorer: { name: '하늘', av: '🧒' }, line: [], kings: {}, autoRead: false };
     ids.forEach((id) => { S.adv[id] = { stars: 3, done: day, step: 0, next: '2999-01-01' }; });
     S.line = ids.map((id) => H.adventures.find((a) => a.id === id).event);
     S.journey = { day: '2000-01-01', no: 1, ids: ids.slice(0, 2), done: ids.slice(0, 2), checked: true, prev: [] };
     S.cycle = { n: 1, advs: ids.slice(0, 2), marks: [] };
     localStorage.setItem('history5-v1', JSON.stringify(S));
-  });
+  }, seedEnd);
 
   const quiz = async (name) => {
     for (let k = 0; k < 12; k++) {
