@@ -799,3 +799,29 @@ body.jjok button:focus-visible { outline-color: var(--hwang); }
 .rp-list li.again { border-color: #f2c4bf; }
 .rp-list li.again .m { color: #c0392b; }
 .rp-note { text-align: center; font-weight: 700; margin: 12px 0 0; }
+
+/* 📋 사건 카드 채우기 (모험 바로 뒤, 2026-12-29) */
+.cf { max-width: 760px; margin: 0 auto 12px; }
+.cf-top { display: flex; align-items: center; gap: 10px; border-bottom: 2px dashed var(--line); padding-bottom: 10px; margin-bottom: 6px; }
+.cf-top .em { font-size: 34px; }
+.cf-top b { font-size: 21px; }
+.cf-rows { list-style: none; margin: 0; padding: 0; }
+.cf-rows li { display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: baseline; padding: 10px 8px; border-radius: 12px; font-size: 18px; line-height: 1.8; }
+.cf-rows li b { color: var(--ink-2); font-size: 16px; white-space: nowrap; }
+.cf-rows li.cf-now { background: var(--paper-2); }
+.cf-blank { display: inline-block; min-width: 72px; text-align: center; border-bottom: 3px solid var(--line); border-radius: 6px; padding: 0 6px; margin: 0 2px; color: var(--ink-2); line-height: 1.5; }
+.cf-blank.now { border-color: var(--accent); background: #fff4d6; animation: cf-pulse 1.2s ease-in-out infinite; }
+.cf-blank.got { border-color: var(--good); background: var(--good-soft); color: var(--good); font-weight: 800; }
+@keyframes cf-pulse { 50% { box-shadow: 0 0 0 4px rgba(194,112,31,.18); } }
+.cf-ask { text-align: center; font-weight: 800; font-size: 18px; margin: 6px 0 10px; }
+.cf-chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 760px; margin: 0 auto; }
+.cf-chips .chip { font: inherit; font-size: 18px; font-weight: 700; padding: 12px 18px; border-radius: 999px; border: 2px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; box-shadow: 0 3px 0 var(--line); }
+.cf-chips .chip:hover { border-color: var(--accent); }
+.cf-chips .chip.no { background: var(--bad-soft); border-color: #f3c1a5; color: var(--bad); opacity: .7; }
+@media (max-width: 600px) {
+  .cf-rows li { grid-template-columns: 1fr; gap: 2px; padding: 8px 6px; font-size: 17px; }
+  .prog { font-size: 12.5px; gap: 4px; }
+  .prog span { padding: 4px 9px; }
+}
+@media (prefers-reduced-motion: reduce) { .cf-blank.now { animation: none; } }
+.stamp-page { overflow: hidden; } /* 도장이 커졌다 작아질 때 화면이 잠깐 옆으로 넘치지 않게 */
