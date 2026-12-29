@@ -759,3 +759,11 @@ details.orig summary { cursor: pointer; font-weight: 700; }
 .wtag.due { background: #fff3cc; color: var(--hint-ink); }
 .wtag.retry { background: var(--good-soft); color: var(--good); }
 .linkb { background: none; border: 0; padding: 0; color: var(--accent-ink); text-decoration: underline; font-size: 14px; }
+
+/* 📌 체크한 문제 */
+.chkgo { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; margin: 14px 0 4px; padding: 14px 18px; background: #fff6e0; border: 2px solid #f1c76b; border-radius: 16px; color: #6b4a00; cursor: pointer; }
+.chkgo:hover { border-color: #d9a320; }
+.chkgo .e { font-size: 26px; }
+.chkgo b { display: block; font-size: 18px; }
+.chkgo .small { display: block; margin-top: 2px; color: #7a5a10; }
+.btn.chkb.on { background: #fff6e0; border-color: #f1c76b; color: #6b4a00; font-weight: 700; }
