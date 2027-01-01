@@ -1,24 +1,69 @@
 // 코딩 방탈출 · 블록 계산 (화면과 상관없는 순수 계산이라 tests/run.js 에서도 그대로 써요)
-// 블록: { t: 'R' } 같은 한 칸짜리, 또는 반복 { t: 'LOOP', n: 3, body: [ {t:'R'}, ... ] }
 (function (root) {
   const MOVE = { R: [0, 1], L: [0, -1], U: [-1, 0], D: [1, 0] };
 
-  // 블록 개수: 반복 블록 1개 + 그 안에 든 블록 수
-  const count = (prog) => prog.reduce((a, b) => a + (b.t === 'LOOP' ? 1 + b.body.length : 1), 0);
+  // 블록: { t: 'R' } 같은 한 칸짜리, 반복 { t: 'LOOP', n: 3, body: [...] },
+  //       문까지 반복 { t: 'UNTIL', body: [...] } (반디가 문 칸에 서 있으면 멈춰요. 한 바퀴를 시작하기 전에만 봐요)
+  // 반복 안에 반복을 넣을 수 있어요 (3~6학년 문제).
+  const isLoop = (b) => b.t === 'LOOP' || b.t === 'UNTIL';
+  // 블록 개수: 반복 블록 1개 + 그 안에 든 블록 수 (겹쳐도 모두 세요)
+  const count = (prog) => prog.reduce((a, b) => a + 1 + (b.body ? count(b.body) : 0), 0);
+  const LIMIT = 200; // 문까지 반복이 끝나지 않을 때 멈추는 걸음 수
 
-  // 반복을 풀어서 실제로 하는 일을 차례대로
-  const expand = (prog) => {
-    const out = [];
-    prog.forEach((b) => {
-      if (b.t === 'LOOP') { for (let k = 0; k < (b.n || 0); k++) b.body.forEach((x) => out.push(x.t)); }
-      else out.push(b.t);
+  // 반복을 풀어서 실제로 하는 일을 차례대로. grid 를 주면 문까지 반복도 풀 수 있어요.
+  // 돌려주는 것: 하는 일 목록 (그리고 .long = 너무 오래 돌았음, .ends = 맨 바깥 반복의 한 바퀴가 끝난 곳)
+  // 격자 없이 숫자 반복만 풀 때 (검사에서 아주 많이 불러서 빠르게)
+  const flat = (list, out) => {
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      if (b.t === 'LOOP') { for (let k = 0; k < (b.n || 0) && out.length < LIMIT; k++) flat(b.body, out); } else if (b.t === 'UNTIL') out.long = true;
+      else if (out.length < LIMIT) out.push(b.t); else out.long = true;
+    }
+    return out;
+  };
+  const expand = (prog, grid) => {
+    if (!grid) { const o = []; o.long = false; o.ends = []; flat(prog, o); if (o.length >= LIMIT) o.long = true; return o; }
+    const out = []; out.long = false; out.ends = [];
+    let r = grid ? grid.start[0] : 0; let c = grid ? grid.start[1] : 0;
+    const atDoor = () => !!(grid && grid.door && grid.door[0] === r && grid.door[1] === c);
+    const STOP = {};
+    const push = (t) => {
+      if (out.length >= LIMIT) { out.long = true; throw STOP; }
+      out.push(t);
+      if (MOVE[t]) { r += MOVE[t][0]; c += MOVE[t][1]; }
+    };
+    const exec = (list, top) => list.forEach((b, bi) => {
+      if (b.t === 'LOOP') {
+        for (let k = 0; k < (b.n || 0); k++) { exec(b.body, false); if (top) out.ends.push({ k: k + 1, at: [r, c], i: out.length, b: bi }); }
+      } else if (b.t === 'UNTIL') {
+        let k = 0;
+        while (!atDoor()) {
+          if (!grid) { out.long = true; throw STOP; }
+          const before = out.length;
+          exec(b.body, false); k++;
+          if (top) out.ends.push({ k, at: [r, c], i: out.length, b: bi });
+          if (out.length === before) { out.long = true; throw STOP; }
+        }
+      } else push(b.t);
     });
+    try { exec(prog, true); } catch (e) { if (e !== STOP) throw e; }
     return out;
   };
 
   const key = (r, c) => r + ',' + c;
-  const hasLoop = (prog) => prog.some((b) => b.t === 'LOOP');
-  const clone = (prog) => prog.map((b) => (b.t === 'LOOP' ? { t: 'LOOP', n: b.n, body: b.body.map((x) => ({ t: x.t })) } : { t: b.t }));
+  const hasLoop = (prog) => prog.some(isLoop);
+  const hasUntil = (prog) => prog.some((b) => b.t === 'UNTIL' || (b.body && hasUntil(b.body)));
+  const depth = (prog) => prog.reduce((a, b) => Math.max(a, b.body ? 1 + depth(b.body) : 0), 0);
+  const clone = (prog) => JSON.parse(JSON.stringify(prog));
+  // 길(경로 '0.1.2')로 블록 찾기
+  const at = (prog, path) => { const ks = String(path).split('.').map(Number); let list = prog; let x = null; ks.forEach((k, i) => { x = list[k]; if (i < ks.length - 1) list = x.body; }); return x; };
+  // 잘 실행했는지 한 번에: 풀고(expand) 움직여 봐요(simulate)
+  const runOn = (grid, prog) => {
+    const acts = expand(prog, grid);
+    const res = simulate(grid, acts);
+    if (acts.long && (res.ok || res.stepNo >= acts.length)) return { ...res, ok: false, why: 'long' };
+    return res;
+  };
 
   // 격자 위에서 반디를 움직여 본다
   // grid: { rows, cols, start:[r,c], door:[r,c] 또는 없음, walls:['r,c'], toys:['r,c'], order: true 면 toys 순서대로 주워야 해요, faces:{'r,c': 그림} }
@@ -62,7 +107,7 @@
     return out;
   };
 
-  const Engine = { MOVE, count, expand, simulate, pathOf, wallsExcept, key, hasLoop, clone };
+  const Engine = { MOVE, isLoop, count, expand, simulate, runOn, pathOf, wallsExcept, key, hasLoop, hasUntil, depth, clone, at };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(typeof window !== 'undefined' ? window : globalThis);
