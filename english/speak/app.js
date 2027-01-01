@@ -20,7 +20,7 @@
 
   // ---------- 기록 ----------
   function load() {
-    const base = { w: {}, known: {}, mine: [], fr: {}, story: {}, sit: {}, talk: {}, said: 0, days: [], rate: 1, plan: null };
+    const base = { w: {}, known: {}, mine: [], fr: {}, story: {}, sit: {}, talk: {}, said: 0, wrote: 0, days: [], rate: 1, plan: null };
     try { return { ...base, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return base; }
   }
   const store = load();
@@ -629,8 +629,11 @@
   // 1번째: 질문 듣고 → 오늘 내 답 고르기 → 영어 보고 말하기 / 2번째: 영어 안 보고 한국어만 보고 대답하기
   function talkCard(c, head) {
     const tk = TALKS.find((x) => x.id === c.id);
-    const picks = [];
-    const ans = (i) => { const q = tk.qs[i], o = q.opts[picks[i]]; let ko = q.ko.replace('{}', o.ko); if (!/[.?!]$/.test(ko)) ko += '.'; return { en: q.en.replace('{}', o.en), enHtml: esc(q.en).replace('{}', `<mark>${esc(o.en)}</mark>`), ko }; };
+    const picks = [], mine = []; // mine[i]: 직접 쓴 영어 대답
+    let writing = null, draft = '', fixes = null, fixOnline = true, fixWhy = '', ticket = 0;
+    const ans = (i) => {
+      if (mine[i]) return { en: mine[i], enHtml: esc(mine[i]), ko: '', mine: true };
+      const q = tk.qs[i], o = q.opts[picks[i]]; let ko = q.ko.replace('{}', o.ko); if (!/[.?!]$/.test(ko)) ko += '.'; return { en: q.en.replace('{}', o.en), enHtml: esc(q.en).replace('{}', `<mark>${esc(o.en)}</mark>`), ko }; };
     const them = (q) => `<div class="bub them">${waveHtml()}<div class="reveal" hidden><p class="en" style="margin:2px 0">${esc(q.ask)}</p><p class="small muted" style="margin:0">${esc(q.askKo)}</p></div>
       <div class="acts"><button data-act="kplay">🔊 다시 듣기</button><button data-act="kshow">글자 보기</button></div></div>`;
     let k = 0, round = 1;
@@ -638,22 +641,98 @@
     const draw = () => {
       const q = tk.qs[k];
       const h = head.replace(/<span>[^<]*<\/span><\/div>$/, `<span>${esc(label())}</span></div>`);
-      if (round === 1 && picks[k] == null) {
+      if (round === 1 && writing === k) {
+        const eg = q.en.replace('{}', q.opts[0].en);
+        show(`${h}<span class="tag me">💬 ${esc(tk.title)} · 직접 쓰기</span>${them(q)}
+          <div class="ask"><b>✍️ 내 대답을 영어로 써요</b>
+            <p class="small muted" style="margin:0 0 8px">예: <span class="en">${esc(eg)}</span></p>
+            <textarea id="kt" class="field write" rows="3" maxlength="300" autocapitalize="sentences" autocomplete="off" spellcheck="false" placeholder="영어로 써 보세요" aria-label="영어 대답 쓰기">${esc(draft)}</textarea>
+            <div id="kko"></div>
+            <div class="row2" style="margin-top:10px"><button class="btn" data-act="kback">← 고르기로</button><button class="btn pri" data-act="kcheck">✏️ 고치기</button></div>
+            <div id="kfix"></div></div>
+          <p class="note">✏️ 고치기를 누르면 쓴 문장이 무료 문법 검사(LanguageTool) 서버로 가요. 이름·전화번호 같은 건 쓰지 마세요.</p>`);
+        const ta = $('#kt');
+        ta.addEventListener('input', () => { draft = ta.value; fixes = null; ticket++; $('#kfix').innerHTML = ''; $('#kko').innerHTML = ''; });
+        if (fixes) drawFix();
+        return;
+      }
+      if (round === 1 && picks[k] == null && !mine[k]) {
         show(`${h}<span class="tag me">💬 ${esc(tk.title)}</span>${them(q)}
-          <div class="ask"><b>오늘 내 답은?</b><div class="opts">${q.opts.map((o, oi) => `<button class="opt" data-act="kpick" data-o="${oi}">${esc(o.ko)}</button>`).join('')}</div></div>`);
+          <div class="ask"><b>오늘 내 답은?</b><div class="opts">${q.opts.map((o, oi) => `<button class="opt" data-act="kpick" data-o="${oi}">${esc(o.ko)}</button>`).join('')}</div>
+          <button class="opt write-btn" data-act="kwrite">✍️ 고를 게 없으면 직접 쓰기</button></div>`);
         say(q.ask);
       } else {
         const a = ans(k);
         show(`${h}<span class="tag me">💬 ${esc(tk.title)}${round === 2 ? ' · 영어 안 보고' : ''}</span>${them(q)}
           <div class="turn"><small class="muted">내 대답: 영어로 말해요</small>
-            ${round === 1 ? `<p class="en" style="font-size:21px;margin:4px 0">${a.enHtml}</p><p class="small muted" style="margin:0">${esc(a.ko)}</p>`
-              : `<p class="kobig">${esc(a.ko)}</p><p class="en" id="kans" hidden style="font-size:19px;margin:4px 0">${esc(a.en)}</p>`}
+            ${round === 1 ? `<p class="en" style="font-size:21px;margin:4px 0">${a.enHtml}</p>${a.mine ? '<p class="small muted" style="margin:0">✍️ 내가 쓴 문장</p>' : `<p class="small muted" style="margin:0">${esc(a.ko)}</p>`}`
+              : `<p class="kobig">${a.mine ? `✍️ 내가 쓴 대답을 떠올려 말해요<br><small class="muted">첫 낱말: <span class="en">${esc(a.en.split(/\s+/)[0])}</span> …</small>` : esc(a.ko)}</p><p class="en" id="kans" hidden style="font-size:19px;margin:4px 0">${esc(a.en)}</p>`}
             <div class="center"><button class="mic sm" data-act="kmic" aria-label="말하기" ${Speech.canListen ? '' : 'hidden'}>🎙</button><p class="note mic-state"></p></div>
             <div id="res"></div></div>
           ${micNote()}
-          <div class="row2"><button class="btn" data-act="kans">${round === 1 ? '▶ 내 대답 듣기' : '💡 영어 보기'}</button><button class="btn pri" data-act="knext">${k + 1 < tk.qs.length ? '다음 질문' : round === 1 ? '한 번 더 (영어 안 보고)' : '다 했어요'}</button></div>`);
+          <div class="row2"><button class="btn" data-act="kans">${round === 1 ? '▶ 내 대답 듣기' : '💡 영어 보기'}</button><button class="btn pri" data-act="knext">${k + 1 < tk.qs.length ? '다음 질문' : round === 1 ? '한 번 더 (영어 안 보고)' : '다 했어요'}</button></div>
+          ${round === 1 ? '<p class="center"><button class="link" data-act="kre">다른 답 고르기 · 직접 쓰기</button></p>' : ''}`);
         if (round === 2 || picks[k] != null) say(q.ask);
       }
+    };
+    // ✍️ 고치기 결과 그리기
+    function drawFix() {
+      const box = $('#kfix');
+      if (!box) return;
+      const note = fixOnline ? '' : `<p class="note">${fixWhy === 'busy' ? '문법 검사가 잠깐 바빠요. 폰에서 간단한 것만 봤어요 (잠시 뒤 다시 ✏️)' : '인터넷 검사가 안 돼서 폰에서 간단한 것만 봤어요'}</p>`;
+      if (!fixes.length) {
+        box.innerHTML = `<div class="heard good"><small>${fixOnline ? '검사에서 찾은 틀린 곳이 없어요' : '간단 검사에서 찾은 곳이 없어요'}</small><p class="en">${esc(draft.trim())}</p><b class="goodmsg">✅ 좋아요!</b></div>${note}<p class="note">무료 검사라 시제(어제 → 과거형)처럼 못 찾는 것도 있어요</p>
+          <button class="btn pri wide" data-act="kuse" style="margin-top:10px">🎙 이 문장으로 말하기</button>`;
+        return;
+      }
+      let html = '', at = 0;
+      fixes.forEach((m, i) => {
+        if (m.offset < at) return;
+        html += esc(draft.slice(at, m.offset)) + `<mark class="err" data-n="${i + 1}">${m.length ? esc(draft.slice(m.offset, m.offset + m.length)) : '&nbsp;'}</mark>`;
+        at = m.offset + m.length;
+      });
+      html += esc(draft.slice(at));
+      box.innerHTML = `<div class="heard"><small>고칠 곳 ${fixes.length}개</small><p class="en">${html}</p></div>
+        <ol class="fixes">${fixes.map((m, i) => `<li><b>${esc(m.hint)}</b>${m.message ? `<small class="muted en">${esc(m.message)}</small>` : ''}
+          <div class="opts">${m.replacements.length ? m.replacements.map((r, ri) => `<button class="opt" data-act="kfix" data-i="${i}" data-r="${ri}">${r.trim() ? esc(r) : '(지우기)'}</button>`).join('') : '<small class="muted">직접 고쳐 써 보세요</small>'}</div></li>`).join('')}</ol>
+        ${note}
+        <div class="row2"><button class="btn" data-act="kuse">그냥 이대로 말하기</button><button class="btn pri" data-act="kfixall">모두 고치기</button></div>`;
+    }
+    const setDraft = (t) => { draft = t; const ta = $('#kt'); if (ta) ta.value = t; };
+    actions.kwrite = () => { writing = k; draft = draft || ''; fixes = null; draw(); };
+    actions.kback = () => { writing = null; fixes = null; ticket++; draw(); };
+    actions.kre = () => { if (mine[k]) { draft = mine[k]; writing = k; } picks[k] = null; mine[k] = null; fixes = null; draw(); };
+    actions.kcheck = async (el) => {
+      const t = ($('#kt').value || '').trim();
+      draft = $('#kt').value;
+      if (!t) { toast('영어로 먼저 써 주세요'); return; }
+      if (FIX.hasKo(t)) {
+        $('#kfix').innerHTML = '';
+        $('#kko').innerHTML = `<p class="note">한국어가 있어요. 영어로 바꿔서 써 주세요.</p><a class="papago" href="https://papago.naver.com/?sk=ko&tk=en&st=${encodeURIComponent(t)}" target="_blank" rel="noopener noreferrer">파파고에서 영어로 보기 ↗</a>`;
+        return;
+      }
+      if (!/[A-Za-z]/.test(t)) { toast('영어로 써 주세요'); return; }
+      const my = ++ticket;
+      el.disabled = true; el.textContent = '보는 중…';
+      const r = await FIX.check(draft);
+      if (my !== ticket || writing !== k || !$('#kfix')) return;
+      el.disabled = false; el.textContent = '✏️ 고치기';
+      fixes = r.matches; fixOnline = r.online; fixWhy = r.why || '';
+      drawFix();
+    };
+    actions.kfix = (el) => {
+      const i = +el.dataset.i, m = fixes[i];
+      const r = FIX.apply(draft, fixes, i, m.replacements[+el.dataset.r]);
+      setDraft(r.text); fixes = r.matches; drawFix();
+    };
+    actions.kfixall = () => { setDraft(FIX.applyAll(draft, fixes)); fixes = null; actions.kcheck($('[data-act="kcheck"]')); }; // 고친 뒤 한 번 더 확인
+    actions.kuse = () => {
+      let t = draft.trim().replace(/\s+/g, ' ');
+      if (!t || FIX.hasKo(t) || !/[A-Za-z]/.test(t)) { toast('영어 문장을 써 주세요'); return; }
+      if (!/[.?!]$/.test(t)) t += '.';
+      mine[k] = t; picks[k] = null; writing = null; fixes = null; draft = ''; counted = false;
+      store.wrote = (store.wrote || 0) + 1; save();
+      draw(); say(t);
     };
     let counted = false;
     actions.kplay = () => say(tk.qs[k].ask);

@@ -188,3 +188,13 @@ h2 { font-size: 19px; margin: 18px 0 8px; }
 #view:focus { outline: none; }
 .start span.mic { display: grid; font-size: 32px; opacity: 1; flex: none; }
 mark { background: var(--me-soft); color: var(--ink); border-radius: 5px; padding: 0 3px; }
+/* ✍️ 직접 쓰기 · 문법 고치기 */
+.field.write { display: block; width: 100%; resize: vertical; font-family: var(--en); font-size: 19px; line-height: 1.4; }
+.write-btn { display: block; width: 100%; margin-top: 10px; border-style: dashed; text-align: center; }
+mark.err { background: none; color: var(--miss); border-bottom: 2px solid var(--miss); border-radius: 0; padding: 0; }
+mark.err::after { content: attr(data-n); font: 700 10px/1 system-ui, sans-serif; vertical-align: super; margin-left: 1px; }
+.fixes { margin: 10px 0 0; padding-left: 22px; }
+.fixes li { margin-bottom: 10px; }
+.fixes li::marker { color: var(--miss); font-weight: 800; }
+.fixes li > b { display: block; font-size: 15px; }
+.fixes li > small { display: block; margin: 2px 0 6px; }
