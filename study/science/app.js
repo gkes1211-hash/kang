@@ -69,6 +69,7 @@
   // ---------------------------------------------------------------- 화면 바꾸기
   const views = {};
   let EX = null; // 📝 단원평가 준비 (exam.js)
+  let WD = null; // 🎴 용어 놀이 (words.js)
   let alive = 0; // 화면이 바뀌면 숫자가 바뀌어, 돌던 실험 장치가 멈춰요
   const go = (name, arg) => { alive++; hush(); sayText = ''; document.getElementById('toast').classList.remove('on'); views[name](arg); window.scrollTo(0, 0); };
   $app.addEventListener('click', (ev) => {
@@ -99,9 +100,10 @@
       <div class="hero"><h1>🔬 과학 실험실</h1><p>예상하고, 직접 해 보고, 알아내요!</p></div>
       ${r ? `<button class="today" data-go="round" data-arg="${nid}" style="--c:${u.color}"><span class="em">🧪</span><span class="tx"><small>오늘의 실험 · ${u.no}단원 ${esc(u.name)} · ${no}번째</small><b>${esc(r.q)}</b><i>10분쯤 · 🃏 용어 카드 ${r.learn.cards.length}장을 얻을 수 있어요</i></span><span class="main">시작 ▶</span></button>`
         : `<div class="today done"><span class="em">🎉</span><span class="tx"><b>준비된 실험을 모두 했어요!</b><i>다음 실험은 곧 생겨요. 단원 지도에서 좋아하는 실험을 다시 해 봐요.</i></span></div>`}
-      <div class="grid3 ${EX ? 'four' : ''}">
+      <div class="grid3 ${['', '', '', '', 'four', 'five'][3 + !!EX + !!WD] || ''}">
         <button class="tile" data-go="map"><span class="em">🗺️</span><b>단원 지도</b><span>${units().length}개 단원 · ${allPlan().length}개 실험<br>골라서 다시 해 볼 수도 있어요</span></button>
         <button class="tile" data-go="dex"><span class="em">🗂️</span><b>용어 도감</b><span>모은 카드 ${got} / ${allCards}장<br>카드를 누르면 다시 볼 수 있어요</span></button>
+        ${WD ? WD.homeTile() : ''}
         <button class="tile" data-go="wrapList"><span class="em">🏅</span><b>단원 마무리</b><span>${wrapOpen.length ? `${wrapOpen.map((x) => `${x.no}단원`).join(', ')} 열렸어요!` : '단원을 다 하면 열려요'}<br>한눈에 정리 + 확인 문제</span></button>
         ${EX ? EX.homeTile() : ''}
       </div>
@@ -452,6 +454,11 @@
   if (SCI.examInit) {
     EX = SCI.examInit({ S, save, addStars, esc, fmt, shuffle, toast, say, speak, hush, canSpeak, bubble, header, go, $app, SEM, units, unitOf, isAlive: () => alive });
     Object.assign(views, EX.views);
+  }
+  // 🎴 용어 놀이: words.js 가 화면을 더해요
+  if (SCI.wordsInit) {
+    WD = SCI.wordsInit({ S, save, addStars, esc, shuffle, say, speak, bubble, header, go, $app, SEM, units });
+    Object.assign(views, WD.views);
   }
   go('home');
   if (canSpeak) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); }
