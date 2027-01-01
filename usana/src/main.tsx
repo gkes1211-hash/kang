@@ -3,9 +3,15 @@ import ReactDOM from 'react-dom/client';
 import { HashRouter, MemoryRouter } from 'react-router-dom';
 import App from './App';
 import './styles.css';
-import { ensureDefaultTemplates } from './data/repo';
+import { applyAutoStages, ensureDefaultTemplates } from './data/repo';
 
 ensureDefaultTemplates();
+applyAutoStages();
+
+// 홈 화면 설치·오프라인용 서비스 워커 (미리보기에서는 쓰지 않음)
+if (!import.meta.env.VITE_PREVIEW && 'serviceWorker' in navigator) {
+  import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true })).catch(() => {});
+}
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

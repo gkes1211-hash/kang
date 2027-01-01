@@ -2,7 +2,7 @@
 import type { ContactLog, Customer, Task, TaskKind } from '../types';
 import { addDays, daysBetween, today as todayFn } from './date';
 
-export const NO_CONTACT_DAYS = 30;
+export const NO_CONTACT_DAYS = 30; // 기본값 (설정에서 바꿀 수 있음)
 
 export interface TodoItem {
   key: string;
@@ -19,7 +19,7 @@ export const GROUPS: { title: string; kinds: TaskKind[] }[] = [
   { title: '소진 임박', kinds: ['refill'] },
   { title: '첫 구매 후 일정', kinds: ['d1', 'd7', 'd45'] },
   { title: '생일', kinds: ['birthday'] },
-  { title: `${NO_CONTACT_DAYS}일 이상 연락 없음`, kinds: ['noContact'] },
+  { title: '오래 연락 없음', kinds: ['noContact'] },
   { title: '직접 정한 연락일', kinds: ['manual'] },
 ];
 
@@ -53,7 +53,7 @@ export function lastContactMap(customers: Customer[], contacts: ContactLog[]): M
   return m;
 }
 
-export function buildTodos(customers: Customer[], tasks: Task[], contacts: ContactLog[], t = todayFn()) {
+export function buildTodos(customers: Customer[], tasks: Task[], contacts: ContactLog[], t = todayFn(), noContactDays = NO_CONTACT_DAYS) {
   const byId = new Map(customers.map((c) => [c.id, c]));
   const items: TodoItem[] = [];
 
@@ -95,9 +95,9 @@ export function buildTodos(customers: Customer[], tasks: Task[], contacts: Conta
     if (has.has(c.id)) continue;
     const l = last.get(c.id)!;
     const days = daysBetween(l, t);
-    if (days >= NO_CONTACT_DAYS) {
+    if (days >= noContactDays) {
       items.push({
-        key: `nocontact-${c.id}`, kind: 'noContact', customer: c, dueDate: addDays(l, NO_CONTACT_DAYS),
+        key: `nocontact-${c.id}`, kind: 'noContact', customer: c, dueDate: addDays(l, noContactDays),
         overdue: false, title: taskTitle('noContact', undefined, days),
       });
     }
@@ -107,7 +107,7 @@ export function buildTodos(customers: Customer[], tasks: Task[], contacts: Conta
   const overdue = items.filter((i) => i.overdue).sort(sortFn);
   const todayItems = items.filter((i) => !i.overdue);
   const groups = GROUPS.map((g) => ({
-    title: g.title,
+    title: g.kinds[0] === 'noContact' ? `${noContactDays}일 이상 연락 없음` : g.title,
     items: todayItems.filter((i) => g.kinds.includes(i.kind)).sort(sortFn),
   })).filter((g) => g.items.length > 0);
 

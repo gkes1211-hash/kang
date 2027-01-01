@@ -3,26 +3,35 @@ import { Link } from 'react-router-dom';
 import { Header, StageBadge, digits } from '../components/ui';
 import ContactSheet from '../components/ContactSheet';
 import { useQuery } from '../data/useQuery';
-import { listAllContacts, listCustomers, listTasks } from '../data/repo';
+import { getSettings, listAllContacts, listCustomers, listTasks } from '../data/repo';
 import { buildTodos, buildUpcoming, type TodoItem } from '../lib/todo';
-import { fmtDate, relativeLabel, today } from '../lib/date';
+import { daysBetween, fmtDate, relativeLabel, today } from '../lib/date';
 
 export default function Home() {
   const data = useQuery(async () => {
-    const [customers, tasks, contacts] = await Promise.all([listCustomers(), listTasks(), listAllContacts()]);
-    return { customers, tasks, contacts };
+    const [customers, tasks, contacts, settings] = await Promise.all([listCustomers(), listTasks(), listAllContacts(), getSettings()]);
+    return { customers, tasks, contacts, settings };
   }, []);
   const [active, setActive] = useState<TodoItem | null>(null);
   const t = today();
 
   if (!data) return null;
-  const { overdue, groups, total } = buildTodos(data.customers, data.tasks, data.contacts, t);
+  const { overdue, groups, total } = buildTodos(data.customers, data.tasks, data.contacts, t, data.settings.noContactDays);
+  const lastBackup = data.settings.lastBackupAt?.slice(0, 10);
+  const backupDays = lastBackup ? daysBetween(lastBackup, t) : null;
+  const needBackup = data.customers.length > 0 && (backupDays === null || backupDays >= 14);
   const upcoming = buildUpcoming(data.customers, data.tasks, t);
 
   return (
     <>
       <Header title="오늘 할 일" />
       <p className="today-line">{fmtDate(t)} · 연락할 곳 {total}건</p>
+
+      {needBackup && (
+        <Link to="/settings" className="backup-banner">
+          💾 {backupDays === null ? '아직 백업을 안 했어요.' : `마지막 백업이 ${backupDays}일 전이에요.`} 설정에서 백업해 주세요 ›
+        </Link>
+      )}
 
       {data.customers.length === 0 && (
         <div className="empty">

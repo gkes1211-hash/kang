@@ -147,6 +147,9 @@ export async function addPurchase(data: NewPurchase): Promise<Purchase> {
     const c = await db.customers.get(data.customerId);
     if (c && c.stage === 'prospect') {
       await db.customers.update(c.id, { stage: 'new', updatedAt: new Date().toISOString() });
+    } else if (c && !isFirst && (c.stage === 'new' || c.stage === 'dormant')) {
+      // 두 번째 구매부터는 단골 고객 (휴면 고객이 다시 사도 단골로)
+      await db.customers.update(c.id, { stage: 'regular', updatedAt: new Date().toISOString() });
     }
   });
   notify();
@@ -282,6 +285,108 @@ export async function ensureDefaultTemplates(): Promise<void> {
     await db.settings.put({ key: 'templatesSeeded', value: true });
   });
   notify();
+}
+
+// ── 앱 설정 ──
+export interface AppSettings {
+  noContactDays: number; // 이 일수 이상 연락 없으면 오늘 할 일에 표시
+  dormantDays: number; // 마지막 구매 후 이 일수가 지나면 휴면 고객
+  autoStage: boolean; // 단계 자동 정리
+  lastBackupAt?: string; // 마지막 백업 시각 (ISO)
+}
+export const DEFAULT_SETTINGS: AppSettings = { noContactDays: 30, dormantDays: 90, autoStage: true };
+
+export async function getSettings(): Promise<AppSettings> {
+  const row = await db.settings.get('app');
+  return { ...DEFAULT_SETTINGS, ...((row?.value as Partial<AppSettings>) ?? {}) };
+}
+
+export async function saveSettings(changes: Partial<AppSettings>): Promise<void> {
+  const cur = await getSettings();
+  await db.settings.put({ key: 'app', value: { ...cur, ...changes } });
+  notify();
+}
+
+/**
+ * 단계 자동 정리 (설정에서 끌 수 있음)
+ *  - 신규·단골 고객: 마지막 구매 후 휴면 기준일이 지나면 → 휴면 고객
+ * 잠재 고객·사업 파트너는 건드리지 않음. 바뀐 고객 수를 돌려줌.
+ */
+export async function applyAutoStages(): Promise<number> {
+  const s = await getSettings();
+  if (!s.autoStage) return 0;
+  const limit = addDays(today(), -s.dormantDays);
+  const [customers, purchases] = await Promise.all([db.customers.toArray(), db.purchases.toArray()]);
+  const last = new Map<string, string>();
+  for (const p of purchases) if ((last.get(p.customerId) ?? '') < p.purchaseDate) last.set(p.customerId, p.purchaseDate);
+  const now = new Date().toISOString();
+  let changed = 0;
+  for (const c of customers) {
+    const l = last.get(c.id);
+    if ((c.stage === 'new' || c.stage === 'regular') && l && l < limit) {
+      await db.customers.update(c.id, { stage: 'dormant', updatedAt: now });
+      changed++;
+    }
+  }
+  if (changed) notify();
+  return changed;
+}
+
+// ── 백업 ──
+const BACKUP_TABLES = ['customers', 'products', 'purchases', 'contacts', 'templates', 'tasks'] as const;
+type BackupTable = (typeof BACKUP_TABLES)[number];
+export interface BackupFile {
+  app: 'usana-crm';
+  version: 1;
+  exportedAt: string;
+  data: Record<BackupTable, unknown[]>;
+}
+
+/** 모든 데이터를 백업 파일 내용으로 */
+export async function exportBackup(): Promise<BackupFile> {
+  const data = {} as Record<BackupTable, unknown[]>;
+  for (const t of BACKUP_TABLES) data[t] = await db.table(t).toArray();
+  return { app: 'usana-crm', version: 1, exportedAt: new Date().toISOString(), data };
+}
+
+export async function markBackedUp(): Promise<void> {
+  await saveSettings({ lastBackupAt: new Date().toISOString() });
+}
+
+/** 백업 파일 글자를 읽어서 확인 (잘못된 파일이면 오류) */
+export function parseBackup(text: string): BackupFile {
+  let obj: unknown;
+  try { obj = JSON.parse(text); } catch { throw new Error('백업 파일 형식이 아니에요.'); }
+  const b = obj as BackupFile;
+  if (!b || b.app !== 'usana-crm' || !b.data) throw new Error('이 앱의 백업 파일이 아니에요.');
+  for (const t of BACKUP_TABLES) {
+    const rows = b.data[t] ?? [];
+    if (!Array.isArray(rows)) throw new Error('백업 파일이 손상됐어요.');
+    if (rows.some((r) => !r || typeof (r as { id?: unknown }).id !== 'string')) throw new Error('백업 파일이 손상됐어요.');
+    b.data[t] = rows;
+  }
+  return b;
+}
+
+/**
+ * 백업 불러오기
+ *  - merge: 지금 데이터는 두고, 백업의 항목을 더함 (같은 항목은 백업 내용으로 바뀜)
+ *  - replace: 지금 데이터를 모두 지우고 백업으로 바꿈
+ */
+export async function restoreBackup(b: BackupFile, mode: 'merge' | 'replace'): Promise<void> {
+  const tables = BACKUP_TABLES.map((t) => db.table(t));
+  await db.transaction('rw', tables, async () => {
+    for (const t of BACKUP_TABLES) {
+      if (mode === 'replace') await db.table(t).clear();
+      await db.table(t).bulkPut(b.data[t]);
+    }
+  });
+  await db.settings.put({ key: 'templatesSeeded', value: true });
+  notify();
+}
+
+export async function listAllPurchases(): Promise<Purchase[]> {
+  return db.purchases.toArray();
 }
 
 // ── 전체 ──
