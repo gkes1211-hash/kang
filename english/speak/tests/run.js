@@ -3,9 +3,9 @@
 const path = require('path');
 global.window = {};
 const dir = path.join(__dirname, '..');
-['frames.js', 'stories.js', 'talks.js', 'situations.js', 'words.js', 'dict.js'].forEach((f) => require(path.join(dir, f)));
+['frames.js', 'stories.js', 'talks.js', 'situations.js', 'words.js', 'dict.js', 'fix.js'].forEach((f) => require(path.join(dir, f)));
 const { Grade } = require(path.join(dir, 'speech.js'));
-const { FRAMES, STORIES, TALKS, SITUATIONS, WORDS, DICT } = window;
+const { FRAMES, STORIES, TALKS, SITUATIONS, WORDS, DICT, FIX } = window;
 
 const errs = [];
 const bad = (m) => errs.push(m);
@@ -83,6 +83,14 @@ DICT.join(';').split(';').forEach((p) => {
   if (at < 1 || !t.slice(at + 1).trim()) bad(`사전 줄 이상: ${t}`);
   dictN += t.slice(0, at).split(',').length;
 });
+
+// ✍️ 폰 안 간단 고치기
+[['i like coffee', 'I like coffee.'], ['It was a apple pie.', 'It was an apple pie.'], ['I  am fine', 'I am fine.'],
+  ['I have a umbrella.', 'I have an umbrella.'], ['a university is big.', 'A university is big.'], ["i'm tired today", "I'm tired today."], ['Good.', 'Good.']]
+  .forEach(([a, b]) => { const got = FIX.applyAll(a, FIX.quick(a)); if (got !== b) bad(`간단 고치기: "${a}" → "${got}" (기대 "${b}")`); });
+{ const t = 'I goes home', m = [{ offset: 2, length: 4, replacements: ['go'] }, { offset: 11, length: 0, replacements: ['.'] }];
+  const r = FIX.apply(t, m, 0, 'go'); if (r.text !== 'I go home' || r.matches[0].offset !== 9) bad('고친 말 적용 자리 옮기기 이상'); }
+if (!FIX.hasKo('나는 coffee') || FIX.hasKo('I like it')) bad('한국어 찾기 이상');
 
 if (errs.length) { console.log(errs.join('\n')); console.log(`✗ 문제 ${errs.length}개`); process.exit(1); }
 const sents = FRAMES.reduce((n, f) => n + f.items.length, 0);

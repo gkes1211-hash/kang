@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- 이 페이지는 자기 자신('self') 말고는 어떤 서버에도 연결하지 않는다. 기록은 이 기기에만 저장된다.
        (말 알아듣기는 브라우저 자체 기능, 파파고는 누를 때만 새 창으로 열린다) -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://api.languagetool.org; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="theme-color" content="#1e2b4a">
   <meta name="description" content="듣고, 따라 하고, 내 말로 바꿔 말하는 하루 15분 영어 말하기">
   <meta name="mobile-web-app-capable" content="yes">
@@ -23,6 +23,7 @@
   <script src="situations.js" defer></script>
   <script src="words.js" defer></script>
   <script src="dict.js" defer></script>
+  <script src="fix.js" defer></script>
   <script src="app.js" defer></script>
   <script src="../../menu-link.js" data-before="#view" data-margin="0 0 10px" defer></script>
 </head>
