@@ -614,3 +614,48 @@ em.no.q { background: var(--bad); color: #3a0d05; }
 @media (max-width: 760px), (max-aspect-ratio: 4/5) { .side.tracks .track { --tc: min(calc((100vw - 70px) / var(--n)), 44px); } }
 .kind-ifbuild .track, .kind-ifall .track { --tc: min(calc((38vw - 60px - var(--n) * 5px) / var(--n)), 56px); }
 @media (max-width: 760px), (max-aspect-ratio: 4/5) { .kind-ifbuild .track, .kind-ifall .track, .side.tracks .track { --tc: min(calc((100vw - 60px - var(--n) * 5px) / var(--n)), 44px); } }
+
+/* ===== 3번 방 3~4학년 · 5~6학년: ⭐ 내 블록 · 반복 숫자 고치기 ===== */
+.blk.b-FN, .pal.b-FN { background: #b8860b; box-shadow: 0 5px 0 #6b4d05; }
+.blk.b-FN { box-shadow: 0 0 0 3px #ffe066, 0 4px 0 #6b4d05; }
+.fn-box { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 10px; border-radius: 16px; background: #3a2f08; border: 2px dashed #ffe066; align-self: center; max-width: 100%; }
+.fn-head { color: var(--glow); font-weight: 900; font-size: 16px; }
+.fn-head small { color: #e8d9a0; font-weight: 700; font-size: 12px; margin-left: 4px; }
+.fn-box .prog-ro { justify-content: flex-start; }
+.fn-face { color: var(--glow); font-weight: 900; font-size: 18px; margin-right: 6px; }
+.choice.prog-c { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; }
+.loop-head .num.tap { border: 0; cursor: pointer; font: inherit; font-weight: 900; min-width: 40px; min-height: 36px; border-radius: 10px; background: #fff; color: #8a5214; box-shadow: 0 0 0 3px #ffe06699; }
+.loop-head .num.tap.changed { background: #d9fff0; box-shadow: 0 0 0 3px var(--mint); }
+.loop-head .num.tap.hl { outline: 4px solid var(--glow); outline-offset: 2px; animation: hl 1s infinite; }
+/* 카드로 보는 내 블록 */
+.fnc { display: flex; flex-direction: column; gap: 8px; align-items: stretch; max-width: 100%; }
+.fnc-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; padding: 6px 10px; border-radius: 14px; background: #ffffff10; }
+.fnc-line.fn { background: #3a2f08; border: 2px dashed #ffe066; }
+.fnc-t { color: var(--glow); font-size: 16px; min-width: 5.5em; text-align: center; }
+.fnc-line .eq { color: var(--glow); font-size: 24px; font-weight: 900; }
+.fnc-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.card.sm { width: auto; min-width: 64px; min-height: 0; padding: 4px 8px; border-radius: 12px; box-shadow: 0 3px 0 #0005; }
+.card.sm b { font-size: 24px; }
+.card.sm small { font-size: 12px; }
+.card.sm.star { background: #ffe066; box-shadow: 0 0 0 2px #b8860b, 0 3px 0 #0005; }
+.fnc.demo { max-width: 520px; }
+/* 내 블록 + 프로그램 둘 다 만들기 */
+.ed-part { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 14px; border: 2px solid transparent; }
+.ed-part.on { border-color: var(--glow); background: #ffe0660f; }
+.ed-part:first-of-type .prog { background: #3a2f0866; border-radius: 12px; }
+.ed-tab { align-self: flex-start; border: 0; cursor: pointer; font: inherit; font-weight: 900; font-size: 16px; padding: 6px 12px; min-height: 40px; border-radius: 12px; background: #ffffff14; color: #fff; }
+.ed-part.on .ed-tab { background: var(--glow); color: #2a2208; }
+.ed-tab small { font-size: 12px; font-weight: 700; opacity: .8; margin-left: 4px; }
+.ed-part .prog { min-height: 56px; }
+.fnc { width: min(100%, 760px); min-width: 0; }
+.fnc-line { min-width: 0; }
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .fnc-t { min-width: 0; width: 100%; font-size: 14px; }
+  .fnc-line { gap: 4px; padding: 6px; }
+  .card.sm { min-width: 0; padding: 3px 6px; }
+  .card.sm b { font-size: 20px; }
+  .card.sm small { font-size: 11px; }
+}
+.col:has(> .fnc) { min-width: 0; max-width: 100%; }
+.fnc, .fnc-line { max-width: calc(100vw - 24px); box-sizing: border-box; } .fnc-row { min-width: 0; max-width: 100%; }
+@media (max-width: 760px), (max-aspect-ratio: 4/5) { .mini-cards { flex-wrap: wrap; justify-content: center; } .choice.seq-c { max-width: calc(100vw - 24px); } }

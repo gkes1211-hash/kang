@@ -107,7 +107,12 @@
     return out;
   };
 
-  const Engine = { MOVE, isLoop, count, expand, simulate, runOn, pathOf, wallsExcept, key, hasLoop, hasUntil, depth, clone, at };
+  // ⭐ 내 블록 (5~6학년 3번 방): 프로그램 속 { t: 'FN' } 자리에 내 블록 안의 블록(fn)을 넣어 풀어요.
+  // 한 바퀴짜리 반복으로 감싸서 풀면 움직임은 그대로예요. 내 블록 안에는 내 블록을 넣지 않아요.
+  const withFn = (prog, fn) => prog.map((b) => (b.t === 'FN' ? { t: 'LOOP', n: 1, body: clone(fn || []) } : b.body ? { ...b, body: withFn(b.body, fn) } : b));
+  const hasFn = (prog) => prog.some((b) => b.t === 'FN' || (b.body && hasFn(b.body)));
+
+  const Engine = { MOVE, isLoop, count, expand, simulate, runOn, pathOf, wallsExcept, key, hasLoop, hasUntil, depth, clone, at, withFn, hasFn };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else root.Engine = Engine;
 })(typeof window !== 'undefined' ? window : globalThis);
