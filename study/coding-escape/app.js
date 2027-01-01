@@ -6,6 +6,7 @@
   const E = window.Engine; const C = window.Cond; const S = window.Sound;
   const app = document.getElementById('app');
   const ROOMS = [window.ROOM, window.ROOM2, window.ROOM3];
+  if (window.UP1) window.ROOM.up = window.UP1; // 1번 방 3~4학년 · 5~6학년 문제
   let room = ROOMS[0]; let STAGES = room.stages;
   const KEY = 'coding-escape-v1';
   const STEP_MS = 430;
@@ -81,6 +82,11 @@
   const pickRoom = () => setRoom(rec.room > 0 && rec.room < ROOMS.length && roomOpen(rec.room) ? rec.room : 0);
   pickRoom();
   const roomNo = () => ROOMS.indexOf(room);
+  // 학년 단계: 1~2학년 1 · 3~4학년 2 · 5~6학년 3. 방에 그 단계 문제가 있으면 그걸 써요.
+  const band = () => { const g = me() ? me().grade : 1; return g >= 5 ? 3 : g >= 3 ? 2 : 1; };
+  const upBand = () => (room.up && room.up[band()] ? band() : 1);
+  const stageOf = (i) => (upBand() > 1 ? { ...STAGES[i], ...room.up[band()][i] } : STAGES[i]);
+  const BAND_NAME = { 2: '3~4학년', 3: '5~6학년' };
   const nextStage = () => { const i = rr.cleared.indexOf(false); return i < 0 ? -1 : i; };
   const unlocked = (i) => i === 0 || rr.cleared[i - 1];
 
@@ -97,7 +103,7 @@
     fill: [], prog: [], loopOpen: false, pickFor: -1, chosen: null, guess: null, lights: [], playing: -1,
     botAt: null, lit: [], taken: [],
     si: 0, placed: {}, slotPick: null, tpos: 0, basket: [], tlit: [], fall: false,
-    seq: [], cards: null, sel: null, del: -1,
+    seq: [], cards: null, sel: null, del: -1, depth: 0, gi: null, gres: null,
   });
   const prob = () => st.boxes[st.box];
 
@@ -105,7 +111,7 @@
   const draw = (si) => {
     const last = rr.last[si] || [];
     const out = [1, 2, 3].map((lv) => {
-      const all = STAGES[si].problems.filter((p) => p.lv === lv);
+      const all = stageOf(si).problems.filter((p) => p.lv === lv);
       const fresh = all.filter((p) => !last.includes(p.id));
       const pool = fresh.length ? fresh : all;
       return pool[Math.floor(Math.random() * pool.length)];
@@ -173,6 +179,13 @@
 
   // 줄(벨트) 하나: 묶음 테두리(hint 2), 반짝임(hint 3), 소리 재생 중 표시
   const groupCls = (i, unit, on) => (on && unit ? ` g${Math.floor(i / unit) % 2}${i % unit === 0 ? ' gs' : ''}${i % unit === unit - 1 ? ' ge' : ''}` : '');
+  const grpCls = (i, p, on) => {
+    if (!on) return '';
+    if (!p.groups) return groupCls(i, p.unit, on);
+    let s0 = 0;
+    for (let g = 0; g < p.groups.length; g++) { const e = s0 + p.groups[g]; if (i < e) return ` g${g % 2}${i === s0 ? ' gs' : ''}${i === e - 1 ? ' ge' : ''}`; s0 = e; }
+    return '';
+  };
   const belt = (row, p, b, opts = {}) => `<div class="belt${opts.small ? ' small' : ''}">${row.map((x, i) => {
     const q = x === '?';
     let face = q ? '❓' : x;
@@ -181,7 +194,7 @@
       cls += ' q';
       if (opts.fill) { const k = row.slice(0, i).filter((y) => y === '?').length; if (b.fill[k]) { face = b.fill[k]; cls += ' filled'; } if (opts.badAt === k) cls += ' bad'; }
     }
-    cls += groupCls(i, p.unit, b.hintLv >= 2 && !opts.noGroup);
+    cls += grpCls(i, p, b.hintLv >= 2 && !opts.noGroup);
     if (b.playing === i) cls += ' playing';
     if (opts.odd) { if (b.hintLv >= 3 && i === p.ans) cls += ' hl'; return `<button class="${cls}" data-act="odd" data-arg="${i}">${face}</button>`; }
     return `<span class="${cls}">${face}</span>`;
@@ -189,25 +202,33 @@
 
   const blkName = (t) => (t === 'R' && room === ROOMS[1] ? '앞으로' : BLK[t][1]); // 2번 방 과자 길에서는 오른쪽 = 앞으로
   const blockChip = (t, extra = '') => `<span class="blk b-${t}${extra}">${BLK[t][0]}<small>${blkName(t)}</small></span>`;
-  // 읽기만 하는 프로그램 (보기·문제 안)
-  const progView = (prog, opts = {}) => `<div class="prog-ro">${prog.map((b, i) => {
-    if (b.t === 'LOOP') {
+  // 읽기만 하는 프로그램 (보기·문제 안). 반복 안에 반복, 문까지 반복도 그려요.
+  const loopHead = (b, n) => (b.t === 'UNTIL' ? '🔁 <b class="num door-n">🚪</b>에 닿을 때까지' : `🔁 <b class="num">${n}</b>번 반복`);
+  const progItems = (prog, opts, pre) => prog.map((b, i) => {
+    const path = pre ? `${pre}.${i}` : String(i);
+    if (E.isLoop(b)) {
       const n = b.n == null ? (opts.n != null ? opts.n : '❓') : b.n;
-      return `<div class="loop ro${opts.hlNum ? ' hl' : ''}"><div class="loop-head">🔁 <b class="num">${n}</b>번 반복</div><div class="loop-body">${b.body.map((x, j) => (opts.fix ? fixChip(x.t, i, j) : blockChip(x.t))).join('')}</div></div>`;
+      return `<div class="loop ro${b.t === 'UNTIL' ? ' until' : ''}${opts.hlNum ? ' hl' : ''}"><div class="loop-head">${loopHead(b, n)}</div><div class="loop-body">${progItems(b.body, opts, path)}</div></div>`;
     }
-    return opts.fix ? fixChip(b.t, i, -1) : blockChip(b.t);
-  }).join('')}</div>`;
-  const fixChip = (t, i, j) => {
+    return opts.fix ? fixChip(b.t, path) : blockChip(b.t);
+  }).join('');
+  const progView = (prog, opts = {}) => `<div class="prog-ro">${progItems(prog, opts, '')}</div>`;
+  const fixChip = (t, path) => {
     const p = prob(); const b = st.b;
-    const orig = j < 0 ? p.prog[i].t : p.prog[i].body[j].t;
-    const sol = j < 0 ? p.sol[i].t : p.sol[i].body[j].t;
+    const orig = E.at(p.prog, path).t;
+    const sol = E.at(p.sol, path).t;
     let cls = t !== orig ? ' changed' : '';
     if (b.hintLv >= 3 && orig !== sol) cls += ' hl';
-    return `<button class="blk tap b-${t}${cls}" data-act="fixTap" data-arg="${i}:${j}">${BLK[t][0]}<small>${BLK[t][1]}</small></button>`;
+    return `<button class="blk tap b-${t}${cls}" data-act="fixTap" data-arg="${path}">${BLK[t][0]}<small>${BLK[t][1]}</small></button>`;
   };
+  // 반복 횟수가 빈(❓) 블록을 k 로 채우기
+  const fillN = (prog, k) => JSON.parse(JSON.stringify(prog), (key, v) => (key === 'n' && v === null ? k : v));
+  const hasNull = (b) => b.n === null || (!!b.body && b.body.some(hasNull));
 
   // 격자 (반디·벽·문·장난감·지나간 길·힌트 화살표)
-  const gridView = (g, b, opts = {}) => {
+  const gridView = (g, b0, opts = {}) => {
+    const multi = opts.g != null;
+    const b = multi && b0.gi !== opts.g ? { lit: [], taken: [], botAt: null, guess: null, hintLv: b0.hintLv } : b0;
     const walls = new Set(g.walls || []); const toys = new Set(g.toys || []);
     const trail = {};
     if (b.hintLv >= 2 && opts.trail) Object.assign(trail, opts.trail);
@@ -217,7 +238,7 @@
       let cls = 'cell'; let inner = '';
       if (walls.has(k)) cls += ' wall';
       if (g.door && g.door[0] === r && g.door[1] === c) { cls += ' door'; inner = '🚪'; }
-      if (toys.has(k)) { cls += ' toy'; inner = `<span class="toy-e">${(g.faces && g.faces[k]) || '🧸'}</span>${g.order ? `<em class="ord">${g.toys.indexOf(k) + 1}</em>` : ''}`; if (b.taken.includes(k)) cls += ' taken'; }
+      if (toys.has(k)) { cls += ' toy'; inner = `<span class="toy-e">${(g.faces && g.faces[k]) || '🧸'}</span>${g.order ? `<em class="ord">${g.toys.indexOf(k) + 1}</em>` : ''}${cls.includes('door') ? '<em class="dr">🚪</em>' : ''}`; if (b.taken.includes(k)) cls += ' taken'; }
       if (b.lit.includes(k)) cls += ' lit';
       if (trail[k]) inner += `<span class="trail">${trail[k]}</span>`;
       if (opts.where) {
@@ -227,51 +248,59 @@
       } else cells.push(`<div class="${cls}" data-rc="${k}">${inner}</div>`);
     }
     const size = `--rows:${g.rows};--cols:${g.cols}`;
-    return `<div class="grid-wrap"><div class="grid" style="${size}">${cells.join('')}<div class="bot" style="--r:${(b.botAt || g.start)[0]};--c:${(b.botAt || g.start)[1]}">${window.bandi('mini')}</div></div></div>`;
+    const lab = multi ? `<div class="g-lab">${opts.g + 1}번 길${b0.gres && b0.gres[opts.g] != null ? (b0.gres[opts.g] ? ' <b class="ok">✓</b>' : ' <b class="no">✗</b>') : ''}</div>` : '';
+    return `<div class="grid-wrap">${lab}<div class="grid${multi && b0.gi === opts.g ? ' active' : ''}"${multi ? ` data-g="${opts.g}"` : ''} style="${size}">${cells.join('')}<div class="bot" style="--r:${(b.botAt || g.start)[0]};--c:${(b.botAt || g.start)[1]}">${window.bandi('mini')}</div></div></div>`;
   };
   // 힌트 2: 정답대로 갈 때 지나가는 칸에 화살표 (또는 반복이 끝나는 칸에 번호)
-  const trailOf = (g, prog, mode) => {
-    const out = {}; let [r, c] = g.start;
-    prog.forEach((blk) => {
-      const runs = blk.t === 'LOOP' ? Array.from({ length: blk.n }, () => blk.body.map((x) => x.t)) : [[blk.t]];
-      runs.forEach((acts, k) => {
-        acts.forEach((a) => {
-          const m = E.MOVE[a];
-          if (mode === 'arrows' && (m || a === 'P')) { // 줍고 나서 움직이면 🤏 를 남겨요
-            const k = E.key(r, c); const was = out[k] || '';
-            out[k] = a === 'P' ? was + '🤏' : was.includes('🤏') ? was + ARROW[a] : ARROW[a];
-          }
-          if (m) { r += m[0]; c += m[1]; }
-        });
-        if (mode === 'count' && blk.t === 'LOOP') out[E.key(r, c)] = String(k + 1);
-      });
+  const trailOf = (g, prog, mode, only = -1) => {
+    const out = {}; const acts = E.expand(prog, g);
+    if (mode === 'count') { // 맨 바깥 반복의 한 바퀴가 끝나는 칸에 번호 (only: 그 블록만)
+      acts.ends.forEach((e) => { if (only < 0 || e.b === only) out[E.key(e.at[0], e.at[1])] = String(e.k); });
+      return out;
+    }
+    let [r, c] = g.start;
+    acts.forEach((a) => {
+      const m = E.MOVE[a];
+      if (m || a === 'P') { // 줍고 나서 움직이면 🤏 를 남겨요
+        const k = E.key(r, c); const was = out[k] || '';
+        out[k] = a === 'P' ? was + '🤏' : was.includes('🤏') ? was + ARROW[a] : ARROW[a];
+      }
+      if (m) { r += m[0]; c += m[1]; }
     });
     return out;
   };
 
   // 블록 편집기 (반복 묶기 · 길 만들기)
+  // 열린 반복은 늘 맨 끝 블록이에요. b.depth = 열려 있는 반복 겹 수 (0 이면 맨 바깥에 넣어요)
+  const contAt = (b) => { let c = b.prog; for (let k = 0; k < (b.depth || 0); k++) c = c[c.length - 1].body; return c; };
+  const openPaths = (b) => { const out = []; let c = b.prog; let pre = ''; for (let k = 0; k < (b.depth || 0); k++) { const i = c.length - 1; pre = pre ? `${pre}.${i}` : String(i); out.push(pre); c = c[i].body; } return out; };
+  const NUMS = [2, 3, 4, 5, 6, 7, 8, 9];
+  const edItems = (list, pre, ctx) => list.map((blk, i) => {
+    const path = pre ? `${pre}.${i}` : String(i);
+    if (!E.isLoop(blk)) return blockChip(blk.t);
+    const open = ctx.open.includes(path); const inner = open && ctx.open[ctx.open.length - 1] === path;
+    const head = blk.t === 'UNTIL' ? `<div class="loop-head">${loopHead(blk)}</div>`
+      : `<button class="loop-head" data-act="pickN" data-arg="${path}">🔁 <b class="num">${blk.n}</b>번 반복 <small>숫자 누르기</small></button>`;
+    const picker = blk.t === 'LOOP' && String(ctx.pickFor) === path ? `<div class="nums">${NUMS.map((k) => `<button class="n${k === blk.n ? ' sel' : ''}" data-act="setLoopN" data-arg="${path}:${k}">${k}</button>`).join('')}</div>` : '';
+    return `<div class="loop${open ? ' open' : ''}${blk.t === 'UNTIL' ? ' until' : ''}">${head}${picker}
+      <div class="loop-body">${edItems(blk.body, path, ctx)}${inner && ctx.room ? '<span class="slot-in">여기에 넣어요</span>' : ''}</div></div>`;
+  }).join('');
   const editor = (p, b) => {
     const used = E.count(b.prog);
     const dots = Array.from({ length: p.limit }, (_, i) => `<i class="${i < used ? 'on' : ''}"></i>`).join('');
-    const prog = b.prog.map((blk, i) => {
-      if (blk.t === 'LOOP') {
-        const open = b.loopOpen && i === b.prog.length - 1;
-        const picker = b.pickFor === i ? `<div class="nums">${[2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<button class="n${k === blk.n ? ' sel' : ''}" data-act="setLoopN" data-arg="${i}:${k}">${k}</button>`).join('')}</div>` : '';
-        return `<div class="loop${open ? ' open' : ''}"><button class="loop-head" data-act="pickN" data-arg="${i}">🔁 <b class="num">${blk.n}</b>번 반복 <small>숫자 누르기</small></button>${picker}
-          <div class="loop-body">${blk.body.map((x) => blockChip(x.t)).join('')}${open && used < p.limit ? '<span class="slot-in">여기에 넣어요</span>' : ''}</div></div>`;
-      }
-      return blockChip(blk.t);
-    }).join('');
-    const pal = p.palette.map((t) => (t === 'LOOP'
-      ? `<button class="pal b-LOOP" data-act="add" data-arg="LOOP" ${b.running ? 'disabled' : ''}>🔁<small>반복</small></button>`
-      : `<button class="pal b-${t}" data-act="add" data-arg="${t}" ${b.running ? 'disabled' : ''}>${BLK[t][0]}<small>${BLK[t][1]}</small></button>`)).join('');
+    const prog = edItems(b.prog, '', { open: openPaths(b), pickFor: b.pickFor, room: used < p.limit });
+    const dis = b.running ? 'disabled' : '';
+    const pal = p.palette.map((t) => (t === 'LOOP' ? `<button class="pal b-LOOP" data-act="add" data-arg="LOOP" ${dis}>🔁<small>반복</small></button>`
+      : t === 'UNTIL' ? `<button class="pal b-UNTIL" data-act="add" data-arg="UNTIL" ${dis}>🔁🚪<small>문까지 반복</small></button>`
+        : `<button class="pal b-${t}" data-act="add" data-arg="${t}" ${dis}>${BLK[t][0]}<small>${BLK[t][1]}</small></button>`)).join('');
+    const close = b.depth ? `<button class="close-loop" data-act="closeLoop">✓ ${b.depth > 1 ? '안쪽 ' : ''}반복 닫기</button>` : '';
     return `<div class="editor">
       <div class="prog-box"><div class="prog-head"><span>내 블록</span><span class="dots" aria-label="블록 ${used}개 / ${p.limit}개">${dots}<b>${used} / ${p.limit}</b></span></div>
         <div class="prog">${prog || '<span class="empty">아래 블록을 눌러서 넣어요</span>'}</div>
-        ${b.loopOpen ? '<button class="close-loop" data-act="closeLoop">✓ 반복 닫기</button>' : ''}
+        ${close}
       </div>
-      <div class="palette">${pal}<button class="pal undo" data-act="undo" ${b.running ? 'disabled' : ''}>⌫<small>빼기</small></button></div>
-      <button class="go" data-act="run" ${b.running ? 'disabled' : ''}>🔦 출발!</button>
+      <div class="palette">${pal}<button class="pal undo" data-act="undo" ${dis}>⌫<small>빼기</small></button></div>
+      <button class="go" data-act="run" ${dis}>🔦 출발!</button>
     </div>`;
   };
 
@@ -292,9 +321,15 @@
           top = `<div class="listen"><div class="lamp${b.playing >= 0 ? ' on' : ''}">${b.playing >= 0 && b.hintLv >= 2 ? b.playing + 1 : '👂'}</div>
             <button class="soft-btn" data-act="listen" ${b.playing >= 0 ? 'disabled' : ''}>🔊 들어 보기</button>${progView(p.prog)}</div>`;
         } else if (p.row) {
-          top = `<div class="belt-area">${p.rowLabel ? `<span class="belt-label">${esc(p.rowLabel)}</span>` : ''}${belt(p.row, p, b)}${p.sound ? '<button class="soft-btn" data-act="playRow">🔊 들어 보기</button>' : ''}</div>`;
+          top = `<div class="belt-area">${p.rowLabel ? `<span class="belt-label">${esc(p.rowLabel)}</span>` : ''}${belt(p.row, p, b)}${p.row2 ? belt(p.row2, { unit: 0 }, b, { noGroup: true }) : ''}${p.sound ? '<button class="soft-btn" data-act="playRow">🔊 들어 보기</button>' : ''}</div>`;
+        } else if (p.grids) {
+          top = `<div class="grids n${p.grids.length}">${p.grids.map((g, gi) => gridView(g, b, { g: gi })).join('')}</div>`;
+        } else if (p.scene) {
+          top = `<div class="pick-top">${gridView(p.scene, b, { trail: trailOf(p.scene, p.show, 'count') })}<div class="pick-prog">${progView(p.show)}${p.demo ? `<button class="soft-btn" data-act="demo" ${b.running ? 'disabled' : ''}>🔦 실행해 보기</button>` : ''}</div></div>`;
+        } else if (p.show) {
+          top = `<div class="belt-area">${progView(p.show)}</div>`;
         } else if (p.rowBlocks) {
-          top = `<div class="belt-area"><span class="strip big${b.hintLv >= 2 ? ' grouped' : ''}">${p.rowBlocks.map((t, i) => blockChip(t, groupCls(i, p.unit, b.hintLv >= 2))).join('')}</span></div>`;
+          top = `<div class="belt-area"><span class="strip big${b.hintLv >= 2 ? ' grouped' : ''}">${p.rowBlocks.map((t, i) => blockChip(t, grpCls(i, p, b.hintLv >= 2))).join('')}</span></div>`;
         }
         const ch = p.choices.map((c, i) => `<button class="choice${b.hintLv >= 3 && i === p.ans ? ' hl' : ''}${b.chosen === i ? (i === p.ans ? ' right' : ' wrong') : ''}" data-act="choose" data-arg="${i}">${choiceFace(c)}</button>`).join('');
         const stack = p.choices.some((c) => c.items && c.items.length > 4);
@@ -310,23 +345,26 @@
       case 'odd':
         return `<div class="col"><div class="belt-area">${belt(p.row, p, b, { odd: true })}</div></div>`;
       case 'loopify': {
-        const lights = p.target.map((t, i) => blockChip(t, (b.lights[i] ? ' ' + b.lights[i] : '') + groupCls(i, p.unit, b.hintLv >= 2))).join('');
+        const lights = p.target.map((t, i) => blockChip(t, (b.lights[i] ? ' ' + b.lights[i] : '') + grpCls(i, p, b.hintLv >= 2))).join('');
         return `<div class="two"><div class="side"><span class="belt-label">반디가 할 일</span><span class="strip big target">${lights}</span>
           ${b.over ? `<span class="over">+ ${b.over}개 더 했어요</span>` : ''}</div>${editor(p, b)}</div>`;
       }
       case 'build':
         return `<div class="two"><div class="side">${gridView(p.grid, b, { trail: trailOf(p.grid, p.sol, 'arrows') })}</div>${editor(p, b)}</div>`;
+      case 'buildall':
+        return `<div class="two"><div class="side grids n${p.grids.length}">${p.grids.map((g, gi) => gridView(g, b, { g: gi, trail: trailOf(g, p.sol, 'arrows') })).join('')}</div>${editor(p, b)}</div>`;
       case 'setn': {
-        const sol = p.prog.map((x) => (x.t === 'LOOP' ? { ...x, n: p.ans } : x));
+        const sol = fillN(p.prog, p.ans);
+        const cols = p.scene.shelfCols;
         const scene = p.scene.shelf
-          ? `<div class="shelf-scene">${Array.from({ length: p.scene.shelf }, (_, i) => `<span class="box${i < (b.filled || 0) ? ' full' : ''}">${i < (b.filled || 0) ? '🧸' : ''}${b.hintLv >= 2 ? `<em>${i + 1}</em>` : ''}</span>`).join('')}${b.spill ? '<span class="spill">🧸</span>' : ''}</div>`
-          : gridView(p.scene, b, { trail: trailOf(p.scene, sol, 'count') });
+          ? `<div class="shelf-scene${cols ? ' rows' : ''}"${cols ? ` style="--sc:${cols}"` : ''}>${Array.from({ length: p.scene.shelf }, (_, i) => `<span class="box${i < (b.filled || 0) ? ' full' : ''}">${i < (b.filled || 0) ? '🧸' : ''}${b.hintLv >= 2 ? `<em>${cols ? (i % cols) + 1 : i + 1}</em>` : ''}</span>`).join('')}${b.spill ? '<span class="spill">🧸</span>' : ''}</div>`
+          : gridView(p.scene, b, { trail: trailOf(p.scene, sol, 'count', p.prog.findIndex(hasNull)) });
         const nums = p.choices.map((k) => `<button class="choice num-c${b.hintLv >= 3 && k === p.ans ? ' hl' : ''}${b.chosen === k ? (k === p.ans ? ' right' : ' wrong') : ''}" data-act="setn" data-arg="${k}" ${b.running ? 'disabled' : ''}><span class="big-n">${k}<small>번</small></span></button>`).join('');
         return `<div class="two"><div class="side">${scene}</div><div class="side">${progView(p.prog, { n: b.chosen })}<div class="choices n3">${nums}</div></div></div>`;
       }
       case 'where': {
-        const first = p.prog[0].t === 'LOOP' ? [{ t: 'LOOP', n: 1, body: p.prog[0].body }] : p.prog.slice(0, Math.ceil(p.prog.length / 2));
-        return `<div class="two"><div class="side">${gridView(p.scene, b, { where: true, ans: p.ans, trail: trailOf(p.scene, first, 'arrows') })}</div><div class="side">${p.prog[0].t === 'LOOP' ? progView(p.prog) : tapProg(p.prog)}<p class="tip">도착할 칸을 눌러요</p></div></div>`;
+        const first = p.prog[0].t === 'LOOP' ? [{ t: 'LOOP', n: 1, body: p.prog[0].body }] : p.prog.slice(0, Math.ceil(p.prog.length / 2)); // 바깥 반복 한 바퀴
+        return `<div class="two"><div class="side">${gridView(p.scene, b, { where: true, ans: p.ans, trail: trailOf(p.scene, first, 'arrows') })}</div><div class="side">${E.isLoop(p.prog[0]) ? progView(p.prog) : tapProg(p.prog)}<p class="tip">도착할 칸을 눌러요</p></div></div>`;
       }
       case 'fix':
         return `<div class="two"><div class="side">${gridView(p.grid, b, { trail: trailOf(p.grid, p.sol, 'arrows') })}</div>
@@ -366,7 +404,7 @@
     if (b.t === 'LOOP') {
       if (ed && ed.top) {
         const open = ed.loopOpen && i === list.length - 1;
-        const picker = ed.pickFor === i ? `<div class="nums">${[2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<button class="n${k === b.n ? ' sel' : ''}" data-act="setLoopN" data-arg="${i}:${k}">${k}</button>`).join('')}</div>` : '';
+        const picker = String(ed.pickFor) === String(i) ? `<div class="nums">${[2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<button class="n${k === b.n ? ' sel' : ''}" data-act="setLoopN" data-arg="${i}:${k}">${k}</button>`).join('')}</div>` : '';
         return `<div class="loop${open ? ' open' : ''}"><button class="loop-head" data-act="pickN" data-arg="${i}">🔁 <b class="num">${b.n}</b>번 반복 <small>숫자 누르기</small></button>${picker}
           <div class="loop-body">${view2(b.body, opts, { ...ed, top: false })}${open && !ed.pend && ed.room ? '<span class="slot-in">여기에 넣어요</span>' : ''}</div></div>`;
       }
@@ -765,11 +803,31 @@
     const t = (x, q) => `<span class="tile sm${q ? ' q' : ''}">${x}</span>`;
     if (room === ROOMS[1]) return stageArt2(i);
     if (room === ROOMS[2]) return stageArt3(i);
+    if (upBand() > 1) return stageArtUp(i);
     if (i === 0) return `<div class="belt small">${['🚗', '🧸', '🚗', '🧸'].map((x) => t(x)).join('')}${t('❓', 1)}</div>`;
     if (i === 1) return `<div class="belt small">${['🪀', '🚀', '🪀', '🚀'].map((x) => t(x)).join('')}${t('❓', 1)}${t('❓', 1)}</div>`;
     if (i === 2) return `<div class="art-row"><span class="strip">${['R', 'R', 'R'].map((x) => blockChip(x)).join('')}</span><span class="arrow">→</span>${progView([{ t: 'LOOP', n: 3, body: [{ t: 'R' }] }])}</div>`;
     if (i === 3) return `<div class="art-row">${progView([{ t: 'LOOP', n: null, body: [{ t: 'R' }] }])}<span class="arrow">→</span><span class="big-n">3<small>번</small></span></div>`;
     return `<div class="art-row"><span class="limit-dots">블록 <i class="on"></i><i class="on"></i><i></i> 3개까지</span><span class="arrow">→</span>${progView([{ t: 'LOOP', n: 4, body: [{ t: 'R' }, { t: 'D' }] }])}</div>`;
+  };
+  // 3~4학년 · 5~6학년 기계 안내 그림
+  const Lb = (n, ...xs) => ({ t: 'LOOP', n, body: xs.map((x) => (typeof x === 'string' ? { t: x } : x)) });
+  const Ub = (...xs) => ({ t: 'UNTIL', body: xs.map((x) => (typeof x === 'string' ? { t: x } : x)) });
+  const stageArtUp = (i) => {
+    const t = (x, q) => `<span class="tile sm${q ? ' q' : ''}">${x}</span>`;
+    const arrow = '<span class="arrow">→</span>';
+    if (band() === 2) {
+      if (i === 0) return `<div class="belt small">${['🔴', '🔵', '🔴', '🔴', '🔵'].map((x) => t(x)).join('')}${t('❓', 1)}</div>`;
+      if (i === 1) return `<div class="belt small">${['🚗', '🚗', '🚗', '🧸', '🚗', '🚗'].map((x) => t(x)).join('')}${t('❓', 1)}${t('❓', 1)}</div>`;
+      if (i === 2) return `<div class="art-row"><span class="strip">${['R', 'R', 'R', 'D', 'R', 'R', 'R', 'D'].map((x) => blockChip(x)).join('')}</span>${arrow}${progView([Lb(2, Lb(3, 'R'), 'D')])}</div>`;
+      if (i === 3) return `<div class="art-row">${progView([Lb(3, Lb(2, 'CLAP'))])}${arrow}<span class="big-n">6<small>번</small></span></div>`;
+      return `<div class="art-row"><span class="limit-dots">블록 <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i> 4개까지</span>${arrow}${progView([Lb(3, Lb(3, 'R'), 'D')])}</div>`;
+    }
+    if (i === 0) return `<div class="art-row"><div class="belt small">${['🔴', '🟨', '🔵', '🟥'].map((x) => t(x)).join('')}${t('❓', 1)}</div><span class="big-n">20<small>번째?</small></span></div>`;
+    if (i === 1) return `<div class="belt small">${t('❓', 1)}${t('❓', 1)}${['🔵', '🟥', '🟡', '🟦'].map((x) => t(x)).join('')}</div>`;
+    if (i === 2) return `<div class="art-row"><span class="big-n">➡️<small>× 15</small></span>${arrow}${progView([Lb(3, Lb(5, 'R'))])}</div>`;
+    if (i === 3) return `<div class="art-row">${progView([Ub('R')])}${arrow}<span class="big-n">🚪<small>몇 바퀴?</small></span></div>`;
+    return `<div class="art-row"><span class="big-n">🛣️<small>길 2개</small></span>${arrow}${progView([Ub(Lb(2, 'R'), 'D')])}</div>`;
   };
   const STEPS = {
     pick: ['보고', '눌러서 골라요'],
@@ -777,14 +835,24 @@
     ifs: ['🔁 반복을 넣고', '❓ 만약 안에 할 일을 넣고', '🔦 출발!'],
     seq: ['블록을 차례대로 넣고', '🔦 출발!'],
     bug: ['🐞 틀린 블록을 찾고', '바꾸거나 빼고', '🔦 출발!'],
+    nest: ['🔁 반복을 넣고', '그 안에 🔁 반복을 또 넣고', '✓ 닫기로 한 겹씩 닫고 🔦 출발!'],
+    until: ['🔁🚪 문까지 반복을 넣고', '안에 되풀이할 블록을 넣고', '🔦 출발!'],
+  };
+  const stepsOf = (i) => {
+    if (room === ROOMS[1]) return i === 4 ? STEPS.ifs : null;
+    if (room === ROOMS[2]) return i === 2 ? STEPS.seq : i === 3 ? STEPS.bug : null;
+    const ub = upBand();
+    if (ub === 3) return i === 2 ? STEPS.nest : i === 4 ? STEPS.until : null;
+    if (i === 2 || i === 4) return ub === 2 ? STEPS.nest : STEPS.blocks;
+    return null;
   };
   const stageIntroView = () => {
-    const i = st.stage; const s = STAGES[i];
-    const steps = room === ROOMS[1] ? (i === 4 ? STEPS.ifs : null) : room === ROOMS[2] ? (i === 2 ? STEPS.seq : i === 3 ? STEPS.bug : null) : i === 2 || i === 4 ? STEPS.blocks : null;
+    const i = st.stage; const s = stageOf(i);
+    const steps = stepsOf(i);
     return `<div class="scr stage-intro night">
       <header class="bar"><button class="back" data-act="toDoor">← 문으로</button><span class="grow"></span>${sfxBtn()}</header>
       <div class="si-main">
-        <span class="si-tag">🔧 ${i + 1}번 기계</span>
+        <span class="si-tag">🔧 ${i + 1}번 기계${upBand() > 1 ? ` · ${BAND_NAME[upBand()]} 문제` : ''}</span>
         <h2>${esc(s.name)}</h2>
         <div class="si-row">${window.bandi('big')}<div class="bubble wide"><span>${esc(s.how)}</span>${spk('sayHow')}</div></div>
         <div class="si-art">${stageArt(i)}</div>
@@ -810,7 +878,7 @@
     if (!unlocked(i)) { st.bubble = '앞 기계를 먼저 고쳐야 해.'; render(); say(st.bubble); return; }
     stop(); S.hush();
     st = { screen: 'stageIntro', stage: i, boxes: draw(i), box: 0, roomHints: 0, b: null };
-    render(); say(`${i + 1}번 기계, ${STAGES[i].name}. ${STAGES[i].how}`);
+    render(); say(`${i + 1}번 기계, ${STAGES[i].name}. ${stageOf(i).how}`);
   };
   const startStage = () => { S.hush(); st.screen = 'play'; startBox(); };
   const startBox = () => {
@@ -857,7 +925,7 @@
   };
   const sayClear = () => say(clearText());
   const clearText = () => {
-    const s = STAGES[st.stage];
+    const s = stageOf(st.stage);
     return `${st.stage + 1}번 기계가 다시 움직여요! ${st.roomHints ? '힌트를 보고 끝까지 해냈어요!' : '힌트 없이 혼자 해냈어요!'} ${iga(s.toyName)} 나왔어요. ${s.lesson}`;
   };
 
@@ -865,6 +933,7 @@
   const choose = (i) => {
     const p = prob(); const b = st.b; if (b.solved || b.running) return;
     b.chosen = i;
+    if (p.grids && p.choices[i].prog) b.gres = p.grids.map((g) => E.runOn(g, p.choices[i].prog).ok);
     if (i === p.ans) solve(); else fail('아니에요. ' + p.why[i]);
   };
   const fillAdd = (x) => {
@@ -905,43 +974,52 @@
   const add = (t) => {
     const p = prob(); const b = st.b; if (b.running || b.solved) return;
     b.pickFor = -1; b.lights = []; b.over = 0;
-    if (E.count(b.prog) >= p.limit) { b.msg = `블록은 ${p.limit}개까지만!${p.palette.includes('LOOP') ? ' 반복으로 묶어 봐요.' : ' 빼기로 고쳐 봐요.'}`; b.kind = 'info'; S.play('bump'); render(); return; }
-    if (t === 'LOOP') {
-      if (b.loopOpen) { b.msg = '반복 안에 반복은 넣지 않아요. 먼저 반복을 닫아요.'; b.kind = 'info'; render(); return; }
-      b.prog.push({ t: 'LOOP', n: 2, body: [] }); b.loopOpen = true; b.msg = '반복 안에 넣을 블록을 눌러요. 숫자를 누르면 횟수가 바뀌어요.'; b.kind = 'info';
-    } else {
-      const last = b.prog[b.prog.length - 1];
-      if (last && last.t === 'LOOP' && b.loopOpen) last.body.push({ t }); else b.prog.push({ t });
-      b.msg = '';
-    }
+    if (E.count(b.prog) >= p.limit) { b.msg = `블록은 ${p.limit}개까지만!${p.palette.includes('LOOP') ? ((p.nest || 1) > 1 ? ' 반복 안에 반복을 넣어 묶어 봐요.' : ' 반복으로 묶어 봐요.') : ' 빼기로 고쳐 봐요.'}`; b.kind = 'info'; S.play('bump'); render(); return; }
+    if (t === 'LOOP' || t === 'UNTIL') {
+      const max = p.nest || 1;
+      if (b.depth >= max) { b.msg = max === 1 ? '반복 안에 반복은 넣지 않아요. 먼저 반복을 닫아요.' : `반복은 ${max}겹까지 넣을 수 있어요. 먼저 반복을 닫아요.`; b.kind = 'info'; render(); return; }
+      contAt(b).push(t === 'UNTIL' ? { t, body: [] } : { t, n: 2, body: [] }); b.depth++;
+      b.msg = t === 'UNTIL' ? '문에 닿을 때까지 되풀이할 블록을 눌러요.' : b.depth > 1 ? '안쪽 반복에 넣을 블록을 눌러요. 숫자를 누르면 횟수가 바뀌어요.' : '반복 안에 넣을 블록을 눌러요. 숫자를 누르면 횟수가 바뀌어요.';
+      b.kind = 'info';
+    } else { contAt(b).push({ t }); b.msg = ''; }
     S.play('click'); render();
   };
+  // 빼기: 맨 끝 블록 하나. 닫힌 반복이면 다시 열고 그 안의 끝 블록을 빼요
   const undo = () => {
     const b = st.b; if (b.running || b.solved || !b.prog.length) return;
-    const last = b.prog[b.prog.length - 1];
-    if (last.t === 'LOOP' && b.loopOpen && last.body.length) last.body.pop();
-    else if (last.t === 'LOOP' && !b.loopOpen && last.body.length) { b.loopOpen = true; last.body.pop(); }
-    else { b.prog.pop(); b.loopOpen = false; }
+    for (;;) {
+      const c = contAt(b);
+      if (!c.length) { if (b.depth > 0) { b.depth--; contAt(b).pop(); } break; }
+      const x = c[c.length - 1];
+      if (E.isLoop(x) && x.body.length) { b.depth++; continue; }
+      c.pop(); break;
+    }
     b.pickFor = -1; b.lights = []; b.over = 0; b.msg = '';
     S.play('undo'); render();
   };
   const closeLoop = () => {
-    const b = st.b; const last = b.prog[b.prog.length - 1];
-    if (last && last.t === 'LOOP' && !last.body.length) { b.msg = '반복 안에 블록을 먼저 넣어요.'; b.kind = 'info'; render(); return; }
-    b.loopOpen = false; b.msg = ''; S.play('click'); render();
+    const b = st.b; if (!b.depth) return;
+    if (!contAt(b).length) { b.msg = '반복 안에 블록을 먼저 넣어요.'; b.kind = 'info'; render(); return; }
+    b.depth--; b.msg = ''; S.play('click'); render();
   };
-  const pickN = (i) => { const b = st.b; if (b.running || b.solved) return; b.pickFor = b.pickFor === +i ? -1 : +i; render(); };
-  const setLoopN = (arg) => { const b = st.b; const [i, k] = arg.split(':').map(Number); if (b.prog[i]) b.prog[i].n = k; b.pickFor = -1; b.lights = []; b.over = 0; S.play('click'); render(); };
+  const pickN = (arg) => { const b = st.b; if (b.running || b.solved) return; b.pickFor = String(b.pickFor) === String(arg) ? -1 : String(arg); render(); };
+  const setLoopN = (arg) => {
+    const b = st.b; const j = arg.lastIndexOf(':'); const node = E.at(b.prog, arg.slice(0, j));
+    if (node) node.n = +arg.slice(j + 1);
+    b.pickFor = -1; b.lights = []; b.over = 0; S.play('click'); render();
+  };
+  const emptyLoop = (list) => list.some((x) => E.isLoop(x) && (!x.body.length || emptyLoop(x.body)));
 
   // ---------- 실행 ----------
-  const botEl = () => app.querySelector('.grid .bot');
+  const gridRoot = () => (st.b && st.b.gi != null ? app.querySelector(`.grid[data-g="${st.b.gi}"]`) || app : app);
+  const botEl = () => gridRoot().querySelector('.bot');
   const moveBot = (r, c, bump) => {
     st.b.botAt = [r, c];
     const el = botEl(); if (!el) return;
     el.style.setProperty('--r', r); el.style.setProperty('--c', c);
     el.classList.toggle('bump', !!bump);
   };
-  const lightCell = (r, c) => { const k = E.key(r, c); if (!st.b.lit.includes(k)) st.b.lit.push(k); const el = app.querySelector(`.cell[data-rc="${E.key(r, c)}"]`); if (el) el.classList.add('lit'); };
+  const lightCell = (r, c) => { const k = E.key(r, c); if (!st.b.lit.includes(k)) st.b.lit.push(k); const el = gridRoot().querySelector(`.cell[data-rc="${E.key(r, c)}"]`); if (el) el.classList.add('lit'); };
   const resetGrid = (g, id) => {
     later(() => {
       if (runId !== id || st.b.solved) return;
@@ -965,18 +1043,20 @@
       if (dr) parts.push(`${dr > 0 ? '아래' : '위'} ${Math.abs(dr)}칸`);
       return `반디가 문까지 못 갔어요. ${parts.join(', ')} 더 가야 해요.`;
     }
+    if (res.why === 'long') return '반디가 문에 닿지 못하고 계속 돌기만 해요.';
     return '반디가 길을 잃었어요.';
   };
   // 격자 위에서 움직이기: 한 걸음씩 그리고 끝나면 done(res)
   const animate = (g, acts, done) => {
-    const b = st.b; const res = E.simulate(g, acts); const id = ++runId;
+    const b = st.b; let res = E.simulate(g, acts); const id = ++runId;
+    if (acts.long && (res.ok || res.stepNo >= acts.length)) res = { ...res, ok: false, why: 'long' }; // 문까지 반복이 끝나지 않음
     b.running = true; b.msg = ''; b.lights = []; b.lit = []; b.taken = []; b.botAt = null;
     render();
     moveBot(g.start[0], g.start[1]); lightCell(g.start[0], g.start[1]);
     res.steps.forEach((s, i) => later(() => {
       if (runId !== id) return;
       moveBot(s.r, s.c); lightCell(s.r, s.c);
-      if (s.pick) { b.taken.push(s.pick); const el = app.querySelector(`.cell[data-rc="${s.pick}"]`); if (el) el.classList.add('taken'); S.play('pick'); }
+      if (s.pick) { b.taken.push(s.pick); const el = gridRoot().querySelector(`.cell[data-rc="${s.pick}"]`); if (el) el.classList.add('taken'); S.play('pick'); }
       else S.play(ACT_SFX[s.act] || 'step');
     }, 250 + i * STEP_MS));
     later(() => {
@@ -990,15 +1070,37 @@
     const p = prob(); const b = st.b; if (b.running || b.solved) return;
     if (!b.prog.length) { b.msg = '블록을 먼저 넣어 줘!'; b.kind = 'info'; render(); return; }
     b.pickFor = -1; b.loopOpen = false;
-    const empty = b.prog.find((x) => x.t === 'LOOP' && !x.body.length);
-    if (empty) { b.msg = '빈 반복이 있어요. 반복 안에 블록을 넣어요.'; b.kind = 'info'; render(); return; }
+    if (emptyLoop(b.prog)) { b.msg = '빈 반복이 있어요. 반복 안에 블록을 넣어요.'; b.kind = 'info'; render(); return; }
+    b.depth = 0;
     if (p.kind === 'loopify') return runLoopify();
-    animate(p.grid, E.expand(b.prog), (res, id) => {
+    if (p.kind === 'buildall') return runAll();
+    animate(p.grid, E.expand(b.prog, p.grid), (res, id) => {
       if (res.ok) { solve(); return; }
-      let why = whyText(res, p.grid);
-      if (!E.hasLoop(b.prog) && p.palette.includes('LOOP')) why += ' 반복 블록을 써 볼까요?';
-      fail(why); resetGrid(p.grid, id);
+      fail(whyText(res, p.grid) + moreTip(p, b)); resetGrid(p.grid, id);
     });
+  };
+  const moreTip = (p, b) => {
+    if (!E.hasLoop(b.prog) && p.palette.includes('LOOP')) return ' 반복 블록을 써 볼까요?';
+    if ((p.nest || 1) > 1 && E.depth(b.prog) < 2 && E.count(b.prog) >= p.limit) return ' 반복 안에 반복을 넣어 볼까요?';
+    return '';
+  };
+  // 여러 길: 같은 블록으로 한 길씩 차례로 가 봐요
+  const runAll = () => {
+    const p = prob(); const b = st.b; b.gres = [];
+    const go = (gi) => {
+      b.gi = gi; const g = p.grids[gi];
+      animate(g, E.expand(b.prog, g), (res, id) => {
+        b.gres[gi] = res.ok;
+        if (!res.ok) {
+          fail(`${gi + 1}번 길: ${whyText(res, g)}${moreTip(p, b)}`);
+          later(() => { if (runId === id && !b.solved) { Object.assign(b, { gi: null, lit: [], taken: [], botAt: null, gres: null }); render(); } }, 1600);
+          return;
+        }
+        if (gi + 1 < p.grids.length) { b.running = true; render(); later(() => { if (runId === id) go(gi + 1); }, 450); return; }
+        b.gi = null; solve();
+      });
+    };
+    go(0);
   };
   // 반복 묶기: 만든 블록을 풀어 가며 위의 줄과 하나씩 맞춰 봐요
   const runLoopify = () => {
@@ -1035,19 +1137,21 @@
     const p = prob(); const b = st.b; if (b.running || b.solved) return;
     k = +k; b.chosen = k;
     if (p.scene.shelf) {
+      const tot = E.expand(fillN(p.prog, k)).filter((t) => t === 'PUT').length; const sh = p.scene.shelf;
+      const gap = tot > 8 ? 260 : 420;
       const id = ++runId; b.running = true; b.filled = 0; b.spill = false; b.msg = ''; render();
-      for (let i = 0; i < k; i++) later(() => { if (runId !== id) return; if (i < p.scene.shelf) b.filled = i + 1; else b.spill = true; S.play(i < p.scene.shelf ? 'put' : 'bump'); render(); }, 250 + i * 420);
+      for (let i = 0; i < tot; i++) later(() => { if (runId !== id) return; if (i < sh) b.filled = i + 1; else b.spill = true; S.play(i < sh ? 'put' : 'bump'); render(); }, 250 + i * gap);
       later(() => {
         if (runId !== id) return;
         b.running = false;
         if (k === p.ans) { solve(); return; }
-        fail(k < p.scene.shelf ? `빈 상자가 ${p.scene.shelf - k}개 남았어요.` : `상자가 다 찼는데 ${k - p.scene.shelf}번 더 넣어서 곰 인형이 넘쳤어요.`);
+        fail(tot < sh ? `곰 인형을 ${tot}번 넣었어요. 빈 상자가 ${sh - tot}개 남았어요.` : `상자가 다 찼는데 ${tot - sh}번 더 넣어서 곰 인형이 넘쳤어요.`);
         later(() => { if (runId === id && !b.solved) { b.filled = 0; b.spill = false; b.chosen = null; render(); } }, 1600);
-      }, 250 + k * 420 + 200);
+      }, 250 + tot * gap + 200);
       return;
     }
-    const prog = p.prog.map((x) => (x.t === 'LOOP' ? { ...x, n: k } : x));
-    animate(p.scene, E.expand(prog), (res, id) => {
+    const prog = fillN(p.prog, k);
+    animate(p.scene, E.expand(prog, p.scene), (res, id) => {
       if (res.ok) { solve(); return; }
       fail(whyText(res, p.scene) + (res.why === 'short' ? ' 횟수를 늘려 볼까요?' : ' 횟수를 줄여 볼까요?'));
       resetGrid(p.scene, id);
@@ -1059,7 +1163,7 @@
     const p = prob(); const b = st.b; if (b.running || b.solved) return;
     b.guess = k.split(',').map(Number);
     S.play('click');
-    animate(p.scene, E.expand(p.prog), (res, id) => {
+    animate(p.scene, E.expand(p.prog, p.scene), (res, id) => {
       if (b.guess[0] === p.ans[0] && b.guess[1] === p.ans[1]) { solve(); return; }
       fail(`반디는 ${p.ans[0] + 1}줄 ${p.ans[1] + 1}칸에 섰어요. 고른 칸이 아니에요.`);
       resetGrid(p.scene, id);
@@ -1067,23 +1171,28 @@
     });
   };
   // 고장 난 블록 고치기: 누를 때마다 다음 방향으로, 바꾼 블록은 하나만
-  const fixTap = (arg) => {
+  const fixTap = (path) => {
     const p = prob(); const b = st.b; if (b.running || b.solved) return;
-    const [i, j] = arg.split(':').map(Number);
-    const get = (prog) => (j < 0 ? prog[i] : prog[i].body[j]);
-    const cur = get(b.prog); const opts = p.options;
+    const cur = E.at(b.prog, path); const opts = p.options;
     // 다른 블록을 이미 바꿨으면 그건 원래대로 (원래 프로그램에서 누른 칸만 바꿔요)
     const fresh = E.clone(p.prog);
-    const nextT = opts[(opts.indexOf(cur.t) + 1) % opts.length];
-    get(fresh).t = nextT;
+    E.at(fresh, path).t = opts[(opts.indexOf(cur.t) + 1) % opts.length];
     b.prog = fresh; b.msg = ''; S.play('click'); render();
   };
   const runFix = () => {
     const p = prob(); const b = st.b; if (b.running || b.solved) return;
-    animate(p.grid, E.expand(b.prog), (res, id) => {
+    animate(p.grid, E.expand(b.prog, p.grid), (res, id) => {
       if (res.ok) { solve(); return; }
       fail(whyText(res, p.grid));
       resetGrid(p.grid, id);
+    });
+  };
+  // 실행해 보기 (고르기 문제): 반디가 직접 움직여 보고, 맞히는 건 아이가 해요
+  const demo = () => {
+    const p = prob(); const b = st.b; if (b.running || b.solved) return;
+    animate(p.scene, E.expand(p.show, p.scene), (res, id) => {
+      b.msg = `${res.ok ? '문까지 잘 갔어요.' : whyText(res, p.scene)} 왜 그럴까요?`; b.kind = 'info';
+      render(); say(b.msg); resetGrid(p.scene, id);
     });
   };
 
@@ -1352,7 +1461,7 @@
     introPrev: () => { st.page = Math.max(0, st.page - 1); render(); say(introSay(st.page)); },
     introDone: () => { rec.intro = true; rec.seen[room.id] = true; save(); S.hush(); st = { screen: 'door', bubble: '' }; render(); say(doorBubble()); },
     sayIntro: () => toggleSay(introSay(st.page)),
-    sayHow: () => { const s = STAGES[st.stage]; toggleSay(`${st.stage + 1}번 기계, ${s.name}. ${s.how}`); },
+    sayHow: () => { const s = stageOf(st.stage); toggleSay(`${st.stage + 1}번 기계, ${s.name}. ${s.how}`); },
     startStage,
     hint: showHint,
     choose: (i) => choose(+i),
@@ -1362,7 +1471,7 @@
     closeLoop: () => (prob().kind === 'ifbuild' ? closeLoop2() : closeLoop()),
     run: () => (prob().kind === 'ifbuild' ? run2() : run()),
     pickN, setLoopN, sortTo, oddbin, slot, tchoose, twhere,
-    setn, where, fixTap, runFix,
+    setn, where, fixTap, runFix, demo,
     ordPick, ordUndo, swapTap, gchoose, bugTap, bugRun, sfTap, sfReset, delTap, runEdit,
     sayClear: () => toggleSay(clearText()),
   };

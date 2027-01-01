@@ -569,3 +569,27 @@ em.no.q { background: var(--bad); color: #3a0d05; }
 .who-scr .bar { align-self: stretch; }
 .field input { width: 100%; min-width: 0; box-sizing: border-box; }
 .who-main > * { max-width: 100%; }
+
+/* ===== 3~4학년 · 5~6학년: 겹 반복 · 문까지 반복 · 여러 길 ===== */
+.loop .loop-body .loop { padding: 4px 6px 6px; border-radius: 14px; }
+.loop .loop-body .loop .loop-head { font-size: 16px; }
+.loop .loop-body .loop .num { min-width: 32px; height: 30px; font-size: 19px; }
+.loop.until { background: #123f47; border-color: #5fd4e0; }
+.loop.until .loop-head { color: #c9f5fa; }
+.loop.until.open { box-shadow: 0 0 16px #5fd4e055; }
+.loop .num.door-n { background: #e9fbfd; font-size: 20px; }
+.pal.b-UNTIL { background: #1d6470; box-shadow: 0 5px 0 #0c3439; }
+.pal.b-UNTIL small { white-space: nowrap; }
+.grids { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: flex-start; }
+.grids .grid-wrap { flex-direction: column; align-items: center; gap: 6px; }
+.side.grids { flex-direction: column; flex-wrap: nowrap; }
+.grids .grid { --cell: min(calc((44vw - 70px) / var(--cols)), calc((100dvh - 400px) / (var(--rows) * 2 + 1)), 52px); }
+@media (max-width: 760px) { .side.grids { flex-direction: row; flex-wrap: wrap; align-items: flex-end; } .grids .grid { --cell: min(calc((50vw - 60px) / var(--cols)), calc(26dvh / var(--rows)), 44px); } }
+.g-lab { color: var(--soft); font-weight: 800; font-size: 16px; }
+.g-lab .ok { color: var(--ok); }
+.g-lab .no { color: var(--bad); }
+.pick-top { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; justify-content: center; }
+.pick-prog { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.cell .dr { position: absolute; left: 2px; bottom: 0; font-style: normal; font-size: 16px; }
+.shelf-scene.rows { display: grid; grid-template-columns: repeat(var(--sc), auto); }
+.belt-area .belt + .belt { margin-top: 6px; }
