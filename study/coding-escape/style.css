@@ -433,15 +433,15 @@ button.tc:active { transform: scale(.95); }
   .rule { font-size: 17px; }
 }
 /* 블록 만들기(2번 방)는 블록이 많아서 조금 작게 */
-@media (min-width: 761px) and (min-aspect-ratio: 4/5) { .kind-ifbuild .two { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); } }
-.kind-ifbuild .editor { max-width: 560px; gap: 10px; }
-.kind-ifbuild .prog .blk { min-width: 52px; font-size: 21px; padding: 4px 8px; }
-.kind-ifbuild .loop-body, .kind-ifbuild .if-body { min-height: 40px; padding: 4px; }
-.kind-ifbuild .if-head { font-size: 15px; }
-.kind-ifbuild .cond { font-size: 16px; }
-.kind-ifbuild .pal { min-height: 58px; min-width: 62px; font-size: 22px; }
-.kind-ifbuild .pal small { font-size: 12px; }
-.kind-ifbuild .go { min-height: 58px; font-size: 24px; }
+@media (min-width: 761px) and (min-aspect-ratio: 4/5) { .kind-ifbuild .two, .kind-ifall .two { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); } }
+.kind-ifbuild .editor, .kind-ifall .editor { max-width: 560px; gap: 10px; }
+.kind-ifbuild .prog .blk, .kind-ifall .prog .blk { min-width: 52px; font-size: 21px; padding: 4px 8px; }
+.kind-ifbuild .loop-body, .kind-ifbuild .if-body, .kind-ifall .loop-body, .kind-ifall .if-body { min-height: 40px; padding: 4px; }
+.kind-ifbuild .if-head, .kind-ifall .if-head { font-size: 15px; }
+.kind-ifbuild .cond, .kind-ifall .cond { font-size: 16px; }
+.kind-ifbuild .pal, .kind-ifall .pal { min-height: 58px; min-width: 62px; font-size: 22px; }
+.kind-ifbuild .pal small, .kind-ifall .pal small { font-size: 12px; }
+.kind-ifbuild .go, .kind-ifall .go { min-height: 58px; font-size: 24px; }
 .choices.rules { flex-wrap: wrap; }
 .choices.rules .choice { min-width: 0; }
 @media (max-width: 760px), (max-aspect-ratio: 4/5) {
@@ -593,3 +593,24 @@ em.no.q { background: var(--bad); color: #3a0d05; }
 .cell .dr { position: absolute; left: 2px; bottom: 0; font-style: normal; font-size: 16px; }
 .shelf-scene.rows { display: grid; grid-template-columns: repeat(var(--sc), auto); }
 .belt-area .belt + .belt { margin-top: 6px; }
+
+/* ===== 2번 방 3~4학년 · 5~6학년: 만약 안에 만약 · 바위 · 길 여러 개 ===== */
+.rule.inner { background: #fff1cc; border: 2px dashed #d9a441; padding: 6px 10px; border-radius: 14px; font-size: .92em; gap: 4px; }
+.rl.nest { align-items: flex-start; }
+.rl.nest > .rule.inner { flex-basis: 100%; margin-left: 18px; }
+.rule.inner .rl.on { background: #ffe066; }
+.swap-cards { gap: 14px; flex-wrap: wrap; justify-content: center; }
+.swap-cards .rule.small .rule-t { display: block; }
+.tc.rock { background: #3a3346; }
+.side.tracks { gap: 14px; }
+.side.tracks .track-wrap { gap: 6px; }
+.track-wrap.active .track { box-shadow: 0 0 0 3px #ffe06688; }
+.ifb .ifb { margin-top: 2px; }
+.palette.many { gap: 6px; }
+.palette.many .pal { min-height: 50px; min-width: 56px; font-size: 18px; padding: 4px 6px; }
+.palette.many .pal small { font-size: 11px; line-height: 1.2; }
+.side.tracks { min-width: 0; max-width: 100%; }
+.side.tracks .track { --tc: min(calc((38vw - 60px - var(--n) * 5px) / var(--n)), 46px); }
+@media (max-width: 760px), (max-aspect-ratio: 4/5) { .side.tracks .track { --tc: min(calc((100vw - 70px) / var(--n)), 44px); } }
+.kind-ifbuild .track, .kind-ifall .track { --tc: min(calc((38vw - 60px - var(--n) * 5px) / var(--n)), 56px); }
+@media (max-width: 760px), (max-aspect-ratio: 4/5) { .kind-ifbuild .track, .kind-ifall .track, .side.tracks .track { --tc: min(calc((100vw - 60px - var(--n) * 5px) / var(--n)), 44px); } }

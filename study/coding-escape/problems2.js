@@ -28,7 +28,7 @@
     name: '과자 공장',
     icon: '🍬',
     thing: '과자',
-    bins: { basket: ['🧺', '바구니'], box: ['📦', '상자'], bag: ['🛍️', '봉지'] },
+    bins: { basket: ['🧺', '바구니'], box: ['📦', '상자'], bag: ['🛍️', '봉지'], tray: ['🍽️', '접시'] },
     stages: [
       {
         name: '규칙대로 나누기', toy: '🍭', toyName: '막대사탕',
