@@ -78,7 +78,7 @@ README.md                              부모님도 읽을 수 있는 설명
 | 6학년 1학기 수학 | `study/math6-1/` (학년 고르기: `study/math/`) | `node study/math6-1/tests/run.js` |
 | 역사 탐험대 | `study/history/` | `node study/history/tests/run.js` |
 | 코딩 방탈출 | `study/coding-escape/` | `node study/coding-escape/tests/run.js` |
-| 역사 타임머신: 그날의 선택 | `study/history-choice/` | 검사 스크립트 없음 (열 때 `validate` 가 이야기 데이터를 확인, 콘솔 보기) |
+| 역사 타임머신: 그날의 선택 | `study/history-choice/` | 브라우저: `node study/history-choice/tests/play.js [--shots 폴더]` (모든 이야기의 모든 선택을 해 봐요) |
 | 픽셀 마법사 연구소 | `coding/pixel-magic-lab/` | 그 폴더에서 `npm install` → `npm test`, `npm run build` (열리는 앱은 `dist/`) |
 | 영어 문장 블록 | `english/sentence/` | `node english/sentence/tests/run.js` |
 | 영어 말하기 15분 (어른용) | `english/speak/` | `node english/speak/tests/run.js` |
