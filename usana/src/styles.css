@@ -185,3 +185,4 @@ textarea.msg { line-height: 1.6; }
 .home-memo { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--chip-bg); font-size: 0.92rem; white-space: pre-line;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .break { overflow-wrap: anywhere; }
+.need-days { background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: 14px; padding: 12px 14px; }

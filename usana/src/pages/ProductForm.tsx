@@ -8,14 +8,16 @@ import { toNumber } from '../lib/calc';
 import { findBanned } from '../lib/compliance';
 
 // 숫자 칸은 입력 중에 문자열로 들고 있다가 저장할 때 숫자로 바꿈
-interface FormState extends Omit<NewRecord<Product>, 'daysPerUnit' | 'price'> {
+interface FormState extends Omit<NewRecord<Product>, 'daysPerUnit' | 'price' | 'points' | 'retailPrice'> {
   daysPerUnit: string;
   price: string;
+  points: string;
+  retailPrice: string;
 }
 
 const empty: FormState = {
   name: '', category: '', functionalClaim: '', dailyDose: '', unitSize: '',
-  daysPerUnit: '', price: '', interestTags: [], cautions: '',
+  daysPerUnit: '', price: '', interestTags: [], cautions: '', productNumber: '', points: '', retailPrice: '',
 };
 
 
@@ -31,7 +33,8 @@ export default function ProductForm() {
   useEffect(() => {
     if (!id) return;
     getProduct(id).then((p) => {
-      if (p) setF({ ...p, daysPerUnit: String(p.daysPerUnit), price: p.price ? p.price.toLocaleString('ko-KR') : '' });
+      if (p) setF({ ...p, daysPerUnit: p.daysPerUnit ? String(p.daysPerUnit) : '', price: p.price ? p.price.toLocaleString('ko-KR') : '',
+        points: p.points ? String(p.points) : '', retailPrice: p.retailPrice ? p.retailPrice.toLocaleString('ko-KR') : '', productNumber: p.productNumber ?? '' });
       setLoaded(true);
     });
   }, [id]);
@@ -57,6 +60,9 @@ export default function ProductForm() {
       price: toNumber(f.price),
       interestTags: f.interestTags,
       cautions: f.cautions?.trim(),
+      productNumber: f.productNumber?.trim() || undefined,
+      points: toNumber(f.points) || undefined,
+      retailPrice: toNumber(f.retailPrice) || undefined,
     };
     if (id) {
       await updateProduct(id, data);
@@ -103,7 +109,20 @@ export default function ProductForm() {
             <input id="p-days" className="input" inputMode="numeric" placeholder="예: 28" value={f.daysPerUnit} onChange={(e) => set('daysPerUnit', e.target.value.replace(/[^0-9]/g, ''))} />
           </label>
           <label className="field">
-            <span>가격(원)</span>
+            <span>제품번호</span>
+            <input id="p-num" className="input" inputMode="numeric" placeholder="예: 100" value={f.productNumber ?? ''} onChange={(e) => set('productNumber', e.target.value)} />
+          </label>
+          <label className="field">
+            <span>실적점수</span>
+            <input id="p-points" className="input" inputMode="numeric" value={f.points} onChange={(e) => set('points', e.target.value.replace(/[^0-9]/g, ''))} />
+          </label>
+          <label className="field">
+            <span>소비자가(원)</span>
+            <input id="p-retail" className="input" inputMode="numeric" value={f.retailPrice}
+              onChange={(e) => { const n = toNumber(e.target.value); set('retailPrice', n ? n.toLocaleString('ko-KR') : ''); }} />
+          </label>
+          <label className="field">
+            <span>멤버십 가격(원)</span>
             <input id="p-price" className="input" inputMode="numeric" placeholder="예: 45,000" value={f.price}
               onChange={(e) => { const n = toNumber(e.target.value); set('price', n ? n.toLocaleString('ko-KR') : ''); }} />
           </label>

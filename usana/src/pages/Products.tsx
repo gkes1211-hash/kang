@@ -20,14 +20,14 @@ export default function Products() {
     .filter((p) => {
       const qq = q.trim();
       if (!qq) return true;
-      return p.name.includes(qq) || p.interestTags.some((t) => t.includes(qq)) || p.category.includes(qq);
+      return p.name.includes(qq) || p.interestTags.some((t) => t.includes(qq)) || p.category.includes(qq) || (p.productNumber ?? '') === qq;
     })
     .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 
   return (
     <>
       <Header title="제품" right={<Link className="btn primary small-btn" to="/products/new">+ 제품 추가</Link>} />
-      <input className="input search" type="search" placeholder="제품명·분류·관심사로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="input search" type="search" placeholder="제품명·제품번호·분류·관심사로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
       {categories.length > 0 && (
         <div className="chips scroll">
           {['전체', ...categories].map((c) => (
@@ -47,7 +47,10 @@ export default function Products() {
             <b className="name">{p.name}</b>
             {p.category && <span className="badge">{p.category}</span>}
           </div>
-          <div className="muted small">1통 {p.daysPerUnit}일분 · {won(p.price)}</div>
+          <div className="muted small">
+            {p.productNumber ? `No.${p.productNumber} · ` : ''}{p.unitSize ? `${p.unitSize} · ` : ''}{won(p.price)}{p.points ? ` · ${p.points}점` : ''}
+          </div>
+          {!p.daysPerUnit && <div className="warn small">1통 섭취 기간 확인 필요</div>}
           {p.interestTags.length > 0 && <div className="muted small">#{p.interestTags.join(' #')}</div>}
         </Link>
       ))}

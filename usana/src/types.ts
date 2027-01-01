@@ -65,6 +65,9 @@ export interface Product extends BaseRecord {
   price: number;
   interestTags: string[];
   cautions?: string;
+  productNumber?: string; // 유사나 제품번호 (예: 100)
+  points?: number; // 실적점수
+  retailPrice?: number; // 소비자가 (price는 멤버십 가격)
 }
 
 export interface Purchase extends BaseRecord {

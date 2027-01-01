@@ -36,8 +36,11 @@ export default function ProductDetail() {
         <dl className="info">
           <dt>1일 섭취량</dt><dd>{p.dailyDose || '-'}</dd>
           <dt>1통 용량</dt><dd>{p.unitSize || '-'}</dd>
-          <dt>1통 섭취 기간</dt><dd>{p.daysPerUnit}일</dd>
-          <dt>가격</dt><dd>{won(p.price)}</dd>
+          <dt>1통 섭취 기간</dt><dd>{p.daysPerUnit ? `${p.daysPerUnit}일` : <span className="warn">확인 필요</span>}</dd>
+          <dt>멤버십 가격</dt><dd>{won(p.price)}</dd>
+          {p.retailPrice ? <><dt>소비자가</dt><dd>{won(p.retailPrice)}</dd></> : null}
+          {p.productNumber ? <><dt>제품번호</dt><dd>{p.productNumber}</dd></> : null}
+          {p.points ? <><dt>실적점수</dt><dd>{p.points}점</dd></> : null}
           <dt>관심사</dt><dd>{p.interestTags.length ? p.interestTags.join(', ') : '-'}</dd>
         </dl>
       </div>

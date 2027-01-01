@@ -87,6 +87,21 @@ export async function deleteProduct(id: string): Promise<void> {
   notify();
 }
 
+/** 제품 목록 한꺼번에 넣기. 제품번호나 이름이 같은 제품이 이미 있으면 건너뜀 */
+export async function importProducts(items: NewRecord<Product>[]): Promise<{ added: number; skipped: number }> {
+  const existing = await db.products.toArray();
+  const names = new Set(existing.map((p) => p.name.trim()));
+  const nums = new Set(existing.map((p) => p.productNumber).filter(Boolean));
+  const toAdd = items.filter((i) => !names.has(i.name.trim()) && !(i.productNumber && nums.has(i.productNumber)));
+  const base = Date.now();
+  await db.products.bulkAdd(toAdd.map((i, n) => {
+    const at = new Date(base + n).toISOString();
+    return { ...i, id: newId(), createdAt: at, updatedAt: at };
+  }));
+  notify();
+  return { added: toAdd.length, skipped: items.length - toAdd.length };
+}
+
 export async function countPurchasesOfProduct(productId: string): Promise<number> {
   return db.purchases.where('productId').equals(productId).count();
 }

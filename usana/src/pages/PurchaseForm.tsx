@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Header } from '../components/ui';
 import { useQuery } from '../data/useQuery';
-import { addPurchase, getCustomer, listProducts } from '../data/repo';
+import { addPurchase, getCustomer, listProducts, updateProduct } from '../data/repo';
 import { calcRunOutDate, toNumber, won } from '../lib/calc';
 import { daysBetween, fmtDate, today } from '../lib/date';
 import type { Product } from '../types';
@@ -21,6 +21,7 @@ export default function PurchaseForm() {
   const [amount, setAmount] = useState('');
   const [amountTouched, setAmountTouched] = useState(false);
   const [error, setError] = useState('');
+  const [daysInput, setDaysInput] = useState('');
 
   const pick = (p: Product) => {
     setProduct(p);
@@ -32,15 +33,20 @@ export default function PurchaseForm() {
     if (product && !amountTouched) setAmount((product.price * qn).toLocaleString('ko-KR'));
   };
 
-  const runOut = product && date ? calcRunOutDate(date, product.daysPerUnit, quantity, people) : '';
+  // 1통 섭취 기간을 모르는 제품이면 여기서 입력받음
+  const needDays = !!product && !product.daysPerUnit;
+  const days = product ? product.daysPerUnit || toNumber(daysInput) : 0;
+  const runOut = product && date && days ? calcRunOutDate(date, days, quantity, people) : '';
   const list = (products ?? [])
-    .filter((p) => !q.trim() || p.name.includes(q.trim()) || p.category.includes(q.trim()))
+    .filter((p) => !q.trim() || p.name.includes(q.trim()) || p.category.includes(q.trim()) || (p.productNumber ?? '') === q.trim())
     .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (!product) return setError('제품을 골라 주세요.');
     if (!date) return setError('구매일을 정해 주세요.');
+    if (!days) return setError('1통 섭취 기간(일)을 적어 주세요. 소진일 계산에 필요해요.');
+    if (needDays) await updateProduct(product.id, { daysPerUnit: days });
     await addPurchase({
       customerId: id,
       productId: product.id,
@@ -62,7 +68,7 @@ export default function PurchaseForm() {
             <div className="picked">
               <div>
                 <b>{product.name}</b>
-                <div className="muted small">1통 {product.daysPerUnit}일분 · {won(product.price)}</div>
+                <div className="muted small">{product.daysPerUnit ? `1통 ${product.daysPerUnit}일분 · ` : ''}{won(product.price)}</div>
               </div>
               <button type="button" className="btn small-btn" onClick={() => setProduct(null)}>바꾸기</button>
             </div>
@@ -74,7 +80,7 @@ export default function PurchaseForm() {
                 {list.map((p) => (
                   <button type="button" key={p.id} className="pick-item" onClick={() => pick(p)}>
                     <b>{p.name}</b>
-                    <span className="muted small">{p.category} · {p.daysPerUnit}일분 · {won(p.price)}</span>
+                    <span className="muted small">{p.category}{p.daysPerUnit ? ` · ${p.daysPerUnit}일분` : ''} · {won(p.price)}</span>
                   </button>
                 ))}
               </div>
@@ -98,6 +104,14 @@ export default function PurchaseForm() {
           <input id="pf-date" className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
 
+        {needDays && (
+          <label className="field need-days">
+            <span>1통 섭취 기간(일) *</span>
+            <input id="pf-days" className="input" inputMode="numeric" placeholder="예: 28 (1통 용량 ÷ 1일 섭취량)" value={daysInput} onChange={(e) => setDaysInput(e.target.value.replace(/[^0-9]/g, ''))} />
+            <span className="muted small">이 제품은 아직 섭취 기간이 없어요. 한 번 적으면 제품 정보에 저장돼서 다음부터는 안 물어봐요.</span>
+          </label>
+        )}
+
         <label className="field">
           <span>금액(원)</span>
           <input id="pf-amount" className="input" inputMode="numeric" value={amount}
@@ -110,11 +124,11 @@ export default function PurchaseForm() {
             <>
               <b className="big">{fmtDate(runOut)}</b>
               <span className="muted small">
-                {product!.daysPerUnit}일 × {quantity}통 ÷ {people}명 = {daysBetween(date, runOut)}일분
+                {days}일 × {quantity}통 ÷ {people}명 = {daysBetween(date, runOut)}일분
               </span>
             </>
           ) : (
-            <span className="muted">제품을 고르면 계산돼요.</span>
+            <span className="muted">{needDays ? '1통 섭취 기간을 적으면 계산돼요.' : '제품을 고르면 계산돼요.'}</span>
           )}
         </div>
 
