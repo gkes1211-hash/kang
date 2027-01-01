@@ -164,6 +164,25 @@ for (const sid of SCI.order) {
   }
 }
 
+// 🎴 용어 놀이: 그림 문제 (data/<학기>/words.js)
+for (const sid of SCI.order) {
+  const S = SCI.semesters[sid];
+  (S.pics || []).forEach((pic, i) => {
+    const w = `${sid} 그림 ${i + 1}`;
+    check(w, !!S.cards[pic.card], `정답 카드 ${pic.card} 가 없어요`);
+    bubbleOk(`${w} 질문`, pic.q);
+    (pic.not || []).forEach((id) => check(w, !!S.cards[id], `비슷한 카드 ${id} 가 없어요`));
+    bubbleOk(`${w} 힌트`, `💡 ${pic.hint} 보기를 하나 지웠어요.`);
+    check(w, filled(pic.svg) && !/<script|on\w+=/i.test(pic.svg), '그림(svg)이 비었거나 스크립트가 들어 있어요');
+    if (S.cards[pic.card]) check(w, Object.values(S.cards).filter((c) => c.unit === S.cards[pic.card].unit).length >= 4, '보기 4개를 만들 카드가 모자라요');
+  });
+  // 미니 테스트 말풍선 길이: 뜻 → 용어 문제 / O·X 정답 풀이
+  Object.values(S.cards).forEach((c) => {
+    bubbleOk(`${sid} 카드 ${c.name} 문제`, `'${c.say}' 이 뜻의 용어는?`);
+    bubbleOk(`${sid} 카드 ${c.name} 풀이`, `정답은 '${c.name}'이야. ${c.say}`);
+  });
+}
+
 // 앱 파일: index.html 이 부르는 파일이 있고, sw.js 가 모두 담는지
 const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 for (const f of [...scripts, 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png']) {
