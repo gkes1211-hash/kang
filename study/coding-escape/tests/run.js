@@ -350,6 +350,9 @@ ROOM3.stages.forEach((st, si) => {
   });
 });
 
+// 3~4학년 · 5~6학년 문제
+require('./up.js')({ check, ids, periodic, period, same, filled, EMOJI });
+
 // 앱 파일이 오프라인 저장 목록(sw.js)에 다 들어 있는지
 const ROOT = path.join(__dirname, '..');
 const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');

@@ -122,6 +122,11 @@ for (const sid of SCI.order) {
     });
     const pool = [...new Set(X.notes.flatMap((n) => (n.s.match(/\[(.+?)\]/g) || []).map((x) => x.slice(1, -1))))];
     X.notes.filter((n) => !n.d).forEach((n, i) => { const bl = (n.s.match(/\[(.+?)\]/g) || []).map((x) => x.slice(1, -1)); check(`${w0} 정리`, pool.filter((p) => !bl.includes(p)).length >= 2, '헷갈리는 낱말을 고를 다른 빈칸이 모자라요 (d 를 적어 줘요)'); });
+    // 실험 판마다: 💪 다지기 4문제 + ✍️ 한 문장(핵심 정리 1개 이상)을 낼 수 있어야 해요 (app.js 의 한 판 흐름)
+    rids.forEach((rid) => {
+      check(`${w0} ${rid}`, X.qs.filter((q) => q.round === rid).length >= 4, `다지기 문제가 ${X.qs.filter((q) => q.round === rid).length}개예요 (4개 이상)`);
+      check(`${w0} ${rid}`, X.notes.some((n) => n.round === rid), '한 문장 정리에 쓸 핵심 정리 문장이 없어요');
+    });
     for (const tier of [1, 2]) check(w0, X.qs.filter((q) => q.tier === tier).length >= 10, `tier ${tier} 문제는 10개 이상 (한 번에 10개씩 내요)`);
     check(w0, X.qs.filter((q) => q.tier === 1).length >= 6 && X.qs.filter((q) => q.tier === 2).length >= 9, '실전 연습(기본 6 + 실력 9)을 만들 문제가 모자라요');
     // 실력(tier 2)은 기본과 다른 종류가 섞여야 해요: 순서·모두 고르기·문장 완성(빈칸 2개 이상)·그래프/표

@@ -65,7 +65,8 @@
     // mode 'practice': 틀리면 힌트 → (보기 줄이기) → 정답과 풀이  /  'test': 한 번 내고 바로 다음 (맞고 틀림 안 보여 줌)
     // done({ ok, first })
     const qText = (q) => (q.t === 'fill' ? '빈칸에 알맞은 낱말을 골라 문장을 완성해요.' : q.q);
-    const renderQ = (host, q, mode, done, nextLabel = '다음 ▶') => {
+    // inRound: 실험 판 안에서 낼 때 ("🧪 실험 다시 보기" 버튼을 숨겨요)
+    const renderQ = (host, q, mode, done, nextLabel = '다음 ▶', inRound = false) => {
       let tries = 0; let over = false;
       const practice = mode === 'practice';
       say(q.t === 'fill' ? `${qText(q)}` : q.q);
@@ -77,7 +78,7 @@
         say(`${ok && tries === 0 ? '딩동댕! ' : ok ? '맞았어! ' : '정답을 같이 봐요. '}${q.why}`);
         const gain = ok && tries === 0 ? 2 : 1; addStars(gain);
         const af = host.querySelector('.after');
-        af.innerHTML = `${q.round ? `<button type="button" class="pill" data-go="round" data-arg="${q.round}">🧪 실험 다시 보기</button>` : ''}<button type="button" class="main">${nextLabel}</button>`;
+        af.innerHTML = `${q.round && !inRound ? `<button type="button" class="pill" data-go="round" data-arg="${q.round}">🧪 실험 다시 보기</button>` : ''}<button type="button" class="main">${nextLabel}</button>`;
         af.querySelector('.main').onclick = () => done({ ok, first: ok && tries === 0 });
       };
       const miss = (hintMsg) => { tries++; if (practice) say(hintMsg); };
@@ -188,6 +189,30 @@
         host.dataset.qid = q.id;
       };
       next();
+    };
+
+    // ---------------------------------------------------------------- 실험 판 안에서 쓰는 문제 (app.js: 🧠 떠올리기 · 💪 다지기 · ✍️ 한 문장)
+    const uidOf = (rid) => String(rid).split('-')[0];
+    const qTag = (q) => (q.t === 'fill' ? '✍️ 문장 완성' : q.t === 'order' ? '🔢 순서대로' : q.t === 'multi' ? '☑️ 모두 고르기' : q.t === 'ox' ? '⭕❌' : '');
+    // 그 판 문제 n개: 기본 먼저, 실력도 섞어서 (skip: 이미 낸 문제 id)
+    const roundQs = (rid, n, skip = []) => {
+      const b = bank(uidOf(rid)); if (!b) return [];
+      const all = b.qs.filter((q) => q.round === rid && !skip.includes(q.id)).map((q) => ({ ...q, uid: uidOf(rid) }));
+      const t1 = shuffle(all.filter((q) => q.tier === 1)); const t2 = shuffle(all.filter((q) => q.tier === 2));
+      const half = Math.ceil(n / 2);
+      const pick = [...t1.slice(0, half), ...t2.slice(0, n - half)];
+      const rest = [...t1.slice(half), ...t2.slice(n - half)];
+      while (pick.length < n && rest.length) pick.push(rest.shift());
+      return pick.sort((a, c) => a.tier - c.tier);
+    };
+    // 그 판의 핵심 정리 문장 (빈칸 채우기) 최대 n개
+    const roundNotes = (rid, n = 2) => {
+      const uid = uidOf(rid); const b = bank(uid); if (!b) return [];
+      const pool = [...new Set(b.notes.flatMap((x) => (x.s.match(/\[(.+?)\]/g) || []).map((y) => y.slice(1, -1))))];
+      return b.notes.map((x, i) => ({ x, i })).filter(({ x }) => x.round === rid).slice(0, n).map(({ x, i }) => {
+        const blanks = (x.s.match(/\[(.+?)\]/g) || []).map((y) => y.slice(1, -1));
+        return { id: `${uid}-note${i}`, t: 'fill', s: x.s, d: x.d || shuffle(pool.filter((w) => !blanks.includes(w))).slice(0, 2), hint: x.hint || '오늘 실험에서 배운 말을 떠올려 봐.', why: x.s.replace(/[[\]]/g, '') };
+      });
     };
 
     // ---------------------------------------------------------------- 화면들
@@ -339,7 +364,7 @@
     };
 
     return {
-      views,
+      views, renderQ, markWrong, roundQs, roundNotes, qTag,
       homeTile: () => {
         if (!hasExam()) return '';
         const due = dueList().length;

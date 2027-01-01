@@ -81,13 +81,8 @@
     if (b) go(b.dataset.go, b.dataset.arg);
   });
 
-  // 학습 앱 모음(전체 메뉴)으로 돌아가는 버튼: 보통 브라우저나 "학습 앱 모음" 아이콘 창에서만 (이 앱만 따로 설치한 창에서는 감춤)
-  const menuLink = (() => {
-    let desk = false;
-    try { desk = sessionStorage.getItem('kang-desktop-menu') === '1'; } catch (e) { /* 표시 없음 */ }
-    const solo = matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches || navigator.standalone;
-    return solo && !desk ? '' : '<a class="menu-link" href="../../">← 🎒 학습 앱 모음</a>';
-  })();
+  // 학습 앱 모음으로 가는 버튼은 부모님 요청으로 뺐어요 (2026-12-23)
+  const menuLink = '';
 
   // ---------------------------------------------------------------- 처음 화면 (오늘 할 탐험 하나 + 문 두 개)
   const LEVELS = [[0, '새내기 탐험가'], [20, '꼬마 탐험가'], [50, '씩씩한 탐험가'], [100, '노련한 탐험가'], [180, '역사 박사'], [300, '시간 여행 대장']];
@@ -111,36 +106,44 @@
     const m = S.explorer;
     const met = metCount();
     const due = ADV.dueCount();
-    const patches = H.eras.map((e, i) => {
+    // 2026-12-29 부모님 요청: 조각보 대신 "오늘의 여정"이 메인, 시대별 모험은 아래에 같은 크기 버튼으로.
+    // 시대별 모험은 언제나 열려 있어요 (부모님: 잠글 필요는 없음). 안내 글만 오늘의 여정을 먼저 하라고 해요.
+    const open = true; const fin = JR.doneToday();
+    const tiles = H.eras.map((e) => {
       const list = ADV.eraAdv(e.id);
       const done = list.filter((a) => S.adv[a.id]).length;
-      const now = S.lastEra === e.id && done < list.length;
-      return `<button class="patch p${i}${now ? ' now' : ''}" data-go="era" data-arg="${e.id}" style="${cloth(e)}" aria-label="${esc(e.name)}: 모험 ${list.length}편 중 ${done}편 끝냄">
-        ${now ? '<span class="needle">🪡 하는 중</span>' : ''}<span class="pe" aria-hidden="true">${e.emoji}</span>
+      const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+      return `<button class="era-t${open ? '' : ' locked'}" ${open ? `data-go="era" data-arg="${e.id}"` : 'data-lock="1"'} style="${cloth(e)}" aria-label="${esc(e.name)}: 모험 ${list.length}편 중 ${done}편 끝냄">
+        <span class="pe" aria-hidden="true">${e.emoji}</span>
         <span class="nm">${esc(eraShort(e))}</span><span class="yr">${esc(spanShort(e))}</span>
-        ${stitches(list, list.length && done === list.length)}</button>`;
+        <span class="era-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
+        <span class="cnt">${done === list.length && list.length ? '🏅 ' : ''}모험 ${done} / ${list.length}</span></button>`;
     }).join('');
-    $app.innerHTML = `<div class="q-home"><div class="q-side">${menuLink}
-      <div class="q-who"><button class="q-me" data-go="advSetup">${m ? `<span class="av">${esc(m.av)}</span><b>${esc(m.name)} 대원</b><span>${lv.n}단계 ${esc(lv.name)}</span>` : '<span class="av">🧭</span><b>탐험대원 등록하기</b>'}</button><span class="q-st">⭐ ${S.stars}</span></div>
-      <h1 class="q-title">어느 시대로<br>떠날까?</h1>
+    $app.innerHTML = `<div class="t-home">${menuLink}
+      <div class="t-top"><div class="q-who"><button class="q-me" data-go="advSetup">${m ? `<span class="av">${esc(m.av)}</span><b>${esc(m.name)} 대원</b><span>${lv.n}단계 ${esc(lv.name)}</span>` : '<span class="av">🧭</span><b>탐험대원 등록하기</b>'}</button><span class="q-st">⭐ ${S.stars}</span></div>
+        <div class="q-tags">
+          <button data-go="book"><span>🗂️</span>인물 도감 <em>${met}/${H.people.length}</em></button>
+          <button data-go="trainPick"><span>🚂</span>연표 기차</button>
+          <button id="qz"${due ? ' data-go="advReview"' : ''}><span>🧠</span>기억 퀴즈 <em>${due}</em></button>
+        </div></div>
+      <h1 class="t-title">오늘의 여정을 떠나요!</h1>
       ${due ? `<button class="q-review" data-go="advReview">🧠 기억 퀴즈 ${due}개가 찾아왔어요 <b>풀러 가기</b></button>` : ''}
-      ${JR.homeCard()}</div>
-      <div class="quilt">${patches}</div>
-      <div class="q-foot"><div class="q-tags">
-        <button data-go="book"><span>🗂️</span>인물 도감 <em>${met}/${H.people.length}</em></button>
-        <button data-go="trainPick"><span>🚂</span>연표 기차</button>
-        <button id="qz"${due ? ' data-go="advReview"' : ''}><span>🧠</span>기억 퀴즈 <em>${due}</em></button>
-      </div>
-      <button class="q-all" data-go="advList">🎮 모든 모험 한 줄로 보기 (${advDone()} / ${H.adventures.length})</button>
-      <p class="note">기록은 이 기기에만 저장돼요. 🔊 버튼은 기기에 한국어 목소리가 있어야 소리가 나요.</p></div></div>`;
+      ${JR.homeCard()}
+      <section class="t-eras">
+        <div class="t-eh"><b>🧩 시대별 모험</b><span>${fin ? '더 하고 싶으면 시대를 골라요. 여정 순서는 그대로예요' : '오늘의 여정을 먼저 하고, 더 하고 싶으면 시대를 골라요'}</span></div>
+        <div class="era-grid">${tiles}</div>
+        <button class="q-all${open ? '' : ' locked'}" ${open ? 'data-go="advList"' : 'data-lock="1"'}>🎮 모든 모험 한 줄로 보기 (${advDone()} / ${H.adventures.length})</button>
+      </section>
+      <p class="note">기록은 이 기기에만 저장돼요. 🔊 버튼은 기기에 한국어 목소리가 있어야 소리가 나요.</p></div>`;
+    $app.querySelectorAll('[data-lock]').forEach((el) => { el.onclick = () => toast('🧭 오늘의 여정을 먼저 끝내면 열려요!'); });
     if (!due) document.getElementById('qz').onclick = () => toast('🧠 아직 기억 퀴즈가 없어요. 모험을 하면 3일 뒤에 찾아와요!');
   };
 
   // ---------------------------------------------------------------- 한 판 흐름: 🎮 모험 → 🧑 인물 카드 → 📅 연표에 놓기
   let flow = null; // { A, stars, gain, wrongs, newPerson, placed }
-  const afterAdventure = (A, info) => { flow = Object.assign({ A }, info); go('flowPerson'); };
+  const afterAdventure = (A, info) => { flow = Object.assign({ A }, info); go('flowCard'); };
   const progress = (step) => {
-    const names = ['① 모험', flow && !flow.A.person ? '② 보물 카드' : '② 인물 카드', '③ 연표'];
+    const names = ['① 모험', '② 사건 카드', flow && !flow.A.person ? '③ 보물 카드' : '③ 인물 카드', '④ 연표'];
     return `<div class="prog">${names.map((n, i) => `<span class="${i < step ? 'done' : i === step ? 'now' : ''}">${n}${i < step ? ' ✔' : ''}</span>`).join('')}</div>`;
   };
   const storyOf = (A) => H.stories.find((s) => s.id === (A.story || A.id)) || H.stories.find((s) => s.person === A.person);
@@ -153,7 +156,7 @@
     const story = inFlow ? storyOf(flow.A) : H.stories.find((s) => s.person === p.id);
     const isNew = inFlow && flow.newPerson;
     $app.innerHTML = `${header(inFlow ? '🧑 인물 카드' : `🗂️ ${esc(p.name)}`)}
-      ${inFlow ? progress(1) : ''}
+      ${inFlow ? progress(2) : ''}
       <section class="pcard-big" style="--c:${e.color}">
         ${isNew ? '<span class="new">NEW 인물 카드!</span>' : ''}
         <div class="em">${p.emoji}</div><b>${esc(p.name)}</b>
@@ -171,6 +174,93 @@
         : `<div class="nav2"><button class="ghost" data-go="book">🗂️ 인물 도감</button><button class="ghost" data-go="era" data-arg="${p.era}:people">${e.emoji} ${esc(e.name)} 보기</button></div>`}`;
     bindSay();
   }
+  // 📋 사건 카드 채우기: 모험 바로 뒤에 언제 · 누가 · 어떻게 칸을 낱말 조각으로 채워요 (읽기만 하지 않고 떠올리기)
+  // 틀려도 괜찮아요: 한 번 틀리면 힌트, 두 번 틀리면 답을 채워 주고 넘어가요.
+  const firstWord = (t) => String(t).split(/[\s(,]/)[0];
+  const cardTokens = (t) => String(t).replace(/[()·,]/g, ' ').split(/\s+/).filter((w) => w.length >= 2);
+  const shortWhen = (t) => String(t).split(' (')[0];
+  const cardRows = (A) => {
+    const c = A.card; const others = shuffle(H.adventures.filter((x) => x.id !== A.id && x.card));
+    const sameEra = others.filter((x) => x.era === A.era); const rest = others.filter((x) => x.era !== A.era);
+    const pickBy = (get, ok) => { const out = []; for (const x of sameEra.concat(rest)) { const v = get(x); if (v && ok(v) && !out.includes(v)) out.push(v); if (out.length === 2) break; } return out; };
+    const rows = [];
+    // 📅 언제
+    // 연표에 쓰는 사건의 해(예: 612년)로 맞춰서 보기 모양이 같게
+    const evWhen = (x) => { const v = H.events.find((e) => e.id === x.event); return v ? v.when : shortWhen(x.card.when); };
+    const when = evWhen(A);
+    rows.push({ k: '📅 언제', parts: [when], blanks: [when], d: sameEra.concat(rest).filter((x) => Math.abs(x.year - A.year) >= 20).map(evWhen).filter((v, i, a) => v !== when && a.indexOf(v) === i).slice(0, 2), hint: '모험 처음에 시간 여행 시계가 알려 줬어요.' });
+    // 🧑 누가 (이름이 겹치는 보기는 빼요)
+    const mine = new Set(cardTokens(c.who));
+    rows.push({ k: '🧑 누가', parts: [c.who], blanks: [c.who], d: pickBy((x) => x.card.who, (v) => v.length <= 28 && !cardTokens(v).some((w) => mine.has(w)) && (!A.person || !v.includes(firstWord(c.who)))), hint: '모험에서 함께한 사람을 떠올려 봐요.' });
+    // ⚔️ 상대 (있을 때만)
+    if (c.vs) { const vs = c.vs; const vt = new Set(cardTokens(vs)); rows.push({ k: '⚔️ 상대', parts: [vs], blanks: [vs], d: pickBy((x) => x.card.vs, (v) => !cardTokens(v).some((w) => vt.has(w))), hint: '누구와 맞섰는지 떠올려 봐요.' }); }
+    // 💡 어떻게: 첫 문장에서 열쇠말 1~2개를 빈칸으로
+    const sents = c.how.match(/[^.!?]+[.!?]/g) || [c.how];
+    const usable = (t) => c.words.filter((w) => t.includes(w) && !c.who.includes(w));
+    const sent = (sents.find((t) => usable(t).length) || sents[0]).trim();
+    const keys = usable(sent).sort((a, b) => b.length - a.length);
+    const use = [];
+    keys.forEach((w) => { if (use.length < 2 && !use.some((u) => u.includes(w) || w.includes(u))) use.push(w); });
+    if (use.length) {
+      use.sort((a, b) => sent.indexOf(a) - sent.indexOf(b));
+      const parts = []; let rest2 = sent;
+      use.forEach((w) => { const i = rest2.indexOf(w); parts.push(rest2.slice(0, i), w); rest2 = rest2.slice(i + w.length); });
+      parts.push(rest2);
+      const pool = shuffle(others.flatMap((x) => x.card.words)).filter((w) => !c.words.includes(w) && !sent.includes(w) && w.length <= 10 && /[0-9]/.test(w) === /[0-9]/.test(use[0]));
+      rows.push({ k: '💡 어떻게', how: true, parts, blanks: use, d: [...new Set(pool)].slice(0, 2), hint: '모험에서 한 일을 떠올려 봐요.' });
+    } else {
+      // 열쇠말이 문장에 없으면: 문장은 그대로 보여 주고, 사건(물건) 이름을 맞혀요
+      rows.push({ k: '💡 어떻게', parts: [sent], blanks: [], d: [] });
+      rows.unshift({ k: '📜 이름', parts: [c.title], blanks: [c.title], d: pickBy((x) => x.card.title, (v) => v !== c.title && v.length <= 20), hint: '오늘 모험의 제목을 떠올려 봐요.' });
+    }
+    return rows;
+  };
+  H.cardRows = cardRows; // tests/play-journey.js 가 모험 102편 모두 확인해요
+  views.flowCard = () => {
+    if (!flow) { go('home'); return; }
+    const A = flow.A; const rows = cardRows(A);
+    const got = rows.map((r) => r.blanks.map(() => null));
+    let r = rows.findIndex((x) => x.blanks.length); let b = 0; let tries = 0; let right = 0; let msg = '';
+    const total = rows.reduce((n, x) => n + x.blanks.length, 0);
+    const draw = () => {
+      const fin = r < 0;
+      const row = (x, i) => {
+        let bi = 0;
+        const body = x.blanks.length ? x.parts.map((t, j) => {
+          if (x.how ? j % 2 === 0 : false) return esc(t);
+          const k = bi++; const v = got[i][k];
+          return `<span class="cf-blank${v ? ' got' : ''}${i === r && k === b ? ' now' : ''}">${v ? esc(v) : '&nbsp;?&nbsp;'}</span>`;
+        }).join('') : esc(x.parts[0]);
+        return `<li class="${i === r ? 'cf-now' : ''}"><b>${x.k}</b><span>${body}</span></li>`;
+      };
+      const cur = fin ? null : rows[r];
+      const chips = cur ? shuffle([cur.blanks[b], ...cur.d, ...(cur.how ? cur.blanks.filter((w, k) => k !== b && !got[r][k]) : [])]) : [];
+      $app.innerHTML = `${header('📋 사건 카드')}
+        ${progress(1)}
+        <section class="card cf">
+          <div class="cf-top"><span class="em">${A.emoji}</span><b>${rows[0].k === '📜 이름' && !fin ? '오늘의 사건 카드' : esc(A.card.title)}</b></div>
+          <ul class="cf-rows">${rows.map(row).join('')}</ul>
+        </section>
+        ${fin ? `<div class="hintbox">${right === total ? '🎯 모두 한 번에 채웠어요!' : '👍 사건 카드 완성!'} ⭐ ${right}개</div>
+          <button class="main wide" data-go="flowPerson">다음: ${A.person ? '🧑 인물 카드' : '🏺 보물 카드'} ▶</button>`
+    : `<p class="cf-ask">${msg || `<b>${cur.k}</b> 칸에 들어갈 말을 골라요`}</p>
+          <div class="cf-chips">${[...new Set(chips)].map((t) => `<button class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>`}`;
+      $app.querySelectorAll('.cf-chips .chip').forEach((el) => {
+        el.onclick = () => {
+          const want = rows[r].blanks[b];
+          if (el.dataset.t === want || tries >= 1) {
+            if (el.dataset.t === want && tries === 0) right++;
+            msg = el.dataset.t === want ? '' : `정답은 "${esc(want)}" 이에요. 다음 칸으로!`;
+            got[r][b] = want; tries = 0; b++;
+            if (b >= rows[r].blanks.length) { b = 0; r = rows.findIndex((x, i) => i > r && x.blanks.length); }
+            if (r < 0) { addStars(right); flow.cardStars = right; save(); }
+            draw();
+          } else { tries++; el.classList.add('no'); el.disabled = true; msg = `🤔 아쉬워요. 힌트! ${esc(rows[r].hint)}`; const p = $app.querySelector('.cf-ask'); if (p) p.innerHTML = msg; }
+        };
+      });
+    };
+    draw();
+  };
   views.flowPerson = () => {
     if (!flow) { go('home'); return; }
     if (flow.A.person) personPage(personById[flow.A.person], true); else treasurePage(flow.A);
@@ -214,7 +304,7 @@
         return `<button class="slot ${dim ? 'dim' : ''}" data-i="${i}" ${dim ? 'disabled' : ''}>여기? 👆</button>`;
       };
       $app.innerHTML = `${header('📅 연표에 놓기')}
-        ${progress(2)}
+        ${progress(3)}
         <section class="card center">
           <b class="q">📅 오늘 사건을 내 연표 어디에 놓을까?</b>
           <div class="drag ${done ? 'ok' : ''}">${ev.emoji} ${esc(ev.title)} <small>(${esc(ev.when)})</small></div>
@@ -645,7 +735,7 @@
   if (H.rulerViews) Object.assign(views, H.rulerViews(rulerApi));
 
   // 🎮 역사 속으로 (adventure.js)
-  const ADV = H.makeAdventure({ S, save, addStars, toast, esc, gloss, speak, hush, canSpeak, header, go, $app, personById, eraTag, afterAdventure, onAdvDone: (A) => JR.onAdvDone(A) });
+  const ADV = H.makeAdventure({ S, save, addStars, toast, esc, gloss, speak, hush, canSpeak, header, go, $app, personById, eraTag, afterAdventure, onAdvDone: (A) => JR.onAdvDone(A), inJourney: (A) => JR.inToday(A) });
   const JR = H.makeJourney({ S, save, addStars, esc, gloss, header, go, $app, personById, ADV });
   Object.assign(views, JR.views);
   Object.assign(views, ADV.views);

@@ -4,6 +4,7 @@
 //   node study/science/tests/play.js u3 u4           그 단원만
 //   node study/science/tests/play.js u2 --shots 폴더   실험 화면을 폴더에 찍어 둬요 (사람이 눈으로 확인)
 //   node study/science/tests/play.js --sem 6-1 u1     다른 학기
+//   node study/science/tests/play.js --phone u1       휴대폰 크기(390×844)로, 화면이 옆으로 넘치는지도 확인
 //
 // 판마다: 예상 → 실험 장치 조작 → 관찰 → 퀴즈 → 끝, 그리고 단원 마무리까지 해요.
 // 노트북 크기(1366×660), file:// 주소로 열어요 (서버 없이). 오류가 있으면 끝에 모아 보여 주고 1로 끝나요.
@@ -16,20 +17,58 @@ const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); if (i < 0) return null; const v = args[i + 1]; args.splice(i, 2); return v; };
 const SHOTS = opt('--shots');
 const SEM = opt('--sem');
+const PHONE = args.includes('--phone'); if (PHONE) args.splice(args.indexOf('--phone'), 1);
 const UNITS = args;
 const URL = `file://${path.join(__dirname, '..', 'index.html')}`;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
 (async () => {
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 1366, height: 660 } });
+  const p = await b.newPage({ viewport: PHONE ? { width: 390, height: 844 } : { width: 1366, height: 660 } });
   const errs = [];
   p.on('pageerror', (e) => errs.push(`pageerror: ${e.message}`));
   p.on('console', (m) => { if (m.type() === 'error') errs.push(`console: ${m.text()}`); });
   await p.goto(URL);
   await p.waitForSelector('.today, .today.done');
 
-  const shot = async (name) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `${name}.png`) }); };
+  const wide = new Set();
+  const shot = async (name) => {
+    if (PHONE && await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) wide.add(name.replace(/\d+$/, ''));
+    if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `${name}.png`) });
+  };
+  // 🧠 떠올리기 · 💪 다지기 · ✍️ 한 문장: 단원평가식 문제 (exam.js 의 renderQ). 첫 문제는 일부러 한 번 틀려요.
+  const clickText = async (sel, text) => { const els = await p.$$(sel); for (const e of els) { if ((await e.textContent()).replace(/^✓ /, '').trim() === text) { await e.click(); return true; } } throw new Error(`"${text}" 버튼이 없어요`); };
+  const exQ = () => p.evaluate(() => {
+    const id = document.querySelector('.ex-host').dataset.qid;
+    const uid = id.startsWith('e') ? null : id.split('-')[0];
+    const banks = Object.values(SCI.semesters).flatMap((x) => Object.entries(x.exam || {}));
+    const m = /^(u\d+)-note(\d+)$/.exec(id);
+    if (m) { const E = banks.find(([u]) => u === m[1])[1]; return { t: 'fill', s: E.notes[+m[2]].s }; }
+    void uid;
+    for (const [, E] of banks) { const q = E.qs.find((x) => x.id === id); if (q) return q; }
+    return null;
+  });
+  const exAnswer = async (name) => {
+    let first = true;
+    for (let n = 0; n < 12 && (await p.$('.ex-host')); n++) {
+      const qid = await p.$eval('.ex-host', (h) => h.dataset.qid);
+      const q = await exQ();
+      if (!q) throw new Error(`문제 ${qid} 를 찾지 못했어요`);
+      if (first && q.t === 'choice') { await clickText('.ex-opts .opt', q.choices[1]); first = false; }
+      if (q.t === 'choice') await clickText('.ex-opts .opt:not(:disabled)', q.choices[0]);
+      else if (q.t === 'ox') await clickText('.ex-opts .opt', q.a ? '⭕ 맞아요' : '❌ 틀려요');
+      else if (q.t === 'order') { for (const it of q.items) await clickText('.ex-opts .chip:not(.used)', it); }
+      else if (q.t === 'multi') { for (const o of q.options.slice(0, q.n)) await clickText('.ex-opts .opt', o); await p.click('.ex-ok'); }
+      else if (q.t === 'fill') { for (const w of (q.s.match(/\[(.+?)\]/g) || []).map((x) => x.slice(1, -1))) await clickText('.ex-opts .chip', w); }
+      await p.waitForSelector('.after .main');
+      await shot(`${name}${n}`);
+      await p.click('.after .main');
+      await p.waitForTimeout(80);
+      const still = await p.$('.ex-host');
+      if (still && (await p.$eval('.ex-host', (h) => h.dataset.qid)) === qid) break;
+    }
+  };
+
   const answer = async (list) => {
     for (const q of list) {
       await p.waitForSelector('.ch:not(:disabled)');
@@ -57,7 +96,7 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
       }
       await p.click('.ctrls .main'); await p.waitForTimeout(1600);
       const lens = await (await p.$('.mx-lens')).boundingBox();
-      await p.mouse.move(lens.x + 45, lens.y + 45); await p.mouse.down();
+      await p.mouse.move(lens.x + lens.width / 2, lens.y + lens.height / 2); await p.mouse.down();
       for (let y = 190; y <= 360; y += 40) for (let x = 320; x <= 680; x += 30) { const q = await pt(x, y); await p.mouse.move(q.x, q.y); }
       await p.mouse.up(); await shot(`${id}-lab`);
     },
@@ -154,6 +193,8 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
           if (!(await p.$('.bar [data-go="map"], .tile[data-go="map"]'))) await p.click('.bar [data-go="home"]');
           await p.click('[data-go="map"]');
           await p.click(`.step[data-arg="${rid}"]`);
+          await p.waitForSelector('.choices.big, .ex-host');
+          if (await p.$('.ex-host')) await exAnswer(`${id}-warm`);
           await p.waitForSelector('.choices.big'); await shot(`${id}-predict`);
           await p.click('.choices.big .ch[data-i="0"]');
           const R = await p.evaluate(({ sid, rid }) => SCI.semesters[sid].rounds[rid], { sid, rid });
@@ -164,7 +205,9 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
           await p.waitForSelector('#toQuiz'); await shot(`${id}-learn`);
           await p.click('#toQuiz');
           await answer(R.quiz);
-          await p.waitForSelector('.finish');
+          await p.waitForSelector('.finish, .ex-host');
+          if (await p.$('.ex-host')) await exAnswer(`${id}-drill`);
+          await p.waitForSelector('.finish'); await shot(`${id}-finish`);
           console.log(`✓ ${id} ${R.title}`); played++;
           await p.click('.finish [data-go="home"]');
         } catch (e) {
@@ -184,6 +227,7 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
     }
   }
   await b.close();
+  if (wide.size) errs.push(`휴대폰 화면이 옆으로 넘쳐요: ${[...wide].join(', ')}`);
   console.log(errs.length ? `\n✗ 문제 ${errs.length}개\n${errs.join('\n')}` : `\n✓ ${played}판 모두 끝까지 했어요 (오류 없음)`);
   process.exit(errs.length ? 1 : 0);
 })();

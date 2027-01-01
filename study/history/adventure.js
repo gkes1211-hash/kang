@@ -112,7 +112,8 @@ H.makeAdventure = (api) => {
   views.adv = (id) => {
     const A = byId[id];
     if (!S.explorer) { setup(() => go('adv', id)); return; }
-    if (!(S.redo || []).includes(A.id)) S.lastEra = A.era; save(); // 🔁 복습 모험은 하던 시대를 바꾸지 않아요
+    // 여정 순서는 여정 모험만 정해요: 시대별 모험에서 따로 한 것과 🔁 복습 모험은 하던 시대를 바꾸지 않아요
+    if (!(S.redo || []).includes(A.id) && (!api.inJourney || api.inJourney(A))) S.lastEra = A.era; save();
     const cast = Object.assign({ me: { name: `${me().name} 대원`, e: me().av } }, A.cast);
     let i = 0;
     let wrongs = 0;

@@ -379,7 +379,7 @@ check('비슷한 문제', simRows.dupSets / simRows.sets < 0.02, `같은 문제�
         const recentKeys = new Set(state.recent.map((x) => x.key));
         const p = sess.next();
         if (recentKeys.has(p.key)) repeat++;
-        const right = mode === 'basic' ? p.style === 'A' && M5.templates.find((t) => t.id === p.tid).tier !== 'top'
+        const right = mode === 'basic' ? p.style === 'A' && M5.templates.find((t) => t.id === p.tid).tier !== 'top' && (M5.templates.find((t) => t.id === p.tid).tiers || [2]).some((x) => x >= 2) && p.level >= 2
           : mode === 'think' ? p.style === 'B' : M5.templates.find((t) => t.id === p.tid).tier === 'top';
         if (right && (!scope.sub || p.sub === scope.sub) && p.unit === u.id) ok++; else bad++;
         maxLv = Math.max(maxLv, sess.level);
@@ -388,12 +388,11 @@ check('비슷한 문제', simRows.dupSets / simRows.sets < 0.02, `같은 문제�
         if (correct) { okRun++; badRun = 0; } else { badRun++; okRun = 0; }
         let want = 0;
         const MAX = mode === 'basic' ? 3 : 4;
-        if (okRun === 3) { okRun = 0; if (before < MAX && mode !== 'top') want = 1; }
-        if (badRun === 2) { badRun = 0; if (before > 1 && mode !== 'top') want = -1; }
+        if (okRun === 3) { okRun = 0; if (before < MAX && mode === 'think') want = 1; }
+        if (badRun === 2) { badRun = 0; if (before > 1 && mode === 'think') want = -1; }
         check('세 가지 버튼', ch === want, `${name} ${mode}: 단계 조절이 규칙과 달라요`);
       }
       check('세 가지 버튼', bad === 0, `${name} ${mode}: 다른 종류의 문제가 ${bad}번 나왔어요`);
-      check('세 가지 버튼', mode !== 'basic' || maxLv <= 3, `${name}: 기본→심화가 3단계를 넘었어요`);
       check('세 가지 버튼', pool.length < 3 || repeat / 400 < 0.05, `${name} ${mode}: 최근 문제가 ${repeat}번 다시 나왔어요`);
     }
   }

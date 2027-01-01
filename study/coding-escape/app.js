@@ -1,11 +1,12 @@
 // 코딩 방탈출 · 화면과 놀이 흐름
 // 방: 1번 「장난감 공장」(반복, problems.js) · 2번 「과자 공장」(조건, problems2.js) · 3번 「로봇 공장」(순서와 버그, problems3.js) — 앞 방을 탈출하면 다음 방이 열려요.
 // 이야기: 공장 기계 5대가 멈췄어요. 기계마다 고장 난 곳 3군데를 고치면 장난감(과자 · 로봇 부품)이 나오고 문에 불이 하나 켜져요.
-// 화면: door(공장 문 · 불 5개) → stageIntro(이번 기계는?) → play(기계 하나 = 고장 3군데) → clear(기계가 움직여요) → end(문 열고 탈출)
+// 화면: who(이름·학년 쓰기 · 누가 할까?) → door(공장 문 · 불 5개) → stageIntro(이번 기계는?) → play(기계 하나 = 고장 3군데) → clear(기계가 움직여요) → end(문 열고 탈출)
 (function () {
   const E = window.Engine; const C = window.Cond; const S = window.Sound;
   const app = document.getElementById('app');
   const ROOMS = [window.ROOM, window.ROOM2, window.ROOM3];
+  if (window.UP1) window.ROOM.up = window.UP1; // 1번 방 3~4학년 · 5~6학년 문제
   let room = ROOMS[0]; let STAGES = room.stages;
   const KEY = 'coding-escape-v1';
   const STEP_MS = 430;
@@ -21,13 +22,39 @@
   const iya = (w) => w + (hasJong(w) ? '이어야' : '여야');
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  // ---------- 기록 (이 기기에만) ----------
-  // { rooms: { 방 id: { cleared:[5], escaped, last } }, room(지금 방), intro, seen:{방 id: 안내 봤음}, sfx }
-  const blankRoom = () => ({ cleared: [false, false, false, false, false], escaped: false, last: {} });
-  const load = () => {
+  // ---------- 아이들 (이 기기에만) ----------
+  // coding-escape-players: { list:[{ id, name, grade }], cur(지금 아이 id), dev:{ sfx, voice, rate, pitch } (기기 설정) }
+  // 아이마다 기록 한 칸: p1 은 예전 기록 칸(coding-escape-v1) 그대로, 다른 아이는 coding-escape-v1:p2 …
+  const PKEY = 'coding-escape-players';
+  const recKey = (id) => (id === 'p1' ? KEY : `${KEY}:${id}`);
+  const players = (() => {
     let d = null;
-    try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* 새로 */ }
-    if (!d || typeof d !== 'object') d = { sfx: true };
+    try { d = JSON.parse(localStorage.getItem(PKEY)); } catch (e) { /* 새로 */ }
+    if (!d || !Array.isArray(d.list)) {
+      let old = {}; try { old = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* 없음 */ }
+      d = { list: [], cur: null, dev: { sfx: old.sfx, voice: old.voice, rate: old.rate, pitch: old.pitch } };
+    }
+    if (!d.dev) d.dev = {};
+    return d;
+  })();
+  const dev = players.dev;
+  const savePlayers = () => { try { localStorage.setItem(PKEY, JSON.stringify(players)); } catch (e) { /* 저장 못 함 */ } };
+  const me = () => players.list.find((x) => x.id === players.cur) || null;
+  // 반디가 부르는 이름: 세 글자 한글 이름은 성을 빼고 (김민준 → 민준아, 지우 → 지우야)
+  const callName = () => {
+    const p = me(); if (!p) return '';
+    const n = /^[가-힣]{3}$/.test(p.name) ? p.name.slice(1) : p.name;
+    return /[가-힣]$/.test(n) ? n + (hasJong(n) ? '아' : '야') : n;
+  };
+  const hi = (t) => (me() ? `${callName()}, ${t}` : t);
+
+  // ---------- 기록 (아이마다) ----------
+  // { rooms: { 방 id: { cleared:[5], escaped, last } }, room(지금 방), intro, seen:{방 id: 안내 봤음} }
+  const blankRoom = () => ({ cleared: [false, false, false, false, false], escaped: false, last: {} });
+  const load = (id) => {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(recKey(id))); } catch (e) { /* 새로 */ }
+    if (!d || typeof d !== 'object') d = {};
     if (!d.rooms) { // 예전 기록(방이 하나뿐일 때)을 1번 방으로 옮겨요
       d.rooms = {};
       if (Array.isArray(d.cleared)) d.rooms[ROOMS[0].id] = { cleared: d.cleared, escaped: !!d.escaped, last: d.last || {} };
@@ -35,29 +62,38 @@
     }
     ROOMS.forEach((r) => { if (!d.rooms[r.id]) d.rooms[r.id] = blankRoom(); });
     if (!d.seen) d.seen = {};
+    if (d.intro == null) d.intro = d.rooms[ROOMS[0].id].cleared.some(Boolean); // 이미 놀던 기록은 안내를 건너뛰어요
+    delete d.sfx; delete d.voice; delete d.rate; delete d.pitch; // 기기 설정으로 옮겼어요
     return d;
   };
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(rec)); } catch (e) { /* 저장 못 함 */ } };
-  const rec = load();
-  if (rec.intro == null) rec.intro = rec.rooms[ROOMS[0].id].cleared.some(Boolean); // 이미 놀던 기기는 안내를 건너뛰어요
-  S.on = rec.sfx !== false;
+  const save = () => { savePlayers(); if (!players.cur) return; try { localStorage.setItem(recKey(players.cur), JSON.stringify(rec)); } catch (e) { /* 저장 못 함 */ } };
+  let rec = load(players.cur || 'none');
+  S.on = dev.sfx !== false;
   // 읽어 주기: 말풍선 옆 🔊 를 누르면 꺼지고(🔇) 다시 누르면 켜져요. 꺼 두면 저절로 읽지 않아요 (수업 시간에 조용히)
-  const say = (t) => { if (rec.voice !== false) S.say(t); };
+  const say = (t) => { if (dev.voice !== false) S.say(t); };
   // 읽는 빠르기·높낮이 (⚙️ 읽기 설정)
   const RATE = { slow: ['🐢 천천히', 0.75], mid: ['보통', 0.92], fast: ['🐇 빠르게', 1.12] };
   const PITCH = { low: ['낮게', 0.8], mid: ['보통', 1.1], high: ['높게', 1.4] };
-  const applyVoice = () => { S.rate = (RATE[rec.rate] || RATE.mid)[1]; S.pitch = (PITCH[rec.pitch] || PITCH.mid)[1]; };
+  const applyVoice = () => { S.rate = (RATE[dev.rate] || RATE.mid)[1]; S.pitch = (PITCH[dev.pitch] || PITCH.mid)[1]; };
   applyVoice();
   const roomOpen = (i) => i === 0 || rec.rooms[ROOMS[i - 1].id].escaped;
   let rr; // 지금 방의 기록
   const setRoom = (i) => { room = ROOMS[i]; STAGES = room.stages; rr = rec.rooms[room.id]; rec.room = i; save(); };
-  setRoom(rec.room > 0 && rec.room < ROOMS.length && roomOpen(rec.room) ? rec.room : 0);
+  const pickRoom = () => setRoom(rec.room > 0 && rec.room < ROOMS.length && roomOpen(rec.room) ? rec.room : 0);
+  pickRoom();
   const roomNo = () => ROOMS.indexOf(room);
+  // 학년 단계: 1~2학년 1 · 3~4학년 2 · 5~6학년 3. 방에 그 단계 문제가 있으면 그걸 써요.
+  const band = () => { const g = me() ? me().grade : 1; return g >= 5 ? 3 : g >= 3 ? 2 : 1; };
+  const upBand = () => (room.up && room.up[band()] ? band() : 1);
+  const stageOf = (i) => (upBand() > 1 ? { ...STAGES[i], ...room.up[band()][i] } : STAGES[i]);
+  const BAND_NAME = { 2: '3~4학년', 3: '5~6학년' };
   const nextStage = () => { const i = rr.cleared.indexOf(false); return i < 0 ? -1 : i; };
   const unlocked = (i) => i === 0 || rr.cleared[i - 1];
 
   // ---------- 상태 ----------
-  let st = rec.intro && (!roomNo() || rec.seen[room.id]) ? { screen: 'door', bubble: '' } : { screen: 'intro', page: 0 };
+  const firstScreen = () => (rec.intro && (!roomNo() || rec.seen[room.id]) ? { screen: 'door', bubble: '' } : { screen: 'intro', page: 0 });
+  // 처음(아이가 없음) → 이름 쓰기, 여러 아이 → 누가 할까?, 한 아이 → 바로
+  let st = !players.list.length ? { screen: 'who', edit: 'new' } : players.list.length > 1 || !me() ? { screen: 'who' } : firstScreen();
   let timers = []; let runId = 0;
   const later = (fn, ms) => { timers.push(setTimeout(fn, ms)); };
   const stop = () => { timers.forEach(clearTimeout); timers = []; runId++; };
@@ -67,7 +103,7 @@
     fill: [], prog: [], loopOpen: false, pickFor: -1, chosen: null, guess: null, lights: [], playing: -1,
     botAt: null, lit: [], taken: [],
     si: 0, placed: {}, slotPick: null, tpos: 0, basket: [], tlit: [], fall: false,
-    seq: [], cards: null, sel: null, del: -1,
+    seq: [], cards: null, sel: null, del: -1, depth: 0, gi: null, gres: null,
   });
   const prob = () => st.boxes[st.box];
 
@@ -75,7 +111,7 @@
   const draw = (si) => {
     const last = rr.last[si] || [];
     const out = [1, 2, 3].map((lv) => {
-      const all = STAGES[si].problems.filter((p) => p.lv === lv);
+      const all = stageOf(si).problems.filter((p) => p.lv === lv);
       const fresh = all.filter((p) => !last.includes(p.id));
       const pool = fresh.length ? fresh : all;
       return pool[Math.floor(Math.random() * pool.length)];
@@ -86,26 +122,26 @@
 
   // ---------- 화면 그리기 ----------
   // 말풍선 옆 스피커: 켜져 있으면 🔊 (누르면 끄기), 꺼져 있으면 🔇 (누르면 켜고 읽기)
-  const spk = (act, cls = 'sm') => { const on = rec.voice !== false; return `<button class="ic-btn ${cls} spk${on ? '' : ' off'}" data-act="${act}" aria-label="읽어 주기 ${on ? '끄기' : '켜기'}" aria-pressed="${on}">${on ? '🔊' : '🔇'}</button>`; };
+  const spk = (act, cls = 'sm') => { const on = dev.voice !== false; return `<button class="ic-btn ${cls} spk${on ? '' : ' off'}" data-act="${act}" aria-label="읽어 주기 ${on ? '끄기' : '켜기'}" aria-pressed="${on}">${on ? '🔊' : '🔇'}</button>`; };
   const sfxBtn = () => `<button class="ic-btn" data-act="sfx" aria-label="효과음 ${S.on ? '끄기' : '켜기'}">${S.on ? '🔔' : '🔕'}</button>`;
   const shelf = (newAt = -1) => `<div class="shelf" aria-label="찾은 장난감">${STAGES.map((s, i) => `<span class="slot${rr.cleared[i] ? ' has' : ''}${i === newAt ? ' new' : ''}" title="${esc(s.toyName)}">${rr.cleared[i] ? s.toy : ''}</span>`).join('')}</div>`;
 
   const doorBubble = () => {
     const nx = nextStage();
     const opened = rr.cleared.filter(Boolean).length;
-    return rr.escaped ? '우리가 탈출했어! 기계를 골라 다시 고쳐 봐도 돼.'
-      : opened === 0 ? '공장 기계가 모두 멈췄어. 노란 버튼을 눌러 1번 기계부터 고쳐 보자! 기계를 고치면 문에 불이 하나 켜져.'
+    return rr.escaped ? hi('우리가 탈출했어! 기계를 골라 다시 고쳐 봐도 돼.')
+      : opened === 0 ? hi('') + '공장 기계가 모두 멈췄어. 노란 버튼을 눌러 1번 기계부터 고쳐 보자! 기계를 고치면 문에 불이 하나 켜져.'
         : nx < 0 ? '기계를 다 고쳤어! 문에 불이 다 켜졌어. 문을 열러 가자.'
           : `기계 ${5 - opened}대만 더 고치면 나갈 수 있어!`;
   };
   const voicePanel = () => {
     const row = (key, list, cur) => Object.keys(list).map((k) => `<button class="opt-chip${(cur || 'mid') === k ? ' sel' : ''}" data-act="setVoice" data-arg="${key}:${k}" aria-pressed="${(cur || 'mid') === k}">${list[k][0]}</button>`).join('');
-    const on = rec.voice !== false;
+    const on = dev.voice !== false;
     return `<div class="panel-back" data-act="voiceClose"></div><div class="panel" role="dialog" aria-label="읽기 설정">
       <h3>⚙️ 읽기 설정</h3>
       <div class="set-row"><b>읽어 주기</b><div class="chips"><button class="opt-chip${on ? ' sel' : ''}" data-act="setVoice" data-arg="voice:on">🔊 켬</button><button class="opt-chip${on ? '' : ' sel'}" data-act="setVoice" data-arg="voice:off">🔇 끔</button></div></div>
-      <div class="set-row"><b>빠르기</b><div class="chips">${row('rate', RATE, rec.rate)}</div></div>
-      <div class="set-row"><b>높낮이</b><div class="chips">${row('pitch', PITCH, rec.pitch)}</div></div>
+      <div class="set-row"><b>빠르기</b><div class="chips">${row('rate', RATE, dev.rate)}</div></div>
+      <div class="set-row"><b>높낮이</b><div class="chips">${row('pitch', PITCH, dev.pitch)}</div></div>
       <div class="panel-act"><button class="soft-btn" data-act="voiceTry">▶ 들어 보기</button><button class="cta" data-act="voiceClose">다 됐어요</button></div>
     </div>`;
   };
@@ -123,6 +159,7 @@
       <header class="bar">
         <div class="rooms">${ROOMS.map((r, i) => (r === room ? `<span class="room now">${r.icon || '🏭'} ${i + 1}번 방 · ${esc(r.name)}</span>`
     : `<button class="room${roomOpen(i) ? '' : ' soon'}" data-act="room" data-arg="${i}" aria-label="${i + 1}번 방 ${esc(r.name)}">${roomOpen(i) ? r.icon || '🏭' : '🔒'} ${i + 1}번 방<span class="rn"> · ${esc(r.name)}</span></button>`)).join('')}</div>
+        ${me() ? `<button class="how-btn who-btn" data-act="who" aria-label="다른 친구로 바꾸기">👤 ${esc(me().name)} <small>${me().grade}학년</small></button>` : ''}
         <button class="how-btn" data-act="voiceSet">⚙️ 읽기 설정</button>
         <button class="how-btn" data-act="showIntro">❓ 놀이 방법</button>
         ${sfxBtn()}
@@ -142,6 +179,13 @@
 
   // 줄(벨트) 하나: 묶음 테두리(hint 2), 반짝임(hint 3), 소리 재생 중 표시
   const groupCls = (i, unit, on) => (on && unit ? ` g${Math.floor(i / unit) % 2}${i % unit === 0 ? ' gs' : ''}${i % unit === unit - 1 ? ' ge' : ''}` : '');
+  const grpCls = (i, p, on) => {
+    if (!on) return '';
+    if (!p.groups) return groupCls(i, p.unit, on);
+    let s0 = 0;
+    for (let g = 0; g < p.groups.length; g++) { const e = s0 + p.groups[g]; if (i < e) return ` g${g % 2}${i === s0 ? ' gs' : ''}${i === e - 1 ? ' ge' : ''}`; s0 = e; }
+    return '';
+  };
   const belt = (row, p, b, opts = {}) => `<div class="belt${opts.small ? ' small' : ''}">${row.map((x, i) => {
     const q = x === '?';
     let face = q ? '❓' : x;
@@ -150,7 +194,7 @@
       cls += ' q';
       if (opts.fill) { const k = row.slice(0, i).filter((y) => y === '?').length; if (b.fill[k]) { face = b.fill[k]; cls += ' filled'; } if (opts.badAt === k) cls += ' bad'; }
     }
-    cls += groupCls(i, p.unit, b.hintLv >= 2 && !opts.noGroup);
+    cls += grpCls(i, p, b.hintLv >= 2 && !opts.noGroup);
     if (b.playing === i) cls += ' playing';
     if (opts.odd) { if (b.hintLv >= 3 && i === p.ans) cls += ' hl'; return `<button class="${cls}" data-act="odd" data-arg="${i}">${face}</button>`; }
     return `<span class="${cls}">${face}</span>`;
@@ -158,25 +202,33 @@
 
   const blkName = (t) => (t === 'R' && room === ROOMS[1] ? '앞으로' : BLK[t][1]); // 2번 방 과자 길에서는 오른쪽 = 앞으로
   const blockChip = (t, extra = '') => `<span class="blk b-${t}${extra}">${BLK[t][0]}<small>${blkName(t)}</small></span>`;
-  // 읽기만 하는 프로그램 (보기·문제 안)
-  const progView = (prog, opts = {}) => `<div class="prog-ro">${prog.map((b, i) => {
-    if (b.t === 'LOOP') {
+  // 읽기만 하는 프로그램 (보기·문제 안). 반복 안에 반복, 문까지 반복도 그려요.
+  const loopHead = (b, n) => (b.t === 'UNTIL' ? '🔁 <b class="num door-n">🚪</b>에 닿을 때까지' : `🔁 <b class="num">${n}</b>번 반복`);
+  const progItems = (prog, opts, pre) => prog.map((b, i) => {
+    const path = pre ? `${pre}.${i}` : String(i);
+    if (E.isLoop(b)) {
       const n = b.n == null ? (opts.n != null ? opts.n : '❓') : b.n;
-      return `<div class="loop ro${opts.hlNum ? ' hl' : ''}"><div class="loop-head">🔁 <b class="num">${n}</b>번 반복</div><div class="loop-body">${b.body.map((x, j) => (opts.fix ? fixChip(x.t, i, j) : blockChip(x.t))).join('')}</div></div>`;
+      return `<div class="loop ro${b.t === 'UNTIL' ? ' until' : ''}${opts.hlNum ? ' hl' : ''}"><div class="loop-head">${loopHead(b, n)}</div><div class="loop-body">${progItems(b.body, opts, path)}</div></div>`;
     }
-    return opts.fix ? fixChip(b.t, i, -1) : blockChip(b.t);
-  }).join('')}</div>`;
-  const fixChip = (t, i, j) => {
+    return opts.fix ? fixChip(b.t, path) : blockChip(b.t);
+  }).join('');
+  const progView = (prog, opts = {}) => `<div class="prog-ro">${progItems(prog, opts, '')}</div>`;
+  const fixChip = (t, path) => {
     const p = prob(); const b = st.b;
-    const orig = j < 0 ? p.prog[i].t : p.prog[i].body[j].t;
-    const sol = j < 0 ? p.sol[i].t : p.sol[i].body[j].t;
+    const orig = E.at(p.prog, path).t;
+    const sol = E.at(p.sol, path).t;
     let cls = t !== orig ? ' changed' : '';
     if (b.hintLv >= 3 && orig !== sol) cls += ' hl';
-    return `<button class="blk tap b-${t}${cls}" data-act="fixTap" data-arg="${i}:${j}">${BLK[t][0]}<small>${BLK[t][1]}</small></button>`;
+    return `<button class="blk tap b-${t}${cls}" data-act="fixTap" data-arg="${path}">${BLK[t][0]}<small>${BLK[t][1]}</small></button>`;
   };
+  // 반복 횟수가 빈(❓) 블록을 k 로 채우기
+  const fillN = (prog, k) => JSON.parse(JSON.stringify(prog), (key, v) => (key === 'n' && v === null ? k : v));
+  const hasNull = (b) => b.n === null || (!!b.body && b.body.some(hasNull));
 
   // 격자 (반디·벽·문·장난감·지나간 길·힌트 화살표)
-  const gridView = (g, b, opts = {}) => {
+  const gridView = (g, b0, opts = {}) => {
+    const multi = opts.g != null;
+    const b = multi && b0.gi !== opts.g ? { lit: [], taken: [], botAt: null, guess: null, hintLv: b0.hintLv } : b0;
     const walls = new Set(g.walls || []); const toys = new Set(g.toys || []);
     const trail = {};
     if (b.hintLv >= 2 && opts.trail) Object.assign(trail, opts.trail);
@@ -186,7 +238,7 @@
       let cls = 'cell'; let inner = '';
       if (walls.has(k)) cls += ' wall';
       if (g.door && g.door[0] === r && g.door[1] === c) { cls += ' door'; inner = '🚪'; }
-      if (toys.has(k)) { cls += ' toy'; inner = `<span class="toy-e">${(g.faces && g.faces[k]) || '🧸'}</span>${g.order ? `<em class="ord">${g.toys.indexOf(k) + 1}</em>` : ''}`; if (b.taken.includes(k)) cls += ' taken'; }
+      if (toys.has(k)) { cls += ' toy'; inner = `<span class="toy-e">${(g.faces && g.faces[k]) || '🧸'}</span>${g.order ? `<em class="ord">${g.toys.indexOf(k) + 1}</em>` : ''}${cls.includes('door') ? '<em class="dr">🚪</em>' : ''}`; if (b.taken.includes(k)) cls += ' taken'; }
       if (b.lit.includes(k)) cls += ' lit';
       if (trail[k]) inner += `<span class="trail">${trail[k]}</span>`;
       if (opts.where) {
@@ -196,51 +248,59 @@
       } else cells.push(`<div class="${cls}" data-rc="${k}">${inner}</div>`);
     }
     const size = `--rows:${g.rows};--cols:${g.cols}`;
-    return `<div class="grid-wrap"><div class="grid" style="${size}">${cells.join('')}<div class="bot" style="--r:${(b.botAt || g.start)[0]};--c:${(b.botAt || g.start)[1]}">${window.bandi('mini')}</div></div></div>`;
+    const lab = multi ? `<div class="g-lab">${opts.g + 1}번 길${b0.gres && b0.gres[opts.g] != null ? (b0.gres[opts.g] ? ' <b class="ok">✓</b>' : ' <b class="no">✗</b>') : ''}</div>` : '';
+    return `<div class="grid-wrap">${lab}<div class="grid${multi && b0.gi === opts.g ? ' active' : ''}"${multi ? ` data-g="${opts.g}"` : ''} style="${size}">${cells.join('')}<div class="bot" style="--r:${(b.botAt || g.start)[0]};--c:${(b.botAt || g.start)[1]}">${window.bandi('mini')}</div></div></div>`;
   };
   // 힌트 2: 정답대로 갈 때 지나가는 칸에 화살표 (또는 반복이 끝나는 칸에 번호)
-  const trailOf = (g, prog, mode) => {
-    const out = {}; let [r, c] = g.start;
-    prog.forEach((blk) => {
-      const runs = blk.t === 'LOOP' ? Array.from({ length: blk.n }, () => blk.body.map((x) => x.t)) : [[blk.t]];
-      runs.forEach((acts, k) => {
-        acts.forEach((a) => {
-          const m = E.MOVE[a];
-          if (mode === 'arrows' && (m || a === 'P')) { // 줍고 나서 움직이면 🤏 를 남겨요
-            const k = E.key(r, c); const was = out[k] || '';
-            out[k] = a === 'P' ? was + '🤏' : was.includes('🤏') ? was + ARROW[a] : ARROW[a];
-          }
-          if (m) { r += m[0]; c += m[1]; }
-        });
-        if (mode === 'count' && blk.t === 'LOOP') out[E.key(r, c)] = String(k + 1);
-      });
+  const trailOf = (g, prog, mode, only = -1) => {
+    const out = {}; const acts = E.expand(prog, g);
+    if (mode === 'count') { // 맨 바깥 반복의 한 바퀴가 끝나는 칸에 번호 (only: 그 블록만)
+      acts.ends.forEach((e) => { if (only < 0 || e.b === only) out[E.key(e.at[0], e.at[1])] = String(e.k); });
+      return out;
+    }
+    let [r, c] = g.start;
+    acts.forEach((a) => {
+      const m = E.MOVE[a];
+      if (m || a === 'P') { // 줍고 나서 움직이면 🤏 를 남겨요
+        const k = E.key(r, c); const was = out[k] || '';
+        out[k] = a === 'P' ? was + '🤏' : was.includes('🤏') ? was + ARROW[a] : ARROW[a];
+      }
+      if (m) { r += m[0]; c += m[1]; }
     });
     return out;
   };
 
   // 블록 편집기 (반복 묶기 · 길 만들기)
+  // 열린 반복은 늘 맨 끝 블록이에요. b.depth = 열려 있는 반복 겹 수 (0 이면 맨 바깥에 넣어요)
+  const contAt = (b) => { let c = b.prog; for (let k = 0; k < (b.depth || 0); k++) c = c[c.length - 1].body; return c; };
+  const openPaths = (b) => { const out = []; let c = b.prog; let pre = ''; for (let k = 0; k < (b.depth || 0); k++) { const i = c.length - 1; pre = pre ? `${pre}.${i}` : String(i); out.push(pre); c = c[i].body; } return out; };
+  const NUMS = [2, 3, 4, 5, 6, 7, 8, 9];
+  const edItems = (list, pre, ctx) => list.map((blk, i) => {
+    const path = pre ? `${pre}.${i}` : String(i);
+    if (!E.isLoop(blk)) return blockChip(blk.t);
+    const open = ctx.open.includes(path); const inner = open && ctx.open[ctx.open.length - 1] === path;
+    const head = blk.t === 'UNTIL' ? `<div class="loop-head">${loopHead(blk)}</div>`
+      : `<button class="loop-head" data-act="pickN" data-arg="${path}">🔁 <b class="num">${blk.n}</b>번 반복 <small>숫자 누르기</small></button>`;
+    const picker = blk.t === 'LOOP' && String(ctx.pickFor) === path ? `<div class="nums">${NUMS.map((k) => `<button class="n${k === blk.n ? ' sel' : ''}" data-act="setLoopN" data-arg="${path}:${k}">${k}</button>`).join('')}</div>` : '';
+    return `<div class="loop${open ? ' open' : ''}${blk.t === 'UNTIL' ? ' until' : ''}">${head}${picker}
+      <div class="loop-body">${edItems(blk.body, path, ctx)}${inner && ctx.room ? '<span class="slot-in">여기에 넣어요</span>' : ''}</div></div>`;
+  }).join('');
   const editor = (p, b) => {
     const used = E.count(b.prog);
     const dots = Array.from({ length: p.limit }, (_, i) => `<i class="${i < used ? 'on' : ''}"></i>`).join('');
-    const prog = b.prog.map((blk, i) => {
-      if (blk.t === 'LOOP') {
-        const open = b.loopOpen && i === b.prog.length - 1;
-        const picker = b.pickFor === i ? `<div class="nums">${[2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<button class="n${k === blk.n ? ' sel' : ''}" data-act="setLoopN" data-arg="${i}:${k}">${k}</button>`).join('')}</div>` : '';
-        return `<div class="loop${open ? ' open' : ''}"><button class="loop-head" data-act="pickN" data-arg="${i}">🔁 <b class="num">${blk.n}</b>번 반복 <small>숫자 누르기</small></button>${picker}
-          <div class="loop-body">${blk.body.map((x) => blockChip(x.t)).join('')}${open && used < p.limit ? '<span class="slot-in">여기에 넣어요</span>' : ''}</div></div>`;
-      }
-      return blockChip(blk.t);
-    }).join('');
-    const pal = p.palette.map((t) => (t === 'LOOP'
-      ? `<button class="pal b-LOOP" data-act="add" data-arg="LOOP" ${b.running ? 'disabled' : ''}>🔁<small>반복</small></button>`
-      : `<button class="pal b-${t}" data-act="add" data-arg="${t}" ${b.running ? 'disabled' : ''}>${BLK[t][0]}<small>${BLK[t][1]}</small></button>`)).join('');
+    const prog = edItems(b.prog, '', { open: openPaths(b), pickFor: b.pickFor, room: used < p.limit });
+    const dis = b.running ? 'disabled' : '';
+    const pal = p.palette.map((t) => (t === 'LOOP' ? `<button class="pal b-LOOP" data-act="add" data-arg="LOOP" ${dis}>🔁<small>반복</small></button>`
+      : t === 'UNTIL' ? `<button class="pal b-UNTIL" data-act="add" data-arg="UNTIL" ${dis}>🔁🚪<small>문까지 반복</small></button>`
+        : `<button class="pal b-${t}" data-act="add" data-arg="${t}" ${dis}>${BLK[t][0]}<small>${BLK[t][1]}</small></button>`)).join('');
+    const close = b.depth ? `<button class="close-loop" data-act="closeLoop">✓ ${b.depth > 1 ? '안쪽 ' : ''}반복 닫기</button>` : '';
     return `<div class="editor">
       <div class="prog-box"><div class="prog-head"><span>내 블록</span><span class="dots" aria-label="블록 ${used}개 / ${p.limit}개">${dots}<b>${used} / ${p.limit}</b></span></div>
         <div class="prog">${prog || '<span class="empty">아래 블록을 눌러서 넣어요</span>'}</div>
-        ${b.loopOpen ? '<button class="close-loop" data-act="closeLoop">✓ 반복 닫기</button>' : ''}
+        ${close}
       </div>
-      <div class="palette">${pal}<button class="pal undo" data-act="undo" ${b.running ? 'disabled' : ''}>⌫<small>빼기</small></button></div>
-      <button class="go" data-act="run" ${b.running ? 'disabled' : ''}>🔦 출발!</button>
+      <div class="palette">${pal}<button class="pal undo" data-act="undo" ${dis}>⌫<small>빼기</small></button></div>
+      <button class="go" data-act="run" ${dis}>🔦 출발!</button>
     </div>`;
   };
 
@@ -261,9 +321,15 @@
           top = `<div class="listen"><div class="lamp${b.playing >= 0 ? ' on' : ''}">${b.playing >= 0 && b.hintLv >= 2 ? b.playing + 1 : '👂'}</div>
             <button class="soft-btn" data-act="listen" ${b.playing >= 0 ? 'disabled' : ''}>🔊 들어 보기</button>${progView(p.prog)}</div>`;
         } else if (p.row) {
-          top = `<div class="belt-area">${p.rowLabel ? `<span class="belt-label">${esc(p.rowLabel)}</span>` : ''}${belt(p.row, p, b)}${p.sound ? '<button class="soft-btn" data-act="playRow">🔊 들어 보기</button>' : ''}</div>`;
+          top = `<div class="belt-area">${p.rowLabel ? `<span class="belt-label">${esc(p.rowLabel)}</span>` : ''}${belt(p.row, p, b)}${p.row2 ? belt(p.row2, { unit: 0 }, b, { noGroup: true }) : ''}${p.sound ? '<button class="soft-btn" data-act="playRow">🔊 들어 보기</button>' : ''}</div>`;
+        } else if (p.grids) {
+          top = `<div class="grids n${p.grids.length}">${p.grids.map((g, gi) => gridView(g, b, { g: gi })).join('')}</div>`;
+        } else if (p.scene) {
+          top = `<div class="pick-top">${gridView(p.scene, b, { trail: trailOf(p.scene, p.show, 'count') })}<div class="pick-prog">${progView(p.show)}${p.demo ? `<button class="soft-btn" data-act="demo" ${b.running ? 'disabled' : ''}>🔦 실행해 보기</button>` : ''}</div></div>`;
+        } else if (p.show) {
+          top = `<div class="belt-area">${progView(p.show)}</div>`;
         } else if (p.rowBlocks) {
-          top = `<div class="belt-area"><span class="strip big${b.hintLv >= 2 ? ' grouped' : ''}">${p.rowBlocks.map((t, i) => blockChip(t, groupCls(i, p.unit, b.hintLv >= 2))).join('')}</span></div>`;
+          top = `<div class="belt-area"><span class="strip big${b.hintLv >= 2 ? ' grouped' : ''}">${p.rowBlocks.map((t, i) => blockChip(t, grpCls(i, p, b.hintLv >= 2))).join('')}</span></div>`;
         }
         const ch = p.choices.map((c, i) => `<button class="choice${b.hintLv >= 3 && i === p.ans ? ' hl' : ''}${b.chosen === i ? (i === p.ans ? ' right' : ' wrong') : ''}" data-act="choose" data-arg="${i}">${choiceFace(c)}</button>`).join('');
         const stack = p.choices.some((c) => c.items && c.items.length > 4);
@@ -279,23 +345,26 @@
       case 'odd':
         return `<div class="col"><div class="belt-area">${belt(p.row, p, b, { odd: true })}</div></div>`;
       case 'loopify': {
-        const lights = p.target.map((t, i) => blockChip(t, (b.lights[i] ? ' ' + b.lights[i] : '') + groupCls(i, p.unit, b.hintLv >= 2))).join('');
+        const lights = p.target.map((t, i) => blockChip(t, (b.lights[i] ? ' ' + b.lights[i] : '') + grpCls(i, p, b.hintLv >= 2))).join('');
         return `<div class="two"><div class="side"><span class="belt-label">반디가 할 일</span><span class="strip big target">${lights}</span>
           ${b.over ? `<span class="over">+ ${b.over}개 더 했어요</span>` : ''}</div>${editor(p, b)}</div>`;
       }
       case 'build':
         return `<div class="two"><div class="side">${gridView(p.grid, b, { trail: trailOf(p.grid, p.sol, 'arrows') })}</div>${editor(p, b)}</div>`;
+      case 'buildall':
+        return `<div class="two"><div class="side grids n${p.grids.length}">${p.grids.map((g, gi) => gridView(g, b, { g: gi, trail: trailOf(g, p.sol, 'arrows') })).join('')}</div>${editor(p, b)}</div>`;
       case 'setn': {
-        const sol = p.prog.map((x) => (x.t === 'LOOP' ? { ...x, n: p.ans } : x));
+        const sol = fillN(p.prog, p.ans);
+        const cols = p.scene.shelfCols;
         const scene = p.scene.shelf
-          ? `<div class="shelf-scene">${Array.from({ length: p.scene.shelf }, (_, i) => `<span class="box${i < (b.filled || 0) ? ' full' : ''}">${i < (b.filled || 0) ? '🧸' : ''}${b.hintLv >= 2 ? `<em>${i + 1}</em>` : ''}</span>`).join('')}${b.spill ? '<span class="spill">🧸</span>' : ''}</div>`
-          : gridView(p.scene, b, { trail: trailOf(p.scene, sol, 'count') });
+          ? `<div class="shelf-scene${cols ? ' rows' : ''}"${cols ? ` style="--sc:${cols}"` : ''}>${Array.from({ length: p.scene.shelf }, (_, i) => `<span class="box${i < (b.filled || 0) ? ' full' : ''}">${i < (b.filled || 0) ? '🧸' : ''}${b.hintLv >= 2 ? `<em>${cols ? (i % cols) + 1 : i + 1}</em>` : ''}</span>`).join('')}${b.spill ? '<span class="spill">🧸</span>' : ''}</div>`
+          : gridView(p.scene, b, { trail: trailOf(p.scene, sol, 'count', p.prog.findIndex(hasNull)) });
         const nums = p.choices.map((k) => `<button class="choice num-c${b.hintLv >= 3 && k === p.ans ? ' hl' : ''}${b.chosen === k ? (k === p.ans ? ' right' : ' wrong') : ''}" data-act="setn" data-arg="${k}" ${b.running ? 'disabled' : ''}><span class="big-n">${k}<small>번</small></span></button>`).join('');
         return `<div class="two"><div class="side">${scene}</div><div class="side">${progView(p.prog, { n: b.chosen })}<div class="choices n3">${nums}</div></div></div>`;
       }
       case 'where': {
-        const first = p.prog[0].t === 'LOOP' ? [{ t: 'LOOP', n: 1, body: p.prog[0].body }] : p.prog.slice(0, Math.ceil(p.prog.length / 2));
-        return `<div class="two"><div class="side">${gridView(p.scene, b, { where: true, ans: p.ans, trail: trailOf(p.scene, first, 'arrows') })}</div><div class="side">${p.prog[0].t === 'LOOP' ? progView(p.prog) : tapProg(p.prog)}<p class="tip">도착할 칸을 눌러요</p></div></div>`;
+        const first = p.prog[0].t === 'LOOP' ? [{ t: 'LOOP', n: 1, body: p.prog[0].body }] : p.prog.slice(0, Math.ceil(p.prog.length / 2)); // 바깥 반복 한 바퀴
+        return `<div class="two"><div class="side">${gridView(p.scene, b, { where: true, ans: p.ans, trail: trailOf(p.scene, first, 'arrows') })}</div><div class="side">${E.isLoop(p.prog[0]) ? progView(p.prog) : tapProg(p.prog)}<p class="tip">도착할 칸을 눌러요</p></div></div>`;
       }
       case 'fix':
         return `<div class="two"><div class="side">${gridView(p.grid, b, { trail: trailOf(p.grid, p.sol, 'arrows') })}</div>
@@ -335,7 +404,7 @@
     if (b.t === 'LOOP') {
       if (ed && ed.top) {
         const open = ed.loopOpen && i === list.length - 1;
-        const picker = ed.pickFor === i ? `<div class="nums">${[2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<button class="n${k === b.n ? ' sel' : ''}" data-act="setLoopN" data-arg="${i}:${k}">${k}</button>`).join('')}</div>` : '';
+        const picker = String(ed.pickFor) === String(i) ? `<div class="nums">${[2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<button class="n${k === b.n ? ' sel' : ''}" data-act="setLoopN" data-arg="${i}:${k}">${k}</button>`).join('')}</div>` : '';
         return `<div class="loop${open ? ' open' : ''}"><button class="loop-head" data-act="pickN" data-arg="${i}">🔁 <b class="num">${b.n}</b>번 반복 <small>숫자 누르기</small></button>${picker}
           <div class="loop-body">${view2(b.body, opts, { ...ed, top: false })}${open && !ed.pend && ed.room ? '<span class="slot-in">여기에 넣어요</span>' : ''}</div></div>`;
       }
@@ -574,7 +643,7 @@
       ${spk('sayClear', 'corner')}
       <div class="hero"><span class="toy">${s.toy}</span></div>
       <h2>${st.stage + 1}번 기계가 다시 움직여요!</h2>
-      <p class="praise">${st.roomHints ? '힌트를 보고 끝까지 해냈어요!' : '힌트 없이 혼자 해냈어요!'}</p>
+      <p class="praise">${esc(hi(st.roomHints ? '힌트를 보고 끝까지 해냈어요!' : '힌트 없이 혼자 해냈어요!'))}</p>
       <p class="lesson">${esc(s.lesson)}</p>
       <div class="shelf-row center"><span>${esc(iga(s.toyName))} 나왔어요</span>${shelf(st.stage)}</div>
       <div class="actions">${primary}<button class="text-btn" data-act="open" data-arg="${st.stage}">한 번 더 하기</button></div>
@@ -589,6 +658,7 @@
     return `<div class="scr end-scr night">
       <div class="light"></div>
       <div class="exit"><div class="leaf l"></div><div class="leaf r"></div><div class="out">${window.bandi('big walk')}<span class="kid">🧒</span></div></div>
+      ${me() ? `<p class="who-badge">🏅 ${me().grade}학년 ${esc(me().name)}</p>` : ''}
       <h2>${esc(room.name)} 탈출!</h2>
       <p class="praise">반디와 함께 기계 5대를 모두 고쳤어요.</p>
       <div class="shelf-row center"><span>찾은 ${room.thing || '장난감'}</span>${shelf()}</div>
@@ -658,6 +728,58 @@
     },
   ];
   const intro = () => [INTRO1, INTRO2, INTRO3][roomNo()] || INTRO1;
+  // ---------- 누가 할까? · 이름 쓰기 ----------
+  const progressOf = (id) => {
+    let d = null; try { d = JSON.parse(localStorage.getItem(recKey(id))); } catch (e) { /* 없음 */ }
+    const rooms = (d && d.rooms) || {};
+    const esc3 = ROOMS.filter((r) => rooms[r.id] && rooms[r.id].escaped).length;
+    const fixed = ROOMS.reduce((a, r) => a + ((rooms[r.id] && rooms[r.id].cleared) || []).filter(Boolean).length, 0);
+    return { esc3, fixed };
+  };
+  const formView = () => {
+    const p = st.edit === 'new' ? null : players.list.find((x) => x.id === st.edit);
+    const draft = st.draft != null ? st.draft : p ? p.name : '';
+    const g = st.grade != null ? st.grade : p ? p.grade : null;
+    const first = !players.list.length;
+    const grades = [1, 2, 3, 4, 5, 6].map((k) => `<button class="grade${g === k ? ' sel' : ''}" data-act="grade" data-arg="${k}" aria-pressed="${g === k}">${k}<small>학년</small></button>`).join('');
+    const ask = first ? '반가워! 나는 반디야. 너의 이름과 학년을 알려 줄래?' : p ? '이름이나 학년을 고쳐요.' : '새 친구구나! 이름과 학년을 알려 줘.';
+    return `<div class="scr who-scr night">
+      <header class="bar">${players.list.length ? '<button class="back" data-act="whoBack">← 뒤로</button>' : '<span class="room now">🔦 코딩 방탈출</span>'}<span class="grow"></span></header>
+      <div class="who-main">
+        <div class="si-row">${window.bandi('big')}<div class="bubble wide"><span>${esc(ask)}</span>${spk('sayAsk')}</div></div>
+        <label class="field"><b>이름</b><input id="who-name" type="text" maxlength="10" autocomplete="off" placeholder="이름을 써요" value="${esc(draft)}"></label>
+        <div class="field"><b>학년</b><div class="grades">${grades}</div></div>
+        <div class="actions"><button class="cta" data-act="whoSave" ${draft.trim() && g ? '' : 'disabled'}>${p ? '✓ 고치기' : '🔦 시작하기'}</button>
+          ${p ? `<button class="text-btn danger" data-act="whoDel" data-arg="${p.id}">${st.delAsk === p.id ? '정말 지울까요? 한 번 더 누르면 기록도 지워져요' : '🗑️ 이 친구 지우기'}</button>` : ''}</div>
+        <p class="tip">이름과 기록은 이 기기에만 저장돼요</p>
+      </div>
+    </div>`;
+  };
+  const whoView = () => {
+    if (st.edit) return formView();
+    const cards = players.list.map((p) => {
+      const g = progressOf(p.id);
+      return `<div class="who-card"><button class="who-pick" data-act="whoPick" data-arg="${p.id}"><span class="who-face">${esc(/^[가-힣]{3}$/.test(p.name) ? p.name[1] : p.name.slice(0, 1))}</span><b>${esc(p.name)}</b><small>${p.grade}학년 · 🔧 ${g.fixed} · 🚪 ${g.esc3}</small></button>
+        <button class="who-edit" data-act="whoEdit" data-arg="${p.id}" aria-label="${esc(p.name)} 고치기">✏️</button></div>`;
+    }).join('');
+    return `<div class="scr who-scr night">
+      <header class="bar"><span class="room now">🔦 코딩 방탈출</span><span class="grow"></span>${sfxBtn()}</header>
+      <div class="who-main">
+        <div class="si-row">${window.bandi('big')}<div class="bubble wide"><span>누가 할 차례야? 이름을 눌러 줘.</span>${spk('sayWho')}</div></div>
+        <div class="who-list">${cards}<button class="who-card who-new" data-act="whoEdit" data-arg="new"><span class="who-face">➕</span><b>새 친구</b></button></div>
+      </div>
+    </div>`;
+  };
+  const enterPlayer = (id) => {
+    stop(); S.hush();
+    players.cur = id; savePlayers();
+    rec = load(id); pickRoom(); save();
+    st = firstScreen();
+    render();
+    if (st.screen === 'intro') say(introSay(0)); else say(doorBubble());
+  };
+
+  const introSay = (i) => intro()[i].say.replace(/^안녕!/, () => (me() ? `안녕, ${callName()}!` : '안녕!'));
   const introView = () => {
     const INTRO = intro();
     const i = st.page; const pg = INTRO[i]; const last = i === INTRO.length - 1;
@@ -666,7 +788,7 @@
       <div class="intro-card" data-page="${i}">
         <div class="art-wrap">${pg.art()}</div>
         <h2>${esc(pg.title)}</h2>
-        <div class="bubble wide"><span>${esc(pg.say)}</span>${spk('sayIntro')}</div>
+        <div class="bubble wide"><span>${esc(introSay(i))}</span>${spk('sayIntro')}</div>
       </div>
       <div class="intro-nav">
         ${i ? '<button class="text-btn" data-act="introPrev">← 이전</button>' : '<span></span>'}
@@ -681,11 +803,31 @@
     const t = (x, q) => `<span class="tile sm${q ? ' q' : ''}">${x}</span>`;
     if (room === ROOMS[1]) return stageArt2(i);
     if (room === ROOMS[2]) return stageArt3(i);
+    if (upBand() > 1) return stageArtUp(i);
     if (i === 0) return `<div class="belt small">${['🚗', '🧸', '🚗', '🧸'].map((x) => t(x)).join('')}${t('❓', 1)}</div>`;
     if (i === 1) return `<div class="belt small">${['🪀', '🚀', '🪀', '🚀'].map((x) => t(x)).join('')}${t('❓', 1)}${t('❓', 1)}</div>`;
     if (i === 2) return `<div class="art-row"><span class="strip">${['R', 'R', 'R'].map((x) => blockChip(x)).join('')}</span><span class="arrow">→</span>${progView([{ t: 'LOOP', n: 3, body: [{ t: 'R' }] }])}</div>`;
     if (i === 3) return `<div class="art-row">${progView([{ t: 'LOOP', n: null, body: [{ t: 'R' }] }])}<span class="arrow">→</span><span class="big-n">3<small>번</small></span></div>`;
     return `<div class="art-row"><span class="limit-dots">블록 <i class="on"></i><i class="on"></i><i></i> 3개까지</span><span class="arrow">→</span>${progView([{ t: 'LOOP', n: 4, body: [{ t: 'R' }, { t: 'D' }] }])}</div>`;
+  };
+  // 3~4학년 · 5~6학년 기계 안내 그림
+  const Lb = (n, ...xs) => ({ t: 'LOOP', n, body: xs.map((x) => (typeof x === 'string' ? { t: x } : x)) });
+  const Ub = (...xs) => ({ t: 'UNTIL', body: xs.map((x) => (typeof x === 'string' ? { t: x } : x)) });
+  const stageArtUp = (i) => {
+    const t = (x, q) => `<span class="tile sm${q ? ' q' : ''}">${x}</span>`;
+    const arrow = '<span class="arrow">→</span>';
+    if (band() === 2) {
+      if (i === 0) return `<div class="belt small">${['🔴', '🔵', '🔴', '🔴', '🔵'].map((x) => t(x)).join('')}${t('❓', 1)}</div>`;
+      if (i === 1) return `<div class="belt small">${['🚗', '🚗', '🚗', '🧸', '🚗', '🚗'].map((x) => t(x)).join('')}${t('❓', 1)}${t('❓', 1)}</div>`;
+      if (i === 2) return `<div class="art-row"><span class="strip">${['R', 'R', 'R', 'D', 'R', 'R', 'R', 'D'].map((x) => blockChip(x)).join('')}</span>${arrow}${progView([Lb(2, Lb(3, 'R'), 'D')])}</div>`;
+      if (i === 3) return `<div class="art-row">${progView([Lb(3, Lb(2, 'CLAP'))])}${arrow}<span class="big-n">6<small>번</small></span></div>`;
+      return `<div class="art-row"><span class="limit-dots">블록 <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i> 4개까지</span>${arrow}${progView([Lb(3, Lb(3, 'R'), 'D')])}</div>`;
+    }
+    if (i === 0) return `<div class="art-row"><div class="belt small">${['🔴', '🟨', '🔵', '🟥'].map((x) => t(x)).join('')}${t('❓', 1)}</div><span class="big-n">20<small>번째?</small></span></div>`;
+    if (i === 1) return `<div class="belt small">${t('❓', 1)}${t('❓', 1)}${['🔵', '🟥', '🟡', '🟦'].map((x) => t(x)).join('')}</div>`;
+    if (i === 2) return `<div class="art-row"><span class="big-n">➡️<small>× 15</small></span>${arrow}${progView([Lb(3, Lb(5, 'R'))])}</div>`;
+    if (i === 3) return `<div class="art-row">${progView([Ub('R')])}${arrow}<span class="big-n">🚪<small>몇 바퀴?</small></span></div>`;
+    return `<div class="art-row"><span class="big-n">🛣️<small>길 2개</small></span>${arrow}${progView([Ub(Lb(2, 'R'), 'D')])}</div>`;
   };
   const STEPS = {
     pick: ['보고', '눌러서 골라요'],
@@ -693,14 +835,24 @@
     ifs: ['🔁 반복을 넣고', '❓ 만약 안에 할 일을 넣고', '🔦 출발!'],
     seq: ['블록을 차례대로 넣고', '🔦 출발!'],
     bug: ['🐞 틀린 블록을 찾고', '바꾸거나 빼고', '🔦 출발!'],
+    nest: ['🔁 반복을 넣고', '그 안에 🔁 반복을 또 넣고', '✓ 닫기로 한 겹씩 닫고 🔦 출발!'],
+    until: ['🔁🚪 문까지 반복을 넣고', '안에 되풀이할 블록을 넣고', '🔦 출발!'],
+  };
+  const stepsOf = (i) => {
+    if (room === ROOMS[1]) return i === 4 ? STEPS.ifs : null;
+    if (room === ROOMS[2]) return i === 2 ? STEPS.seq : i === 3 ? STEPS.bug : null;
+    const ub = upBand();
+    if (ub === 3) return i === 2 ? STEPS.nest : i === 4 ? STEPS.until : null;
+    if (i === 2 || i === 4) return ub === 2 ? STEPS.nest : STEPS.blocks;
+    return null;
   };
   const stageIntroView = () => {
-    const i = st.stage; const s = STAGES[i];
-    const steps = room === ROOMS[1] ? (i === 4 ? STEPS.ifs : null) : room === ROOMS[2] ? (i === 2 ? STEPS.seq : i === 3 ? STEPS.bug : null) : i === 2 || i === 4 ? STEPS.blocks : null;
+    const i = st.stage; const s = stageOf(i);
+    const steps = stepsOf(i);
     return `<div class="scr stage-intro night">
       <header class="bar"><button class="back" data-act="toDoor">← 문으로</button><span class="grow"></span>${sfxBtn()}</header>
       <div class="si-main">
-        <span class="si-tag">🔧 ${i + 1}번 기계</span>
+        <span class="si-tag">🔧 ${i + 1}번 기계${upBand() > 1 ? ` · ${BAND_NAME[upBand()]} 문제` : ''}</span>
         <h2>${esc(s.name)}</h2>
         <div class="si-row">${window.bandi('big')}<div class="bubble wide"><span>${esc(s.how)}</span>${spk('sayHow')}</div></div>
         <div class="si-art">${stageArt(i)}</div>
@@ -715,6 +867,7 @@
   const toast = (m) => { toastMsg = m; clearTimeout(toastT); toastT = setTimeout(() => { toastMsg = ''; const el = app.querySelector('.toast'); if (el) el.remove(); }, 2600); };
   const render = () => { renderScreen(); if (toastMsg) app.insertAdjacentHTML('beforeend', `<div class="toast" role="status">${esc(toastMsg)}</div>`); };
   const renderScreen = () => {
+    if (st.screen === 'who') { app.innerHTML = whoView(); return; }
     if (st.screen === 'intro') { app.innerHTML = introView(); return; }
     if (st.screen === 'stageIntro') { app.innerHTML = stageIntroView(); return; }
     app.innerHTML = st.screen === 'play' ? playView() : st.screen === 'clear' ? clearView() : st.screen === 'end' ? endView() : doorView();
@@ -725,7 +878,7 @@
     if (!unlocked(i)) { st.bubble = '앞 기계를 먼저 고쳐야 해.'; render(); say(st.bubble); return; }
     stop(); S.hush();
     st = { screen: 'stageIntro', stage: i, boxes: draw(i), box: 0, roomHints: 0, b: null };
-    render(); say(`${i + 1}번 기계, ${STAGES[i].name}. ${STAGES[i].how}`);
+    render(); say(`${i + 1}번 기계, ${STAGES[i].name}. ${stageOf(i).how}`);
   };
   const startStage = () => { S.hush(); st.screen = 'play'; startBox(); };
   const startBox = () => {
@@ -767,12 +920,12 @@
   };
   // 스피커 누르기: 켜져 있으면 끄고, 꺼져 있으면 켜고 지금 글을 읽어요
   const toggleSay = (text) => {
-    rec.voice = rec.voice === false; save();
-    if (rec.voice) { toast('🔊 읽어 주기 켬'); render(); S.say(text); } else { S.hush(); toast('🔇 읽어 주기 끔 · 다시 누르면 켜져요'); render(); }
+    dev.voice = dev.voice === false; save();
+    if (dev.voice) { toast('🔊 읽어 주기 켬'); render(); S.say(text); } else { S.hush(); toast('🔇 읽어 주기 끔 · 다시 누르면 켜져요'); render(); }
   };
   const sayClear = () => say(clearText());
   const clearText = () => {
-    const s = STAGES[st.stage];
+    const s = stageOf(st.stage);
     return `${st.stage + 1}번 기계가 다시 움직여요! ${st.roomHints ? '힌트를 보고 끝까지 해냈어요!' : '힌트 없이 혼자 해냈어요!'} ${iga(s.toyName)} 나왔어요. ${s.lesson}`;
   };
 
@@ -780,6 +933,7 @@
   const choose = (i) => {
     const p = prob(); const b = st.b; if (b.solved || b.running) return;
     b.chosen = i;
+    if (p.grids && p.choices[i].prog) b.gres = p.grids.map((g) => E.runOn(g, p.choices[i].prog).ok);
     if (i === p.ans) solve(); else fail('아니에요. ' + p.why[i]);
   };
   const fillAdd = (x) => {
@@ -820,43 +974,52 @@
   const add = (t) => {
     const p = prob(); const b = st.b; if (b.running || b.solved) return;
     b.pickFor = -1; b.lights = []; b.over = 0;
-    if (E.count(b.prog) >= p.limit) { b.msg = `블록은 ${p.limit}개까지만!${p.palette.includes('LOOP') ? ' 반복으로 묶어 봐요.' : ' 빼기로 고쳐 봐요.'}`; b.kind = 'info'; S.play('bump'); render(); return; }
-    if (t === 'LOOP') {
-      if (b.loopOpen) { b.msg = '반복 안에 반복은 넣지 않아요. 먼저 반복을 닫아요.'; b.kind = 'info'; render(); return; }
-      b.prog.push({ t: 'LOOP', n: 2, body: [] }); b.loopOpen = true; b.msg = '반복 안에 넣을 블록을 눌러요. 숫자를 누르면 횟수가 바뀌어요.'; b.kind = 'info';
-    } else {
-      const last = b.prog[b.prog.length - 1];
-      if (last && last.t === 'LOOP' && b.loopOpen) last.body.push({ t }); else b.prog.push({ t });
-      b.msg = '';
-    }
+    if (E.count(b.prog) >= p.limit) { b.msg = `블록은 ${p.limit}개까지만!${p.palette.includes('LOOP') ? ((p.nest || 1) > 1 ? ' 반복 안에 반복을 넣어 묶어 봐요.' : ' 반복으로 묶어 봐요.') : ' 빼기로 고쳐 봐요.'}`; b.kind = 'info'; S.play('bump'); render(); return; }
+    if (t === 'LOOP' || t === 'UNTIL') {
+      const max = p.nest || 1;
+      if (b.depth >= max) { b.msg = max === 1 ? '반복 안에 반복은 넣지 않아요. 먼저 반복을 닫아요.' : `반복은 ${max}겹까지 넣을 수 있어요. 먼저 반복을 닫아요.`; b.kind = 'info'; render(); return; }
+      contAt(b).push(t === 'UNTIL' ? { t, body: [] } : { t, n: 2, body: [] }); b.depth++;
+      b.msg = t === 'UNTIL' ? '문에 닿을 때까지 되풀이할 블록을 눌러요.' : b.depth > 1 ? '안쪽 반복에 넣을 블록을 눌러요. 숫자를 누르면 횟수가 바뀌어요.' : '반복 안에 넣을 블록을 눌러요. 숫자를 누르면 횟수가 바뀌어요.';
+      b.kind = 'info';
+    } else { contAt(b).push({ t }); b.msg = ''; }
     S.play('click'); render();
   };
+  // 빼기: 맨 끝 블록 하나. 닫힌 반복이면 다시 열고 그 안의 끝 블록을 빼요
   const undo = () => {
     const b = st.b; if (b.running || b.solved || !b.prog.length) return;
-    const last = b.prog[b.prog.length - 1];
-    if (last.t === 'LOOP' && b.loopOpen && last.body.length) last.body.pop();
-    else if (last.t === 'LOOP' && !b.loopOpen && last.body.length) { b.loopOpen = true; last.body.pop(); }
-    else { b.prog.pop(); b.loopOpen = false; }
+    for (;;) {
+      const c = contAt(b);
+      if (!c.length) { if (b.depth > 0) { b.depth--; contAt(b).pop(); } break; }
+      const x = c[c.length - 1];
+      if (E.isLoop(x) && x.body.length) { b.depth++; continue; }
+      c.pop(); break;
+    }
     b.pickFor = -1; b.lights = []; b.over = 0; b.msg = '';
     S.play('undo'); render();
   };
   const closeLoop = () => {
-    const b = st.b; const last = b.prog[b.prog.length - 1];
-    if (last && last.t === 'LOOP' && !last.body.length) { b.msg = '반복 안에 블록을 먼저 넣어요.'; b.kind = 'info'; render(); return; }
-    b.loopOpen = false; b.msg = ''; S.play('click'); render();
+    const b = st.b; if (!b.depth) return;
+    if (!contAt(b).length) { b.msg = '반복 안에 블록을 먼저 넣어요.'; b.kind = 'info'; render(); return; }
+    b.depth--; b.msg = ''; S.play('click'); render();
   };
-  const pickN = (i) => { const b = st.b; if (b.running || b.solved) return; b.pickFor = b.pickFor === +i ? -1 : +i; render(); };
-  const setLoopN = (arg) => { const b = st.b; const [i, k] = arg.split(':').map(Number); if (b.prog[i]) b.prog[i].n = k; b.pickFor = -1; b.lights = []; b.over = 0; S.play('click'); render(); };
+  const pickN = (arg) => { const b = st.b; if (b.running || b.solved) return; b.pickFor = String(b.pickFor) === String(arg) ? -1 : String(arg); render(); };
+  const setLoopN = (arg) => {
+    const b = st.b; const j = arg.lastIndexOf(':'); const node = E.at(b.prog, arg.slice(0, j));
+    if (node) node.n = +arg.slice(j + 1);
+    b.pickFor = -1; b.lights = []; b.over = 0; S.play('click'); render();
+  };
+  const emptyLoop = (list) => list.some((x) => E.isLoop(x) && (!x.body.length || emptyLoop(x.body)));
 
   // ---------- 실행 ----------
-  const botEl = () => app.querySelector('.grid .bot');
+  const gridRoot = () => (st.b && st.b.gi != null ? app.querySelector(`.grid[data-g="${st.b.gi}"]`) || app : app);
+  const botEl = () => gridRoot().querySelector('.bot');
   const moveBot = (r, c, bump) => {
     st.b.botAt = [r, c];
     const el = botEl(); if (!el) return;
     el.style.setProperty('--r', r); el.style.setProperty('--c', c);
     el.classList.toggle('bump', !!bump);
   };
-  const lightCell = (r, c) => { const k = E.key(r, c); if (!st.b.lit.includes(k)) st.b.lit.push(k); const el = app.querySelector(`.cell[data-rc="${E.key(r, c)}"]`); if (el) el.classList.add('lit'); };
+  const lightCell = (r, c) => { const k = E.key(r, c); if (!st.b.lit.includes(k)) st.b.lit.push(k); const el = gridRoot().querySelector(`.cell[data-rc="${E.key(r, c)}"]`); if (el) el.classList.add('lit'); };
   const resetGrid = (g, id) => {
     later(() => {
       if (runId !== id || st.b.solved) return;
@@ -880,18 +1043,20 @@
       if (dr) parts.push(`${dr > 0 ? '아래' : '위'} ${Math.abs(dr)}칸`);
       return `반디가 문까지 못 갔어요. ${parts.join(', ')} 더 가야 해요.`;
     }
+    if (res.why === 'long') return '반디가 문에 닿지 못하고 계속 돌기만 해요.';
     return '반디가 길을 잃었어요.';
   };
   // 격자 위에서 움직이기: 한 걸음씩 그리고 끝나면 done(res)
   const animate = (g, acts, done) => {
-    const b = st.b; const res = E.simulate(g, acts); const id = ++runId;
+    const b = st.b; let res = E.simulate(g, acts); const id = ++runId;
+    if (acts.long && (res.ok || res.stepNo >= acts.length)) res = { ...res, ok: false, why: 'long' }; // 문까지 반복이 끝나지 않음
     b.running = true; b.msg = ''; b.lights = []; b.lit = []; b.taken = []; b.botAt = null;
     render();
     moveBot(g.start[0], g.start[1]); lightCell(g.start[0], g.start[1]);
     res.steps.forEach((s, i) => later(() => {
       if (runId !== id) return;
       moveBot(s.r, s.c); lightCell(s.r, s.c);
-      if (s.pick) { b.taken.push(s.pick); const el = app.querySelector(`.cell[data-rc="${s.pick}"]`); if (el) el.classList.add('taken'); S.play('pick'); }
+      if (s.pick) { b.taken.push(s.pick); const el = gridRoot().querySelector(`.cell[data-rc="${s.pick}"]`); if (el) el.classList.add('taken'); S.play('pick'); }
       else S.play(ACT_SFX[s.act] || 'step');
     }, 250 + i * STEP_MS));
     later(() => {
@@ -905,15 +1070,37 @@
     const p = prob(); const b = st.b; if (b.running || b.solved) return;
     if (!b.prog.length) { b.msg = '블록을 먼저 넣어 줘!'; b.kind = 'info'; render(); return; }
     b.pickFor = -1; b.loopOpen = false;
-    const empty = b.prog.find((x) => x.t === 'LOOP' && !x.body.length);
-    if (empty) { b.msg = '빈 반복이 있어요. 반복 안에 블록을 넣어요.'; b.kind = 'info'; render(); return; }
+    if (emptyLoop(b.prog)) { b.msg = '빈 반복이 있어요. 반복 안에 블록을 넣어요.'; b.kind = 'info'; render(); return; }
+    b.depth = 0;
     if (p.kind === 'loopify') return runLoopify();
-    animate(p.grid, E.expand(b.prog), (res, id) => {
+    if (p.kind === 'buildall') return runAll();
+    animate(p.grid, E.expand(b.prog, p.grid), (res, id) => {
       if (res.ok) { solve(); return; }
-      let why = whyText(res, p.grid);
-      if (!E.hasLoop(b.prog) && p.palette.includes('LOOP')) why += ' 반복 블록을 써 볼까요?';
-      fail(why); resetGrid(p.grid, id);
+      fail(whyText(res, p.grid) + moreTip(p, b)); resetGrid(p.grid, id);
     });
+  };
+  const moreTip = (p, b) => {
+    if (!E.hasLoop(b.prog) && p.palette.includes('LOOP')) return ' 반복 블록을 써 볼까요?';
+    if ((p.nest || 1) > 1 && E.depth(b.prog) < 2 && E.count(b.prog) >= p.limit) return ' 반복 안에 반복을 넣어 볼까요?';
+    return '';
+  };
+  // 여러 길: 같은 블록으로 한 길씩 차례로 가 봐요
+  const runAll = () => {
+    const p = prob(); const b = st.b; b.gres = [];
+    const go = (gi) => {
+      b.gi = gi; const g = p.grids[gi];
+      animate(g, E.expand(b.prog, g), (res, id) => {
+        b.gres[gi] = res.ok;
+        if (!res.ok) {
+          fail(`${gi + 1}번 길: ${whyText(res, g)}${moreTip(p, b)}`);
+          later(() => { if (runId === id && !b.solved) { Object.assign(b, { gi: null, lit: [], taken: [], botAt: null, gres: null }); render(); } }, 1600);
+          return;
+        }
+        if (gi + 1 < p.grids.length) { b.running = true; render(); later(() => { if (runId === id) go(gi + 1); }, 450); return; }
+        b.gi = null; solve();
+      });
+    };
+    go(0);
   };
   // 반복 묶기: 만든 블록을 풀어 가며 위의 줄과 하나씩 맞춰 봐요
   const runLoopify = () => {
@@ -950,19 +1137,21 @@
     const p = prob(); const b = st.b; if (b.running || b.solved) return;
     k = +k; b.chosen = k;
     if (p.scene.shelf) {
+      const tot = E.expand(fillN(p.prog, k)).filter((t) => t === 'PUT').length; const sh = p.scene.shelf;
+      const gap = tot > 8 ? 260 : 420;
       const id = ++runId; b.running = true; b.filled = 0; b.spill = false; b.msg = ''; render();
-      for (let i = 0; i < k; i++) later(() => { if (runId !== id) return; if (i < p.scene.shelf) b.filled = i + 1; else b.spill = true; S.play(i < p.scene.shelf ? 'put' : 'bump'); render(); }, 250 + i * 420);
+      for (let i = 0; i < tot; i++) later(() => { if (runId !== id) return; if (i < sh) b.filled = i + 1; else b.spill = true; S.play(i < sh ? 'put' : 'bump'); render(); }, 250 + i * gap);
       later(() => {
         if (runId !== id) return;
         b.running = false;
         if (k === p.ans) { solve(); return; }
-        fail(k < p.scene.shelf ? `빈 상자가 ${p.scene.shelf - k}개 남았어요.` : `상자가 다 찼는데 ${k - p.scene.shelf}번 더 넣어서 곰 인형이 넘쳤어요.`);
+        fail(tot < sh ? `곰 인형을 ${tot}번 넣었어요. 빈 상자가 ${sh - tot}개 남았어요.` : `상자가 다 찼는데 ${tot - sh}번 더 넣어서 곰 인형이 넘쳤어요.`);
         later(() => { if (runId === id && !b.solved) { b.filled = 0; b.spill = false; b.chosen = null; render(); } }, 1600);
-      }, 250 + k * 420 + 200);
+      }, 250 + tot * gap + 200);
       return;
     }
-    const prog = p.prog.map((x) => (x.t === 'LOOP' ? { ...x, n: k } : x));
-    animate(p.scene, E.expand(prog), (res, id) => {
+    const prog = fillN(p.prog, k);
+    animate(p.scene, E.expand(prog, p.scene), (res, id) => {
       if (res.ok) { solve(); return; }
       fail(whyText(res, p.scene) + (res.why === 'short' ? ' 횟수를 늘려 볼까요?' : ' 횟수를 줄여 볼까요?'));
       resetGrid(p.scene, id);
@@ -974,7 +1163,7 @@
     const p = prob(); const b = st.b; if (b.running || b.solved) return;
     b.guess = k.split(',').map(Number);
     S.play('click');
-    animate(p.scene, E.expand(p.prog), (res, id) => {
+    animate(p.scene, E.expand(p.prog, p.scene), (res, id) => {
       if (b.guess[0] === p.ans[0] && b.guess[1] === p.ans[1]) { solve(); return; }
       fail(`반디는 ${p.ans[0] + 1}줄 ${p.ans[1] + 1}칸에 섰어요. 고른 칸이 아니에요.`);
       resetGrid(p.scene, id);
@@ -982,23 +1171,28 @@
     });
   };
   // 고장 난 블록 고치기: 누를 때마다 다음 방향으로, 바꾼 블록은 하나만
-  const fixTap = (arg) => {
+  const fixTap = (path) => {
     const p = prob(); const b = st.b; if (b.running || b.solved) return;
-    const [i, j] = arg.split(':').map(Number);
-    const get = (prog) => (j < 0 ? prog[i] : prog[i].body[j]);
-    const cur = get(b.prog); const opts = p.options;
+    const cur = E.at(b.prog, path); const opts = p.options;
     // 다른 블록을 이미 바꿨으면 그건 원래대로 (원래 프로그램에서 누른 칸만 바꿔요)
     const fresh = E.clone(p.prog);
-    const nextT = opts[(opts.indexOf(cur.t) + 1) % opts.length];
-    get(fresh).t = nextT;
+    E.at(fresh, path).t = opts[(opts.indexOf(cur.t) + 1) % opts.length];
     b.prog = fresh; b.msg = ''; S.play('click'); render();
   };
   const runFix = () => {
     const p = prob(); const b = st.b; if (b.running || b.solved) return;
-    animate(p.grid, E.expand(b.prog), (res, id) => {
+    animate(p.grid, E.expand(b.prog, p.grid), (res, id) => {
       if (res.ok) { solve(); return; }
       fail(whyText(res, p.grid));
       resetGrid(p.grid, id);
+    });
+  };
+  // 실행해 보기 (고르기 문제): 반디가 직접 움직여 보고, 맞히는 건 아이가 해요
+  const demo = () => {
+    const p = prob(); const b = st.b; if (b.running || b.solved) return;
+    animate(p.scene, E.expand(p.show, p.scene), (res, id) => {
+      b.msg = `${res.ok ? '문까지 잘 갔어요.' : whyText(res, p.scene)} 왜 그럴까요?`; b.kind = 'info';
+      render(); say(b.msg); resetGrid(p.scene, id);
     });
   };
 
@@ -1210,21 +1404,47 @@
 
   // ---------- 버튼 ----------
   const ACT = {
+    who: () => { stop(); S.hush(); st = { screen: 'who' }; render(); say('누가 할 차례야? 이름을 눌러 줘.'); },
+    whoPick: (id) => { S.play('click'); enterPlayer(id); },
+    whoEdit: (id) => { S.play('click'); st = { screen: 'who', edit: id }; render(); if (id === 'new') say('새 친구구나! 이름과 학년을 알려 줘.'); },
+    whoBack: () => { st = { screen: 'who' }; render(); },
+    grade: (k) => { st.draft = (app.querySelector('#who-name') || {}).value; st.grade = +k; S.play('click'); render(); },
+    whoSave: () => {
+      const name = ((app.querySelector('#who-name') || {}).value || '').trim().slice(0, 10);
+      const p = st.edit === 'new' ? null : players.list.find((x) => x.id === st.edit);
+      const g = st.grade != null ? st.grade : p && p.grade;
+      if (!name || !g) return;
+      if (p) { p.name = name; p.grade = g; savePlayers(); S.play('ding'); st = { screen: 'who' }; render(); return; }
+      const id = 'p' + (players.list.reduce((m, x) => Math.max(m, +x.id.slice(1) || 0), 0) + 1);
+      players.list.push({ id, name, grade: g });
+      S.play('ding'); enterPlayer(id);
+      toast(`반가워, ${callName()}! 👋`); render();
+    },
+    whoDel: (id) => {
+      if (st.delAsk !== id) { st.delAsk = id; st.draft = (app.querySelector('#who-name') || {}).value; render(); return; }
+      players.list = players.list.filter((x) => x.id !== id);
+      try { localStorage.removeItem(recKey(id)); } catch (e) { /* 없음 */ }
+      if (players.cur === id) players.cur = null;
+      savePlayers(); S.play('undo');
+      st = players.list.length ? { screen: 'who' } : { screen: 'who', edit: 'new' }; render();
+    },
+    sayAsk: () => toggleSay(app.querySelector('.who-main .bubble span').textContent),
+    sayWho: () => toggleSay('누가 할 차례야? 이름을 눌러 줘.'),
     voiceSet: () => { S.hush(); st.panel = true; render(); },
     voiceClose: () => { st.panel = false; S.hush(); render(); },
     voiceTry: () => S.say('안녕! 나는 반디야. 이렇게 읽어 줄게.'),
     setVoice: (arg) => {
       const [k, v] = arg.split(':');
-      if (k === 'voice') { rec.voice = v === 'on'; save(); S.play('click'); render(); if (rec.voice) S.say('읽어 주기를 켰어요.'); else S.hush(); return; }
-      rec[k] = v; save(); applyVoice(); S.play('click'); render(); S.say('안녕! 나는 반디야.');
+      if (k === 'voice') { dev.voice = v === 'on'; save(); S.play('click'); render(); if (dev.voice) S.say('읽어 주기를 켰어요.'); else S.hush(); return; }
+      dev[k] = v; save(); applyVoice(); S.play('click'); render(); S.say('안녕! 나는 반디야.');
     },
-    sfx: () => { S.on = !S.on; rec.sfx = S.on; save(); if (S.on) S.play('click'); render(); },
+    sfx: () => { S.on = !S.on; dev.sfx = S.on; save(); if (S.on) S.play('click'); render(); },
     open: (i) => openStage(+i),
     room: (i) => {
       i = +i;
       if (!roomOpen(i)) { st = { screen: 'door', bubble: `${i}번 방 ${ROOMS[i - 1].name}${hasJong(ROOMS[i - 1].name) ? '을' : '를'} 탈출하면 열려!` }; render(); say(st.bubble); return; }
       stop(); S.hush(); setRoom(i);
-      if (!rec.seen[room.id] && i > 0) { st = { screen: 'intro', page: 0 }; render(); say(intro()[0].say); return; }
+      if (!rec.seen[room.id] && i > 0) { st = { screen: 'intro', page: 0 }; render(); say(introSay(0)); return; }
       st = { screen: 'door', bubble: '' }; render(); say(doorBubble());
     },
     sayBubble: () => toggleSay(st.bubbleNow),
@@ -1233,15 +1453,15 @@
       stop(); rr.escaped = true; save();
       st = { screen: 'end' }; render(); S.play('door', true);
       const nx = ROOMS[roomNo() + 1];
-      say(`${room.name} 탈출! 반디와 함께 기계 다섯 대를 모두 고쳤어요.${nx ? ` ${roomNo() + 2}번 방 ${nx.name}${hasJong(nx.name) ? '이' : '가'} 열렸어요!` : ''}`);
+      say(`${me() ? `${me().grade}학년 ${me().name}, ` : ''}${room.name} 탈출! 반디와 함께 기계 다섯 대를 모두 고쳤어요.${nx ? ` ${roomNo() + 2}번 방 ${nx.name}${hasJong(nx.name) ? '이' : '가'} 열렸어요!` : ''}`);
     },
     sayQ: () => toggleSay(prob().say),
     showIntro: () => { stop(); S.hush(); st = { screen: 'intro', page: 0 }; render(); },
-    introNext: () => { st.page = Math.min(intro().length - 1, st.page + 1); S.play('click'); render(); say(intro()[st.page].say); },
-    introPrev: () => { st.page = Math.max(0, st.page - 1); render(); say(intro()[st.page].say); },
+    introNext: () => { st.page = Math.min(intro().length - 1, st.page + 1); S.play('click'); render(); say(introSay(st.page)); },
+    introPrev: () => { st.page = Math.max(0, st.page - 1); render(); say(introSay(st.page)); },
     introDone: () => { rec.intro = true; rec.seen[room.id] = true; save(); S.hush(); st = { screen: 'door', bubble: '' }; render(); say(doorBubble()); },
-    sayIntro: () => toggleSay(intro()[st.page].say),
-    sayHow: () => { const s = STAGES[st.stage]; toggleSay(`${st.stage + 1}번 기계, ${s.name}. ${s.how}`); },
+    sayIntro: () => toggleSay(introSay(st.page)),
+    sayHow: () => { const s = stageOf(st.stage); toggleSay(`${st.stage + 1}번 기계, ${s.name}. ${s.how}`); },
     startStage,
     hint: showHint,
     choose: (i) => choose(+i),
@@ -1251,10 +1471,17 @@
     closeLoop: () => (prob().kind === 'ifbuild' ? closeLoop2() : closeLoop()),
     run: () => (prob().kind === 'ifbuild' ? run2() : run()),
     pickN, setLoopN, sortTo, oddbin, slot, tchoose, twhere,
-    setn, where, fixTap, runFix,
+    setn, where, fixTap, runFix, demo,
     ordPick, ordUndo, swapTap, gchoose, bugTap, bugRun, sfTap, sfReset, delTap, runEdit,
     sayClear: () => toggleSay(clearText()),
   };
+  app.addEventListener('input', (e) => {
+    if (e.target.id !== 'who-name') return;
+    st.draft = e.target.value;
+    const b = app.querySelector('[data-act=whoSave]'); const p = st.edit !== 'new' && players.list.find((x) => x.id === st.edit);
+    if (b) b.disabled = !(e.target.value.trim() && (st.grade != null || (p && p.grade)));
+  });
+  app.addEventListener('keydown', (e) => { if (e.target.id === 'who-name' && e.key === 'Enter') { e.preventDefault(); e.target.blur(); ACT.whoSave(); } });
   app.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]');
     if (!el || el.disabled || !app.contains(el)) return;
