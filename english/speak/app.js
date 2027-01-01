@@ -681,7 +681,7 @@
       if (!box) return;
       const note = fixOnline ? '' : `<p class="note">${fixWhy === 'busy' ? '문법 검사가 잠깐 바빠요. 폰에서 간단한 것만 봤어요 (잠시 뒤 다시 ✏️)' : '인터넷 검사가 안 돼서 폰에서 간단한 것만 봤어요'}</p>`;
       if (!fixes.length) {
-        box.innerHTML = `<div class="heard good"><small>고칠 곳이 없어요</small><p class="en">${esc(draft.trim())}</p><b class="goodmsg">✅ 좋아요!</b></div>${note}
+        box.innerHTML = `<div class="heard good"><small>${fixOnline ? '검사에서 찾은 틀린 곳이 없어요' : '간단 검사에서 찾은 곳이 없어요'}</small><p class="en">${esc(draft.trim())}</p><b class="goodmsg">✅ 좋아요!</b></div>${note}<p class="note">무료 검사라 시제(어제 → 과거형)처럼 못 찾는 것도 있어요</p>
           <button class="btn pri wide" data-act="kuse" style="margin-top:10px">🎙 이 문장으로 말하기</button>`;
         return;
       }

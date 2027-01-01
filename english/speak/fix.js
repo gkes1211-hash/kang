@@ -15,7 +15,7 @@
     [/PUNCTUATION_PARAGRAPH_END|PUNCT|COMMA/, '문장 부호(. , ?)를 확인해요'],
     [/WHITESPACE|DOUBLE_SPACE/, '띄어쓰기가 두 번 들어갔어요'],
     [/PAST|TENSE|VBD|HAVE_PART|DID_BASEFORM/, '시제(과거·현재)를 확인해요'],
-    [/PLURAL|MANY_NN|NUM_NN|CD_NN/, '여러 개면 -s를 붙여요'],
+    [/PLURAL|MANY_NN|NUM_NN|CD_NN|HAD_TWO/, '여러 개면 -s를 붙여요'],
     [/DT_|DET|ARTICLE|THE_/, 'a / the 를 확인해요'],
     [/PREP|IN_ON|AT_/, '전치사(in, on, at…)를 확인해요'],
     [/CONFUS|EN_CONFUSION|THEN_THAN|YOUR_YOU|ITS_IT/, '헷갈리기 쉬운 낱말이에요'],
@@ -51,6 +51,13 @@
     return out.sort((a, b) => a.offset - b.offset);
   }
 
+  // 원래 낱말을 살린 제안을 앞으로 (two cat → two cats 가 to cat 보다 먼저)
+  function order(orig, reps) {
+    const o = orig.toLowerCase();
+    const keep = (r) => { const l = r.toLowerCase(); return l.startsWith(o) || (o.length > 2 && l.includes(o)) ? 0 : 1; };
+    return reps.map((r, i) => [r, i]).sort((a, b) => keep(a[0]) - keep(b[0]) || a[1] - b[1]).map((x) => x[0]);
+  }
+
   // 문법 검사: {matches, online} — matches는 [{offset,length,replacements:[문자열],hint,message}]
   async function check(text) {
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -63,7 +70,7 @@
       const data = await res.json();
       const matches = (data.matches || []).map((x) => ({
         offset: x.offset, length: x.length,
-        replacements: (x.replacements || []).slice(0, 3).map((r) => r.value),
+        replacements: order(text.slice(x.offset, x.offset + x.length), (x.replacements || []).slice(0, 3).map((r) => r.value)),
         hint: hintKo(x), message: x.shortMessage || x.message || '',
       }));
       // 인터넷 검사가 놓치는 첫 글자·마침표는 폰에서 한 번 더
@@ -95,5 +102,5 @@
     return t;
   }
 
-  window.FIX = { check, quick, apply, applyAll, hasKo, hintKo };
+  window.FIX = { check, quick, apply, applyAll, hasKo, hintKo, order };
 })();

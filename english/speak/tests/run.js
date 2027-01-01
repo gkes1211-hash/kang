@@ -90,6 +90,7 @@ DICT.join(';').split(';').forEach((p) => {
   .forEach(([a, b]) => { const got = FIX.applyAll(a, FIX.quick(a)); if (got !== b) bad(`간단 고치기: "${a}" → "${got}" (기대 "${b}")`); });
 { const t = 'I goes home', m = [{ offset: 2, length: 4, replacements: ['go'] }, { offset: 11, length: 0, replacements: ['.'] }];
   const r = FIX.apply(t, m, 0, 'go'); if (r.text !== 'I go home' || r.matches[0].offset !== 9) bad('고친 말 적용 자리 옮기기 이상'); }
+if (FIX.order('two cat', ['to cat', 'two cats'])[0] !== 'two cats' || FIX.order('have', ['has', 'had'])[0] !== 'has') bad('제안 순서 이상');
 if (!FIX.hasKo('나는 coffee') || FIX.hasKo('I like it')) bad('한국어 찾기 이상');
 
 if (errs.length) { console.log(errs.join('\n')); console.log(`✗ 문제 ${errs.length}개`); process.exit(1); }
