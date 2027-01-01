@@ -180,7 +180,25 @@ const RENDER = {
       if (best >= pz.goal) { api.win(`${G.emoji} ${G.name} ${pz.goal}${G.unit} 해냈어요!`); stop(); }
     };
     window.addEventListener('message', onMsg);
-    function stop() { window.removeEventListener('message', onMsg); if (frame) { frame.src = 'about:blank'; frame.remove(); frame = null; } }
+    // 카메라 화면이 까맣기만 하면 (가리개·카메라 끄기 키·다른 탭) 몸을 못 찾으니 무엇을 볼지 알려 준다
+    const dark = el('div', 'pz-darkcam', '📷 <b>카메라 화면이 까매요!</b><br>① 노트북 카메라 가리개(덮개)를 열어요<br>② 키보드의 카메라 키(📷 그림, 보통 F10)를 눌러 카메라를 켜요<br>③ 다른 창이나 탭에서 카메라를 쓰고 있으면 닫아요');
+    dark.hidden = true; stage.append(dark);
+    let darkT = null; let darkN = 0;
+    const probe = document.createElement('canvas'); probe.width = 32; probe.height = 18;
+    const pctx = probe.getContext('2d', { willReadFrequently: true });
+    const checkDark = () => {
+      try {
+        const v = frame?.contentDocument?.querySelector('video');
+        if (!v || !v.srcObject || v.readyState < 2 || !v.videoWidth) { darkN = 0; dark.hidden = true; return; }
+        pctx.drawImage(v, 0, 0, 32, 18);
+        const px = pctx.getImageData(0, 0, 32, 18).data; let sum = 0;
+        for (let i = 0; i < px.length; i += 4) sum += px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11;
+        const lum = sum / (px.length / 4);
+        darkN = lum < 10 ? darkN + 1 : 0;
+        dark.hidden = darkN < 3;
+      } catch { /* 다른 사이트면 그대로 */ }
+    };
+    function stop() { clearInterval(darkT); window.removeEventListener('message', onMsg); if (frame) { frame.src = 'about:blank'; frame.remove(); frame = null; } }
     api.setCleanup(stop);
     go.addEventListener('click', () => {
       go.remove();
@@ -198,6 +216,7 @@ const RENDER = {
         } catch { /* 다른 사이트면 그대로 */ }
       });
       stage.append(frame);
+      darkT = setInterval(checkDark, 1000);
       // 게임은 화면 전체를 쓴다 (태블릿 가로 화면에서도 시작 단추가 가려지지 않게)
       api.card.classList.add('pz-playing'); api.card.parentElement?.classList.add('pz-playing');
       tip.textContent = `${G.how} 게임 화면에서 시작 단추를 누르고, 카메라를 허락해 주세요.`;
