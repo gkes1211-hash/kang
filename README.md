@@ -6,10 +6,12 @@
 
 | 주제 (목록 폴더) | 바로 가기 | 들어 있는 앱 |
 | --- | --- | --- |
-| 🏃 [체육시간](pe/) | https://gkes1211-hash.github.io/kang/pe/ | [무궁화 꽃이 피었습니다](pe/mugunghwa/) · [풍선 터트리기](pe/balloon/) · [벽 통과하기](pe/byeok/) · [체력왕 운동 카운터](pe/fitness/) · [제기차기](pe/jegi/) |
-| 📚 [공부](study/) | https://gkes1211-hash.github.io/kang/study/ | [꼬마 탐험대 공원](study/kkoma-park/) · [코딩 방탈출](study/coding-escape/) · [우리 아이 공부 플래너](study/planner/) · [5학년 2학기 수학](study/math5/) · [역사 탐험대](study/history/) · [과학 실험실](study/science/) |
+| 💻 [코딩수업](coding/) | https://gkes1211-hash.github.io/kang/coding/ | [코딩 방탈출](study/coding-escape/) · [픽셀 마법사 연구소](coding/pixel-magic-lab/) · [꼬마 탐험대 공원](study/kkoma-park/) · [체육시간](pe/)(무궁화 꽃이 피었습니다 · 풍선 터트리기 · 벽 통과하기 · 체력왕 운동 카운터 · 제기차기) |
+| 📚 [공부](study/) | https://gkes1211-hash.github.io/kang/study/ | [우리 아이 공부 플래너](study/planner/) · [5학년 2학기 수학](study/math5/) · [역사 탐험대](study/history/) · [역사 타임머신: 그날의 선택](study/history-choice/) · [과학 실험실](study/science/) |
 | 🔤 [영어](english/) | https://gkes1211-hash.github.io/kang/english/ | [여행 영어 첫걸음](english/travel/) · [영어 문장 블록](english/sentence/) · [영어 말하기 15분](english/speak/) |
 | 🎵 [음악](music/) | https://gkes1211-hash.github.io/kang/music/ | [노래 연습장](music/sing/) · [반짝 건반](music/tiles/) |
+
+> 코딩 방탈출·꼬마 탐험대 공원·체육시간은 **메뉴만 코딩수업**에 있고 폴더와 주소는 예전 그대로예요 (`study/`, `pe/`). 이미 설치한 아이콘, QR 코드, 저장된 기록이 끊기지 않게 하려고요. 코딩수업용으로 **새로 만드는 앱**은 `coding/` 폴더에 넣어요.
 
 ## 따로 쓰는 앱 (메뉴에 없음)
 
@@ -19,15 +21,18 @@
 
 ```
 kang/                  학습 앱 모음 (전체 메뉴)
-├─ pe/                 체육시간 (목록 + 설치하는 체육시간 앱)
+├─ coding/             코딩수업 목록
+│  └─ pixel-magic-lab/ 픽셀 마법사 연구소 (열리는 앱은 dist/, 나머지는 만드는 소스)
+├─ pe/                 체육시간 (목록 + 설치하는 체육시간 앱, 코딩수업 메뉴에서 열어요)
 │  ├─ mugunghwa/ balloon/ byeok/ fitness/ jegi/
 │  └─ common/          체육 게임들이 같이 쓰는 카메라·소리 도우미
 ├─ study/              공부 목록
-│  ├─ kkoma-park/      꼬마 탐험대 공원 (따로 설치하는 앱)
-│  ├─ coding-escape/   코딩 방탈출 (1~2학년 반복·조건·버그 고치기, 따로 설치하는 앱)
+│  ├─ kkoma-park/      꼬마 탐험대 공원 (따로 설치하는 앱, 코딩수업 메뉴에서 열어요)
+│  ├─ coding-escape/   코딩 방탈출 (1~2학년 반복·조건·버그 고치기, 따로 설치하는 앱, 코딩수업 메뉴에서 열어요)
 │  ├─ planner/         우리 아이 공부 플래너 (아이용: planner/kid/)
 │  ├─ math5/           5학년 2학기 수학 (노트북용)
 │  ├─ history/         역사 탐험대 (놀면서 만나는 한국사)
+│  ├─ history-choice/  역사 타임머신: 그날의 선택 (만약에와 실제 역사 비교)
 │  └─ science/         과학 실험실 (화면 속 실험으로 다시 공부하는 과학)
 ├─ english/            영어 목록
 │  ├─ travel/          여행 영어 첫걸음

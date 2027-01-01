@@ -6,7 +6,7 @@ description: 우리 집 학습 앱 모음(gkes1211-hash/kang)에서 앱을 새�
 # 우리 집 학습 앱 만들기 공통 규칙
 
 이 저장소는 부모님이 아이를 위해 Claude와 함께 만드는 초등 고학년용 **학습 앱 모음**이에요.
-GitHub Pages(https://gkes1211-hash.github.io/kang/)로 바로 열리고, 맨 앞 메뉴 → 주제 목록(체육·공부·영어·음악) → 앱 순서로 들어가요.
+GitHub Pages(https://gkes1211-hash.github.io/kang/)로 바로 열리고, 맨 앞 메뉴 → 주제 목록(코딩수업·공부·영어·음악) → 앱 순서로 들어가요.
 아래 규칙은 지금까지 부모님이 정하고 고쳐 온 것을 모은 거예요. 규칙마다 **왜** 그런지 적어 두었으니, 새 상황에서는 그 까닭에 맞게 판단해요.
 
 ## 1. 부모님과 일하는 방식
@@ -53,6 +53,7 @@ README.md                              부모님도 읽을 수 있는 설명
 
 - **새 파일을 만들면** 그 앱 `sw.js`의 `FILES`에 넣고 `CACHE` 버전 숫자를 하나 올려요. 안 그러면 설치한 기기에서 새 내용이 안 보이거나 오프라인에서 깨져요. 기존 파일만 고쳐도 버전을 올리면 안전해요.
 - **새 앱을 만들면**: 알맞은 주제 폴더에 넣고 ① 그 주제의 `index.html` 목록에 카드 ② 맨 앞 `index.html`의 그 주제 카드 아래 작은 글(앱 이름 목록) ③ 저장소 `README.md`의 표와 폴더 트리, 세 곳에 더해요. 앱 첫 화면에는 "← 🎒 학습 앱 모음" 버튼(`menu-link.js` 또는 앱 코드의 `menuLink`)을 넣어요.
+- **코딩수업과 공부는 따로 관리해요** (2026-12-29 부모님 결정). 코딩수업에서 쓰는 앱은 `coding/index.html` 목록에, 아이 교과 공부 앱(수학·역사·과학)은 `study/index.html` 목록에 넣어요. 코딩 방탈출·꼬마 탐험대 공원·체육시간은 코딩수업 메뉴에 있지만 폴더와 주소는 `study/`, `pe/` 그대로예요 (설치 아이콘·QR·기록 때문에 옮기지 않아요).
 - **아이콘**: `icons/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`(180). Playwright로 색 바탕 + 이모지를 찍어서 만들 수 있어요 (Noto Color Emoji 글꼴이 있어요).
 - 글꼴은 기기 글꼴(`"Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR"`), 한국어 줄바꿈은 `word-break: keep-all`.
 - **디자인**: 새 앱의 첫 시안을 만들 때와 화면 품질을 점검할 때(폰·태블릿 화면 맞춤, 키보드 초점, 글자 대비, 움직임 줄이기 설정)는 `frontend-design` 스킬을 써요.
@@ -77,6 +78,8 @@ README.md                              부모님도 읽을 수 있는 설명
 | 6학년 1학기 수학 | `study/math6-1/` (학년 고르기: `study/math/`) | `node study/math6-1/tests/run.js` |
 | 역사 탐험대 | `study/history/` | `node study/history/tests/run.js` |
 | 코딩 방탈출 | `study/coding-escape/` | `node study/coding-escape/tests/run.js` |
+| 역사 타임머신: 그날의 선택 | `study/history-choice/` | 검사 스크립트 없음 (열 때 `validate` 가 이야기 데이터를 확인, 콘솔 보기) |
+| 픽셀 마법사 연구소 | `coding/pixel-magic-lab/` | 그 폴더에서 `npm install` → `npm test`, `npm run build` (열리는 앱은 `dist/`) |
 | 영어 문장 블록 | `english/sentence/` | `node english/sentence/tests/run.js` |
 | 영어 말하기 15분 (어른용) | `english/speak/` | `node english/speak/tests/run.js` |
 | 꼬마 탐험대 공원, 플래너, 여행 영어, 체육 게임, 음악, 할 일(todo) | 각 폴더 | 검사 스크립트 없음 → 브라우저로 확인 |

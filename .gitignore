@@ -1,1 +1,3 @@
 dist/
+# 픽셀 마법사 연구소는 빌드한 dist 를 그대로 열어요
+!coding/pixel-magic-lab/dist/
